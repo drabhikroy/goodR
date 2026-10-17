@@ -30,7 +30,7 @@ export function EditorPane() {
           <EditorHost />
           {empty && <EmptyEditor />}
         </div>
-        {layout !== "inline" && <OutputColumn />}
+        {(layout === "side" || layout === "stacked") && <OutputColumn />}
       </div>
     </main>
   );

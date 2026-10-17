@@ -16,8 +16,8 @@ core. The window may ask the system for a short, fixed list of things:
 confirmation and message boxes, setting its title, and opening a link in
 the browser. Open and Save dialogs are not on that list; the core shows them
 itself.
-Links open only to this app's GitHub pages, to CRAN, and to Ollama's
-download page.
+Links open only to this app's GitHub pages, to CRAN, to Ollama's
+download page, and to Quarto's getting started page.
 
 The interface cannot touch the file system directly. It asks the Rust
 core, which reads and writes only files the person chose: in an Open or
@@ -40,6 +40,24 @@ an allowlist of plain tags and a few harmless attributes before it is
 shown, so a help page cannot run scripts, load styles, frames, or images,
 or reach the network. Links between help pages are followed by the app
 itself, and any other link is shown as plain text.
+
+## Rendered reports
+
+Rendering runs Quarto, or rmarkdown in a new Rscript, on a report the
+person opened, with the R they chose. The file must be in the same set of
+chosen files every read and write is checked against. The file name and
+format reach R as command line arguments, never inside the R code, so a
+file name cannot change what runs.
+
+The preview shows the rendered report in a frame. The report is the
+person's own work, but it carries scripts, so the frame is sandboxed: the
+report's scripts run, but it has its own origin and cannot reach the app or
+its commands. The files it loads come through Tauri's asset protocol,
+which starts with nothing allowed and is opened, after each render, only
+for the folder the rendered file is in. The app's own Content Security
+Policy allows frames from that protocol and nowhere else. Opening a
+rendered file in its own app, or showing it in Finder, works only for
+files a render in this session made.
 
 ## What the code does about R
 

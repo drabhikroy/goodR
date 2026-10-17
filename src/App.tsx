@@ -45,7 +45,8 @@ export function App() {
         runCommand(command.id);
       };
       const onPalette = (event: KeyboardEvent) => {
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        // Shift with the same key renders a report instead.
+        if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
           event.preventDefault();
           runCommand("view.palette");
         }

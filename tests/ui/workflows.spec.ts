@@ -206,7 +206,8 @@ test("settings change the palette, appearance, and text size immediately", async
   const root = page.locator("html");
   await expect(root).toHaveAttribute("data-mode", "dark");
   await expect(root).toHaveAttribute("data-palette", "tritanopia");
-  expect(await root.evaluate((element) => getComputedStyle(element).fontSize)).toBe("16.8px");
+  // The interface text starts at 15 pixels, so 120 percent is 18.
+  expect(await root.evaluate((element) => getComputedStyle(element).fontSize)).toBe("18px");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });

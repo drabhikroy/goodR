@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RInstall, RObject, SessionInfo, Settings } from "./types";
+import type { AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -92,12 +92,23 @@ export interface Backend {
   assistantStop(): Promise<void>;
   onAssistantSetup(listener: (event: SetupEvent) => void): Promise<() => void>;
   onAssistantAnswer(listener: (event: AnswerEvent) => void): Promise<() => void>;
+  // Reports, in src-tauri/src/render.rs.
+  /** Renders a Quarto or R Markdown file the person opened, in a separate
+   * R, and resolves when it finishes, fails, or is stopped. */
+  renderStart(id: string, file: string, target: RenderTarget): Promise<RenderResult>;
+  renderStop(): Promise<void>;
+  /** Opens a rendered file in its usual app, or shows it in Finder. Only
+   * files a render made can be opened this way. */
+  renderOpen(path: string, reveal: boolean): Promise<void>;
+  /** The address the preview loads a rendered file from. */
+  previewUrl(path: string): string;
+  onRender(listener: (event: RenderEvent) => void): Promise<() => void>;
 }
 
 /** The desktop backend. The Tauri modules load only inside the app, so
  * the browser build never pulls them in. */
 async function tauriBackend(): Promise<Backend> {
-  const { invoke } = await import("@tauri-apps/api/core");
+  const { convertFileSrc, invoke } = await import("@tauri-apps/api/core");
   const { listen } = await import("@tauri-apps/api/event");
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const dialog = await import("@tauri-apps/plugin-dialog");
@@ -171,6 +182,12 @@ async function tauriBackend(): Promise<Backend> {
     assistantStop: () => invoke("assistant_stop"),
     onAssistantSetup: (listener) => listen<SetupEvent>("assistant-setup", (message) => listener(message.payload)),
     onAssistantAnswer: (listener) => listen<AnswerEvent>("assistant-answer", (message) => listener(message.payload)),
+    renderStart: (id, file, target) => invoke("render_start", { id, file, target }),
+    renderStop: () => invoke("render_stop"),
+    renderOpen: (path, reveal) => invoke("render_open", { path, reveal }),
+    // The asset protocol serves only folders a render was granted.
+    previewUrl: (path) => convertFileSrc(path),
+    onRender: (listener) => listen<RenderEvent>("render-event", (message) => listener(message.payload)),
   };
 }
 

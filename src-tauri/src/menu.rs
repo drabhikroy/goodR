@@ -103,7 +103,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("edit.section", "Insert Section").accelerator("CmdOrCtrl+Shift+R").build(app)?)
         .build()?;
 
-    // The three output layouts behave as one choice, so exactly one carries
+    // The four output layouts behave as one choice, so exactly one carries
     // a check mark.
     let layout = |id: &str, label: &str, key: &str, value: &str| {
         CheckMenuItemBuilder::with_id(id, label).accelerator(key).checked(state.output_layout == value).build(app)
@@ -112,6 +112,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&layout("view.output.inline", "Results Under Each Line", "CmdOrCtrl+Alt+1", "inline")?)
         .item(&layout("view.output.side", "Results Beside the Code", "CmdOrCtrl+Alt+2", "side")?)
         .item(&layout("view.output.stacked", "Results Below the Code", "CmdOrCtrl+Alt+3", "stacked")?)
+        .item(&layout("view.output.console", "Results in the Console", "CmdOrCtrl+Alt+4", "console")?)
         .item(&CheckMenuItemBuilder::with_id("view.live", "Update Results as You Type").accelerator("CmdOrCtrl+Alt+L").checked(state.live_output).build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("view.sidebar", "Show or Hide Sidebar").accelerator(SIDEBAR_KEY).build(app)?)
@@ -138,6 +139,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("run.restart", "Restart R", Some("CmdOrCtrl+Shift+0"), false),
         ("run.restartRunAll", "Restart R and Run File", None, true),
         ("run.chooseR", "Choose R Version", None, false),
+        ("", "", None, false),
+        // Shift Command K is RStudio's Knit, so hands that know it find it.
+        ("render.report", "Render Report", Some("CmdOrCtrl+Shift+K"), false),
+        ("render.html", "Render as HTML", None, true),
+        ("render.word", "Render as Word", None, true),
+        ("render.pdf", "Render as PDF", None, true),
+        ("render.stop", "Stop Rendering", None, false),
         ("", "", None, false),
         ("run.clearOutput", "Clear Output", None, false),
         ("run.clearConsole", "Clear Console", Some("CmdOrCtrl+L"), false),

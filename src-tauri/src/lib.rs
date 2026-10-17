@@ -8,6 +8,7 @@
 mod assistant;
 mod files;
 mod menu;
+mod render;
 mod settings;
 
 use rsession::{parse_helper_json, Event, RInstall, Session, SessionConfig};
@@ -711,6 +712,7 @@ pub fn run() {
             generation: AtomicU64::new(0),
         })
         .manage(assistant::AssistantState::new())
+        .manage(render::RenderState::default())
         .setup(move |app| {
             let state = menu::MenuState {
                 layer: loaded.layer.clone(),
@@ -762,6 +764,8 @@ pub fn run() {
                 }
                 // An Ollama the app started goes with it too.
                 window.app_handle().state::<assistant::AssistantState>().shutdown();
+                // So does a report still rendering, with every R it started.
+                render::shutdown(window.app_handle());
             }
             _ => {}
         })
@@ -819,6 +823,9 @@ pub fn run() {
             assistant::assistant_remove_runtime,
             assistant::assistant_ask,
             assistant::assistant_stop,
+            render::render_start,
+            render::render_stop,
+            render::render_open,
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start");

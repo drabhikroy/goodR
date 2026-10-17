@@ -3,12 +3,13 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { chooseDataFile, chooseProjectFolder, chooseR, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, shortPath, togglePalette, updateSettings } from "../lib/app";
+import { chooseDataFile, chooseProjectFolder, chooseR, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings } from "../lib/app";
 import { keyLabel, searchCommands, visibleCommands } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, useStore } from "../lib/store";
 import { FORMAT_NAMES, FORMAT_PACKAGE, firstLinesCode, formatOf, guessLayout, importCode, isValidName, objectName, pathForCode, previewCode, sheetsCode, type ImportOptions } from "../lib/importData";
-import type { Appearance, DataPreview, PaletteName, PlotFormat, ProjectTemplate } from "../lib/types";
+import type { Appearance, CodeFont, DataPreview, LineSpacing, OutputLayout, PaletteName, PlotFormat, ProjectTemplate } from "../lib/types";
+import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon } from "./Icons";
@@ -100,10 +101,13 @@ const PALETTES: { value: PaletteName; label: string; note: string }[] = [
   { value: "monochrome", label: "Monochrome", note: "Shapes and lightness only" },
 ];
 
-type Pane = "appearance" | "accessibility" | "r" | "menus";
+type Pane = "appearance" | "code" | "editor" | "results" | "accessibility" | "r" | "menus";
 
 const PANES: { id: Pane; label: string }[] = [
   { id: "appearance", label: "Appearance" },
+  { id: "code", label: "Code text" },
+  { id: "editor", label: "Editor" },
+  { id: "results", label: "Results" },
   { id: "accessibility", label: "Accessibility" },
   { id: "r", label: "R and packages" },
   { id: "menus", label: "Menus" },
@@ -128,6 +132,9 @@ function SettingsDialog() {
         </nav>
         <div className="dialog-body settings">
           {pane === "appearance" && <AppearancePane />}
+          {pane === "code" && <CodePane />}
+          {pane === "editor" && <EditorPrefsPane />}
+          {pane === "results" && <ResultsPane />}
           {pane === "accessibility" && <AccessibilityPane />}
           {pane === "r" && <RPane />}
           {pane === "menus" && <MenusPane />}
@@ -153,13 +160,176 @@ function AppearancePane() {
         <p className="hint">Light is easier to proofread on, so it is the default. Dark is a full alternative, not an inverted copy.</p>
       </fieldset>
       <fieldset>
-        <legend>Text size</legend>
+        <legend>Interface text size</legend>
+        <p className="hint">Menus, panes, the console's notes, and dialogs. Code has a size of its own under Code text.</p>
         <div className="range-row">
           <span aria-hidden="true" className="small-a">A</span>
-          <input type="range" min={90} max={140} step={10} value={settings.textSize} aria-label="Text size" onChange={(event) => updateSettings({ textSize: Number(event.target.value) })} />
+          <input type="range" min={90} max={150} step={10} value={settings.textSize} aria-label="Interface text size" onChange={(event) => updateSettings({ textSize: Number(event.target.value) })} />
           <span aria-hidden="true" className="large-a">A</span>
           <span className="muted">{settings.textSize} percent</span>
         </div>
+      </fieldset>
+    </>
+  );
+}
+
+// A few lines of R that show the things a code typeface has to get right:
+// the assignment arrow, the pipe, brackets, a number, text, and a comment.
+const CODE_SAMPLE = `# Mean body mass by species
+penguins |>
+  filter(!is.na(body_mass)) |>
+  summarize(mass = mean(body_mass), .by = species)
+x <- c(1, 2.5, 10) != 0L`;
+
+/**
+ * The code typeface, its size, and its spacing, applied to the script, the
+ * console, and every result. A sample shows each change before the person
+ * goes back to their own code, so trying a setting costs nothing.
+ */
+function CodePane() {
+  const settings = useStore((state) => state.settings);
+  const font = CODE_FONTS[settings.codeFont] ?? CODE_FONTS["dm-mono"];
+  return (
+    <>
+      <pre className="code-sample" aria-label="Sample of code in the chosen typeface">
+        {CODE_SAMPLE}
+      </pre>
+      <fieldset>
+        <legend>Typeface</legend>
+        <div className="choices fonts">
+          {(Object.keys(CODE_FONTS) as CodeFont[]).map((value) => (
+            <Radio key={value} name="code-font" value={value} current={settings.codeFont} onChange={(codeFont) => updateSettings({ codeFont })}>
+              <span className="font-choice" style={{ fontFamily: CODE_FONTS[value].stack }}>
+                {CODE_FONTS[value].label}
+              </span>
+            </Radio>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Size</legend>
+        <div className="range-row">
+          <span aria-hidden="true" className="small-a">A</span>
+          <input type="range" min={11} max={24} step={1} value={settings.codeSize} aria-label="Code size" onChange={(event) => updateSettings({ codeSize: Number(event.target.value) })} />
+          <span aria-hidden="true" className="large-a">A</span>
+          <span className="muted">{settings.codeSize} points</span>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Line spacing</legend>
+        <div className="choices row">
+          {(["compact", "normal", "relaxed"] as LineSpacing[]).map((value) => (
+            <Radio key={value} name="line-spacing" value={value} current={settings.lineSpacing} onChange={(lineSpacing) => updateSettings({ lineSpacing })}>
+              {value === "compact" ? "Compact" : value === "normal" ? "Normal" : "Relaxed"}
+            </Radio>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Joined symbols</legend>
+        <label className="check">
+          <input type="checkbox" checked={settings.ligatures} disabled={!font.ligatures} onChange={(event) => updateSettings({ ligatures: event.target.checked })} />
+          {font.ligatures ? "Draw symbols such as <- and != as single shapes" : `${font.label} has no joined symbols. JetBrains Mono and Fira Code do.`}
+        </label>
+      </fieldset>
+    </>
+  );
+}
+
+/** How the script editor behaves as you type and read. */
+function EditorPrefsPane() {
+  const settings = useStore((state) => state.settings);
+  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets", label: string, hint: string) => (
+    <label className="check">
+      <input type="checkbox" checked={settings[key]} onChange={(event) => updateSettings({ [key]: event.target.checked })} />
+      <span>
+        {label}
+        <span className="hint">{hint}</span>
+      </span>
+    </label>
+  );
+  return (
+    <>
+      <fieldset>
+        <legend>Showing code</legend>
+        <div className="checks">
+          {toggle("lineNumbers", "Line numbers", "In the margin to the left of the code")}
+          {toggle("highlightLine", "Highlight the line the cursor is on", "A light band across the current line")}
+          {toggle("wrapLines", "Wrap long lines", "Long lines continue below instead of running off to the right")}
+          {toggle("rainbowBrackets", "Color brackets by depth", "Each pair of brackets shares a color, so a long call is easier to follow")}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Typing</legend>
+        <div className="checks">{toggle("closeBrackets", "Close brackets and quotes", "Typing ( adds the ) after the cursor")}</div>
+      </fieldset>
+      <fieldset>
+        <legend>Indent width</legend>
+        <div className="choices row">
+          {[2, 4].map((value) => (
+            <Radio key={value} name="tab-width" value={String(value)} current={String(settings.tabWidth)} onChange={(width) => updateSettings({ tabWidth: Number(width) })}>
+              {value} spaces
+            </Radio>
+          ))}
+        </div>
+        <p className="hint">Two spaces is the common style for R, and the one the tidyverse style guide uses.</p>
+      </fieldset>
+    </>
+  );
+}
+
+const RESULT_PLACES: { value: OutputLayout; label: string; note: string }[] = [
+  { value: "inline", label: "Under each line", note: "Each result right below the code that made it" },
+  { value: "side", label: "Beside the code", note: "Results in a column of their own" },
+  { value: "stacked", label: "Below the code", note: "Results in a strip under the script" },
+  { value: "console", label: "In the console", note: "The traditional way, as in R itself" },
+];
+
+/** Where results appear, how they look, and how copying treats them. */
+function ResultsPane() {
+  const settings = useStore((state) => state.settings);
+  return (
+    <>
+      <fieldset>
+        <legend>Where results appear</legend>
+        <div className="choices palettes">
+          {RESULT_PLACES.map((item) => (
+            <Radio key={item.value} name="result-place" value={item.value} current={settings.outputLayout} onChange={(outputLayout) => setOutputLayout(outputLayout)}>
+              <span>
+                <strong>{item.label}</strong>
+                <span className="hint">{item.note}</span>
+              </span>
+            </Radio>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset disabled={settings.outputLayout === "console"}>
+        <legend>How they look</legend>
+        <div className="choices row">
+          <Radio name="result-style" value="cards" current={settings.resultStyle} onChange={(resultStyle) => updateSettings({ resultStyle })}>
+            <span>
+              <strong>Cards</strong>
+              <span className="hint">Code tinted, each result in its own well</span>
+            </span>
+          </Radio>
+          <Radio name="result-style" value="plain" current={settings.resultStyle} onChange={(resultStyle) => updateSettings({ resultStyle })}>
+            <span>
+              <strong>Plain text</strong>
+              <span className="hint">Printed under the code, with nothing around it</span>
+            </span>
+          </Radio>
+        </div>
+        {settings.outputLayout === "console" && <p className="hint">In the console, results are plain text already.</p>}
+      </fieldset>
+      <fieldset>
+        <legend>Copying</legend>
+        <label className="check">
+          <input type="checkbox" checked={settings.copyResults} onChange={(event) => updateSettings({ copyResults: event.target.checked })} />
+          <span>
+            Include results when a copied selection crosses them
+            <span className="hint">Turn this off to copy only the code</span>
+          </span>
+        </label>
       </fieldset>
     </>
   );

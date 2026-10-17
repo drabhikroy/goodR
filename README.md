@@ -38,11 +38,26 @@ to download Ollama and the models you choose.
   that print nothing, such as an assignment, stay plain code with a small
   check in the gutter. A line that adds to a plot, such as `abline()` or
   `legend()`, redraws that plot in place
-- **Laid out like RStudio.** The script sits above the console, Environment
-  and History are at the top right, and Plots, Help, and Packages at the
-  bottom right. Every edge can be dragged, and RStudio's shortcuts work,
-  from Control and a number to move between panes to Shift Command M for a
-  pipe
+- **Cards, or plain text.** The tinted code and result wells are the
+  default look. If you prefer a more traditional page, Plain text in
+  Settings prints each result straight under its code with nothing around
+  it, and In the console sends results to the console as R itself does
+- **Copy as much as you select.** Drag or press Select All across any
+  number of lines and results, and the copy holds the code and each result
+  in order, as it would read in a console. Settings can limit copies to the
+  code alone
+- **Four familiar areas, on a calm workbench.** The script sits above the
+  console, Environment and History are at the top right, and Plots, Help,
+  and Packages at the bottom right, each a rounded panel with room around
+  it and one toolbar across the top. Every edge can be dragged, and
+  RStudio's shortcuts work, from Control and a number to move between
+  panes to Shift Command M for a pipe
+- **Text you can read, set your way.** The interface text is larger by
+  default and scales from 90 to 150 percent. Code has its own settings:
+  six typefaces, each shown in a live sample, a size from 11 to 24 points,
+  three line spacings, and joined symbols for typefaces that have them.
+  Line numbers, the current line band, wrapping, closing brackets,
+  brackets colored by depth, and indent width are each one switch
 - **Completion and help from R.** Names, a function's arguments, and a data
   frame's columns complete in the script and the console, from the engine
   R ships for its own console. Typing ?mean, searching the Help pane, or
@@ -52,9 +67,18 @@ to download Ollama and the models you choose.
   them, adjust how it is read, and see the exact code before it runs. The
   separator and decimal mark of a text file are guessed for you, and the
   code can go straight into your script
-- **Three places for results.** Under each line, beside the code in a
-  column of its own, or below the code. Choose from the Results menu or the
-  View menu
+- **Four places for results.** Under each line, beside the code in a
+  column of its own, below the code, or in the console. Choose from the
+  Results menu, the View menu, or Settings
+- **Reports rendered beside the code.** A Quarto (.qmd) or R Markdown
+  (.Rmd) file gets a Render button. The report renders in its own fresh R,
+  so it shows exactly what its code makes from a clean start, and the
+  console stays free. Progress shows chunk by chunk, and the finished HTML
+  or PDF appears in the Report pane beside the code, ready to read while
+  you edit. Render as HTML, Word, or PDF from the arrow beside the button.
+  PDF is made with Typst, which comes with Quarto, so no LaTeX install is
+  needed. When a chunk fails, the report says why in the same plain words
+  as the console and underlines the failing line in your script
 - **Results as you type.** An optional mode that reruns the statement you
   are editing after a short pause. Anything that writes files, installs
   packages, or changes the session is left alone until you run it yourself
@@ -114,14 +138,29 @@ to download Ollama and the models you choose.
 - **Every R on the machine.** The app looks in the standard install folders
   for every R version, lists the newest first, and lets you switch
 
-![The workspace in dark mode with a project open. The sidebar on the left
-lists the project's scripts and data. In the editor, lines that printed
+![The workspace in dark mode with a project open. The script, the console,
+and the two right hand areas are rounded panels on a darker backdrop, with
+one toolbar across the top. The sidebar on the left lists the project's
+scripts and data. In the editor, lines that printed
 something are lightly tinted, with the result in a well below them: a
 table, then a bar chart shown small with a link to the Plots pane. The last
 line failed, and its result says in a headline that the package gt is not
 installed yet, explains what a package is, and offers Install gt. On the
 right, Environment lists three objects as plain rows, and the Plots pane
 below shows the bar chart.](docs/images/workspace-dark.png)
+
+![The Code text section of Settings. A sample of R at the top shows the
+chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,
+each named in its own letters, a size slider, three line spacings, and an
+option to join symbols such as the assignment arrow into single
+shapes.](docs/images/settings-code.png)
+
+![A Quarto report in dark mode. The script, report.qmd, is in the editor,
+and the Report pane at the bottom right shows the rendered page beside it:
+the title, a heading, and the chunk's code with its output. Above the
+preview are the file name, the time the render took, Open in browser, and a
+button to show the file in Finder. Render and the arrow for other formats
+sit in the toolbar beside Run line.](docs/images/report-dark.png)
 
 ![The Import Data dialog. A semicolon separated survey file is chosen. The
 options on the left show the guessed separator, semicolon, and decimal
@@ -152,7 +191,6 @@ sort buttons.](docs/images/data-viewer.png)
 
 These are designed and will arrive in later releases, in roughly this order.
 
-- Rendering Quarto and R Markdown reports from the editor
 - Running Shiny apps in the workspace, and packaging a Shiny app so it can
   be shared and run on another computer without setup
 - A Git panel for history, committing, and pushing
@@ -169,7 +207,17 @@ These are designed and will arrive in later releases, in roughly this order.
   4.2 is the oldest version ark supports, and the app names an older R and
   declines to start it rather than failing partway through
 
-Nothing else is needed. The R kernel, ark, ships inside the app.
+Nothing else is needed to write and run R. The R kernel, ark, ships inside
+the app.
+
+Rendering reports needs two more things, and the app says which is missing
+when you first render:
+
+- The rmarkdown and knitr packages in your R, installed with one button
+  when the app finds them missing
+- [Quarto](https://quarto.org/docs/get-started/), for Quarto documents and
+  for PDFs. R Markdown documents render to HTML and Word without it, as
+  long as Pandoc is installed, and Quarto brings its own Pandoc
 
 ## Install
 
@@ -208,6 +256,7 @@ for R, R Markdown, and Quarto files without taking over as their default.
 | Save, or Save As | ⌘S, ⇧⌘S |
 | Run the line or selection | ⌘↩ |
 | Run the whole file | ⇧⌘↩ |
+| Render the report | ⇧⌘K |
 | Stop | ⌘. |
 | Restart R | ⇧⌘0 |
 | Export the plot on show | ⇧⌘E |
@@ -217,7 +266,7 @@ for R, R Markdown, and Quarto files without taking over as their default.
 | R help for the name at the cursor | F1 |
 | Show help, history, plots, packages, or the environment | ⌃3, ⌃4, ⌃6, ⌃7, ⌃8 |
 | Search for any command | ⌘K |
-| Show results under each line, beside, or below | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
+| Show results under each line, beside, below, or in the console | ⌥⌘1, ⌥⌘2, ⌥⌘3, ⌥⌘4 |
 | Update results as you type, on or off | ⌥⌘L |
 | Show or hide the project sidebar | ⌃⌘S |
 | Show or hide the console history | ⇧⌘Y |
@@ -232,8 +281,9 @@ any that do. Drag the top edge of the console, or focus it and press the
 up and down arrow keys, to change its height.
 
 The R button in the title bar shows the working folder and holds Restart R
-and Choose R Version. Settings is grouped into Appearance, Accessibility,
-R and packages, and Menus. Typing three characters of a name, or pressing
+and Choose R Version. Settings is grouped into Appearance, Code text,
+Editor, Results, Accessibility, R and packages, and Menus. Every change
+applies at once, so there is nothing to save. Typing three characters of a name, or pressing
 Tab, shows completions from R; Tab or Return takes the highlighted one.
 
 ## Your data
@@ -316,14 +366,14 @@ instead, since an install is done once and does not belong in the script.
 
 - Five color vision palettes, standard, deuteranopia, protanopia,
   tritanopia, and monochrome, each in light and dark. An automated audit
-  runs 650 checks of WCAG 2.2 AA contrast, and confirms that
+  runs 670 checks of WCAG 2.2 AA contrast, and confirms that
   states such as warning and error stay distinguishable under simulated
   color vision deficiency. Plots follow the chosen palette
 - Meaning never depends on color alone. Each state also carries its own
   icon shape and words, such as a triangle and "did not run"
 - Appearance follows the system or can be set to light or dark
-- Text size from 90 to 140 percent, scaling the whole interface, controls
-  included
+- Text size from 90 to 150 percent, scaling the whole interface, controls
+  included, with code sized on its own from 11 to 24 points
 - Every pointer target is at least 44 pixels tall, checked by a test on
   each screen
 - Animation stops when the system asks for reduced motion, or when you turn
@@ -381,6 +431,16 @@ When a line will not parse, ark's message does not say where. The app asks
 R's parser, through a helper that parses the code without running it,
 which names the line and column, so the spot can be marked.
 
+Reports render in `crates/render`. A Quarto document runs `quarto render`
+and an R Markdown document runs `rmarkdown::render()` in a new Rscript,
+both with the R chosen in the app, in the report's own folder. The program
+starts in a process group of its own, so Stop ends it along with every R
+it started. knitr's progress lines drive the progress bar, and when a chunk
+fails, knitr's "Quitting from lines" note names the chunk, so the
+interface can find the exact line within it. The preview loads the report
+through Tauri's asset protocol, which is opened only for the folder of a
+report the app has just rendered, inside a sandboxed frame.
+
 The assistant lives in its own crate, `crates/assistant`. It finds Ollama,
 downloads and checks the private copy with the macOS tools `curl` and
 `tar`, lists and downloads models, and streams answers over Ollama's local
@@ -399,6 +459,10 @@ crates/rsession/     Talks to R. Finds installations, starts ark, speaks
 crates/assistant/    The optional assistant: finding or installing
                      Ollama, the model list and fit check, reading the
                      Mac's specs, and the prompts for each kind of help.
+crates/render/       Rendering reports: finding Quarto, choosing the
+                     program for each format, following its progress,
+                     stopping it, and reading why it failed.
+  tests/             Renders real reports with Quarto and R.
 src-tauri/           The desktop app. Commands, menus, settings, project
                      templates, and file access limited to the scripts
                      you open.
@@ -471,10 +535,20 @@ assistant's tests check the fit rules, the prompts, reading streamed
 answers and download progress from a stand-in server, and installing the
 private copy from a checked archive, including refusing one whose checksum
 differs. They fail rather than skip when R or ark is
-missing.
+missing. The render tests render real Quarto and R Markdown documents to
+HTML, Word, and PDF, check that a failing chunk is named with its lines,
+and stop a long render and confirm its R is gone. They need Quarto and the
+rmarkdown and knitr packages, and say so and pass without rendering on a
+machine that lacks them. The continuous integration machines have all
+three.
 
 `npm run test:ui` runs the interface tests in Chromium, including axe
-accessibility checks in both appearances and the 44 pixel target check.
+accessibility checks in both appearances and the 44 pixel target check on
+every screen, every Settings section, and every state of the Report
+pane. The preference tests check that
+the code typeface, size, and spacing reach the editor, that editor
+switches take effect, that plain and console results work, and that a
+copy across several results holds them all.
 
 The standards gate rejects em and en dashes, contractions, a banned list of
 words, and British spellings in every source and document file, and holds

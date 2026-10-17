@@ -655,6 +655,9 @@ export function describeProblem(explained: Explained, code: string): string {
     const text = code.split("\n")[explained.where.line] ?? "";
     lines.push(`  ${text}`, `  ${" ".repeat(explained.where.from)}${"^".repeat(Math.max(1, explained.where.to - explained.where.from))}`);
   }
-  if (explained.hint) lines.push(`Try this: ${explained.hint}`);
+  // Text in the console has no buttons, so a hint that points at one names
+  // the code to type instead.
+  const hint = explained.fix?.kind === "install" ? `Install it once by running install.packages("${explained.fix.name}"). After that it stays installed.` : explained.hint;
+  if (hint) lines.push(`Try this: ${hint}`);
   return lines.join("\n");
 }

@@ -5,14 +5,15 @@
 // work rather than the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, closeTab, folderOf, newFile, openDialog, restartR, runLine, setOutputLayout, shortPath, stop, toggleLive } from "../lib/app";
+import { activateTab, baseName, closeTab, folderOf, newFile, openDialog, restartR, runLine, setOutputLayout, shortPath, stop, toggleLive, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
+import { isReport, renderReport, stopRender } from "../lib/report";
 import { useStore } from "../lib/store";
-import type { OutputLayout } from "../lib/types";
+import type { OutputLayout, ResultStyle } from "../lib/types";
 import { Console } from "./Console";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { ChevronIcon, CloseIcon, PlayIcon, PlusIcon, StopIcon, TableIcon } from "./Icons";
+import { ChevronIcon, CloseIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
 import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 
@@ -56,6 +57,7 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       <div className="title-bar-end">
         <RStatus />
         <ResultsMenu />
+        <RenderButton />
         <RunButton />
       </div>
     </header>
@@ -199,6 +201,12 @@ const LAYOUTS: { value: OutputLayout; label: string; keys: string }[] = [
   { value: "inline", label: "Under each line", keys: "⌥⌘1" },
   { value: "side", label: "Beside the code", keys: "⌥⌘2" },
   { value: "stacked", label: "Below the code", keys: "⌥⌘3" },
+  { value: "console", label: "In the console", keys: "⌥⌘4" },
+];
+
+const STYLES: { value: ResultStyle; label: string; hint: string }[] = [
+  { value: "cards", label: "Cards", hint: "Code tinted, each result in its own well" },
+  { value: "plain", label: "Plain text", hint: "Results printed under the code, nothing around them" },
 ];
 
 /**
@@ -208,6 +216,7 @@ const LAYOUTS: { value: OutputLayout; label: string; keys: string }[] = [
  */
 function ResultsMenu() {
   const layout = useStore((state) => state.settings.outputLayout);
+  const style = useStore((state) => state.settings.resultStyle);
   const live = useStore((state) => state.live);
   const { open, setOpen, box } = usePopover();
   const pick = (action: () => void) => {
@@ -238,6 +247,29 @@ function ResultsMenu() {
               <kbd>{keyLabel(item.keys)}</kbd>
             </button>
           ))}
+          {/* The look applies wherever results sit beside the code. In the
+              console they are plain text already. */}
+          {layout !== "console" && (
+            <>
+              <hr />
+              <p className="popover-label">Look</p>
+              {STYLES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={style === item.value}
+                  onClick={() => pick(() => updateSettings({ resultStyle: item.value }))}
+                >
+                  <span className="menu-check" aria-hidden="true">{style === item.value ? "✓" : ""}</span>
+                  <span>
+                    {item.label}
+                    <span className="menu-hint">{item.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
           <hr />
           <button type="button" role="menuitemcheckbox" aria-checked={live} onClick={() => pick(toggleLive)}>
             <span className="menu-check" aria-hidden="true">{live ? "✓" : ""}</span>
@@ -247,6 +279,54 @@ function ResultsMenu() {
             </span>
             <kbd>{keyLabel("⌥⌘L")}</kbd>
           </button>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+const RENDER_AS: { target: "html" | "word" | "pdf"; label: string; hint: string }[] = [
+  { target: "html", label: "Render as HTML", hint: "A web page, previewed beside the code" },
+  { target: "word", label: "Render as Word", hint: "A .docx file to edit or send" },
+  { target: "pdf", label: "Render as PDF", hint: "Made with Typst, so no LaTeX is needed" },
+];
+
+/**
+ * Render, shown only while a Quarto or R Markdown file is in the editor.
+ * The button renders the report as its header says. The arrow beside it
+ * offers the other formats. While a report renders, it becomes Stop.
+ */
+function RenderButton() {
+  const active = useStore((state) => state.active);
+  const rendering = useStore((state) => state.report?.status === "running");
+  const { open, setOpen, box } = usePopover();
+  if (!isReport(active)) return null;
+  if (rendering) {
+    return (
+      <button type="button" className="button quiet" onClick={stopRender}>
+        <StopIcon size={12} /> Stop rendering
+      </button>
+    );
+  }
+  return (
+    <div className="popover-anchor split-button" ref={box}>
+      <button type="button" className="button" onClick={() => renderReport()} title={`Render the report, ${keyLabel("⇧⌘K")}`}>
+        <ReportIcon size={14} /> Render
+      </button>
+      <button type="button" className="button split-arrow" aria-label="Render in another format" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronIcon size={12} open />
+      </button>
+      {open && (
+        <Popover label="Render in another format">
+          {RENDER_AS.map((item, index) => (
+            <button key={item.target} type="button" role="menuitem" autoFocus={index === 0} onClick={() => (setOpen(false), renderReport(item.target))}>
+              <span className="menu-check" aria-hidden="true" />
+              <span>
+                {item.label}
+                <span className="menu-hint">{item.hint}</span>
+              </span>
+            </button>
+          ))}
         </Popover>
       )}
     </div>

@@ -6,7 +6,7 @@
 // objects change, not on every console line.
 
 import { useSyncExternalStore } from "react";
-import type { AppInfo, AssistantStatus, PackageInfo, ProjectInfo, RInstall, RObject, SetupEvent, Settings } from "./types";
+import type { AppInfo, AssistantStatus, PackageInfo, ProjectInfo, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
  * after running, failed to start, or not installed at all. */
@@ -62,7 +62,23 @@ export type OutlineItem = { label: string; line: number; level: number };
 
 /** The tabs of the right column's two panes, as in RStudio. */
 export type TopPane = "environment" | "history" | "assistant";
-export type BottomPane = "plots" | "help" | "packages";
+export type BottomPane = "plots" | "help" | "packages" | "report";
+
+/** The latest report render: which file, how far it got, the lines it
+ * printed, and what it made or why it stopped. `finished` is zero while it
+ * runs, and changes with each render so the preview loads the new file. */
+export type ReportState = {
+  id: string;
+  file: string;
+  target: RenderTarget;
+  status: "running" | "done" | "failed" | "stopped";
+  progress: { done: number; total: number; label: string | null } | null;
+  log: string[];
+  outputs: string[];
+  failure: RenderFailure | null;
+  started: number;
+  finished: number;
+};
 
 /** One turn of the assistant conversation. `label` says what was asked in a
  * few words, such as "Explain lines 4 to 6". An answer that came from a
@@ -133,6 +149,8 @@ export type State = {
   notice: { text: string; tone: "info" | "error" } | null;
   announce: string;
   assistant: AssistantState;
+  /** The latest render, or null before the first one. */
+  report: ReportState | null;
 };
 
 /** Settings for a first launch. They match the Rust defaults in
@@ -155,6 +173,18 @@ export const defaultSettings: Settings = {
   layer: "essentials",
   outputLayout: "inline",
   missingPackages: "ask",
+  codeFont: "dm-mono",
+  codeSize: 15,
+  lineSpacing: "normal",
+  ligatures: false,
+  lineNumbers: true,
+  highlightLine: true,
+  wrapLines: false,
+  tabWidth: 2,
+  closeBrackets: true,
+  rainbowBrackets: false,
+  resultStyle: "cards",
+  copyResults: true,
   assistantRoute: "",
   assistantModel: "",
 };
@@ -189,6 +219,7 @@ const initial: State = {
   notice: null,
   announce: "",
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
+  report: null,
 };
 
 // The single copy of state, and the components listening to it.

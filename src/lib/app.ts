@@ -6,6 +6,7 @@
 // sourcing a script does, and lets Stop cancel everything still waiting.
 
 import { assistOnCode, initAssistant, openAssistantSetup } from "./assistant";
+import { initReports, renderReport, stopRender } from "./report";
 import { backend, type Backend } from "./backend";
 import * as editor from "./editor";
 import { describeProblem, explainError, type Explained } from "./errors";
@@ -63,6 +64,16 @@ export async function init() {
   applyTheme(settings);
   watchSystemAppearance(() => applyTheme(getState().settings));
   editor.setInlineVisible(settings.outputLayout === "inline");
+  editor.setPreferences(editorPrefs(settings));
+  // A code typeface loads only when first chosen, and its letters are a
+  // different width, so the editor measures again once it arrives. Without
+  // this the line number margin can overlap the start of each line.
+  document.fonts?.addEventListener?.("loadingdone", () => editor.requestMeasure());
+  // Copying across results takes their text, as it would read in a console.
+  editor.setResultText((id) => {
+    const block = getState().blocks[id];
+    return block ? resultAsText(block) : null;
+  });
   editor.setQuietCheck((id) => {
     const block = getState().blocks[id];
     return Boolean(block && block.status === "ok" && block.items.length === 0 && !block.paused);
@@ -87,6 +98,7 @@ export async function init() {
   await api.onDropSkipped((count) => notify(count === 1 ? "One file was skipped. Only R scripts, R Markdown, and Quarto files open here." : `${count} files were skipped. Only R scripts, R Markdown, and Quarto files open here.`));
   await syncMenu();
   await initAssistant(api);
+  await initReports(api);
   // When only the window reloaded, R is still running with the person's
   // objects in it, so the interface reconnects rather than restarting it.
   // This comes first, before reopening files can start an R of its own.
@@ -230,10 +242,41 @@ export function updateSettings(patch: Partial<Settings>) {
   setState({ settings });
   applyTheme(settings);
   if (patch.outputLayout) editor.setInlineVisible(patch.outputLayout === "inline");
+  if (EDITOR_KEYS.some((key) => key in patch)) editor.setPreferences(editorPrefs(settings));
+  // A new code size, face, or spacing changes every line's height.
+  if (patch.codeSize !== undefined || patch.codeFont || patch.lineSpacing || patch.textSize !== undefined) setTimeout(editor.requestMeasure, 60);
   if (patch.palette && isRunning()) api.setPalette(plotColors(settings.palette)).catch(() => {});
   if (patch.layer || patch.outputLayout || patch.missingPackages) syncMenu();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => api.saveSettings(getState().settings).catch((error) => notify(String(error), "error")), 250);
+}
+
+// Settings that change how the script editor behaves.
+const EDITOR_KEYS = ["lineNumbers", "highlightLine", "wrapLines", "tabWidth", "closeBrackets", "rainbowBrackets", "copyResults"] as const;
+
+function editorPrefs(settings: Settings): editor.EditorPrefs {
+  return {
+    lineNumbers: settings.lineNumbers,
+    highlightLine: settings.highlightLine,
+    wrapLines: settings.wrapLines,
+    tabWidth: settings.tabWidth === 4 ? 4 : 2,
+    closeBrackets: settings.closeBrackets,
+    rainbowBrackets: settings.rainbowBrackets,
+    copyResults: settings.copyResults,
+  };
+}
+
+/** A result as plain text, the way it would read in a console. Used when a
+ * copied selection crosses results, and by Copy on a result. */
+export function resultAsText(block: Block): string {
+  return block.items
+    .map((item) => {
+      if (item.type === "stream" || item.type === "value") return item.text.replace(/\n$/, "");
+      if (item.type === "plot") return `[Plot ${item.plot + 1}]`;
+      return `Error: ${explainError(item.message, [], block.code, item.traceback, item.parsed ?? "").original}`;
+    })
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** Sends the parts of state the menu bar shows as check marks. The recent
@@ -272,7 +315,7 @@ export function notify(text: string, tone: "info" | "error" = "info") {
 }
 
 /** Tells screen readers about a run result without moving focus. */
-function announce(text: string) {
+export function announce(text: string) {
   setState({ announce: text });
 }
 
@@ -1050,6 +1093,12 @@ async function pump() {
     updateBlock(job.blockId, { status: "running", started: Date.now() });
     markRunning(job.blockId);
     editor.refreshGutter();
+    // With results in the console, the statement is echoed there as it
+    // starts, the way RStudio and R itself show it.
+    if (inConsole()) {
+      if (!getState().ui.consoleOpen) togglePane("consoleOpen");
+      appendConsole({ kind: "input", text: job.code });
+    }
   }
   try {
     await api.execute(job.code, run);
@@ -1096,6 +1145,14 @@ function addItem(blockId: string | undefined, item: OutputItem) {
     }
     return { items: [...block.items, item] };
   });
+}
+
+/** Whether results go to the console rather than beside the code, the
+ * traditional arrangement. Runs still keep a record per statement, so the
+ * gutter checks, error underlines, and Run File's stop at the first error
+ * work the same either way. */
+function inConsole() {
+  return getState().settings.outputLayout === "console";
 }
 
 // ark's words for code that does not parse.
@@ -1147,7 +1204,7 @@ function handleEvent(generation: number, event: REvent) {
     // only what was typed there, so nothing appears twice.
     case "stream":
       if (blockId) addItem(blockId, { type: "stream", name: event.name, text: event.text });
-      else appendConsole({ kind: "stream", text: event.text, name: event.name });
+      if (!blockId || inConsole()) appendConsole({ kind: "stream", text: event.text, name: event.name });
       break;
     case "output":
       if (event.png) {
@@ -1174,25 +1231,32 @@ function handleEvent(generation: number, event: REvent) {
           setState((state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length, ui: { ...state.ui, bottomPane: "plots" } }));
         }
         if (blockId) addItem(blockId, { type: "plot", png, plot: shown });
-        else appendConsole({ kind: "plot", text: existing >= 0 ? `Plot ${shown + 1} was updated in the inspector` : `Plot ${shown + 1} is in the inspector` });
+        if (!blockId || inConsole()) appendConsole({ kind: "plot", text: existing >= 0 ? `Plot ${shown + 1} was updated in the Plots pane` : `Plot ${shown + 1} is in the Plots pane` });
       } else if (event.text !== null) {
         if (blockId) addItem(blockId, { type: "value", text: event.text });
-        else appendConsole({ kind: "value", text: event.text });
+        if (!blockId || inConsole()) appendConsole({ kind: "value", text: event.text });
       }
       break;
     case "error":
       if (blockId) {
         addItem(blockId, { type: "error", message: event.message, traceback: event.traceback });
         const block = getState().blocks[blockId];
+        // With results in the console, the plain version goes there too.
+        const toConsole = (parsed = "") => {
+          if (!block || !inConsole()) return;
+          appendConsole({ kind: "error", text: describeProblem(explainError(event.message, getState().objects, block.code, event.traceback, parsed), block.code) });
+        };
         // A syntax error from the console has no position, so R's parser is
         // asked where it stopped before the spot is marked.
         if (block && SYNTAX.test(event.message)) {
           parseProblem(block.code).then((parsed) => {
             updateBlock(blockId, (current) => ({ items: current.items.map((item) => (item.type === "error" ? { ...item, parsed } : item)) }));
             showProblem(blockId, event.message, event.traceback, parsed);
+            toConsole(parsed);
           });
         } else {
           showProblem(blockId, event.message, event.traceback);
+          toConsole();
         }
       } else {
         // Console errors have no card, so the plain version is written into
@@ -1643,7 +1707,7 @@ export function dismissMissing() {
 
 /** Steps text size within the range Settings offers. */
 export function zoom(step: number) {
-  const textSize = Math.min(140, Math.max(90, getState().settings.textSize + step));
+  const textSize = Math.min(150, Math.max(90, getState().settings.textSize + step));
   updateSettings({ textSize });
 }
 
@@ -1678,6 +1742,9 @@ export function runCommand(id: string) {
     "view.output.inline": () => setOutputLayout("inline"),
     "view.output.side": () => setOutputLayout("side"),
     "view.output.stacked": () => setOutputLayout("stacked"),
+    "view.output.console": () => setOutputLayout("console"),
+    "view.style.cards": () => updateSettings({ resultStyle: "cards" }),
+    "view.style.plain": () => updateSettings({ resultStyle: "plain" }),
     "view.live": toggleLive,
     "view.inspector": () => togglePane("inspector"),
     "view.console": () => togglePane("consoleOpen"),
@@ -1720,6 +1787,11 @@ export function runCommand(id: string) {
     "assistant.comment": () => assistOnCode("comment"),
     "assistant.improve": () => assistOnCode("improve"),
     "assistant.write": () => focusPane(() => showTopPane("assistant"), "assistant"),
+    "render.report": () => renderReport(),
+    "render.html": () => renderReport("html"),
+    "render.word": () => renderReport("word"),
+    "render.pdf": () => renderReport("pdf"),
+    "render.stop": stopRender,
   };
   // File, Open Recent items carry their place in the recent list.
   const recentProject = /^project\.recent\.(\d+)$/.exec(id);

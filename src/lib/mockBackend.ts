@@ -7,7 +7,7 @@
 // never part of the desktop app, which talks to real R.
 
 import type { Backend } from "./backend";
-import type { AnswerEvent, AssistantTask, DataMeta, DataRow, MachineSpecs, ModelCatalog, ModelFit, ProjectInfo, REvent, RObject, SetupEvent, Settings } from "./types";
+import type { AnswerEvent, AssistantTask, DataMeta, DataRow, MachineSpecs, ModelCatalog, ModelFit, ProjectInfo, REvent, RenderEvent, RenderResult, RenderTarget, RObject, SetupEvent, Settings } from "./types";
 
 // Where the example scripts appear to live.
 const ROOT = "/Users/demo/Documents/penguins";
@@ -40,7 +40,7 @@ const FILES: Record<string, string> = {
   [`${ROOT}/cleaning.R`]: "# Cleaning steps\npenguins_clean <- na.omit(penguins)\nnrow(penguins_clean)\n",
   // A script in another folder, for checking that R follows the script.
   "/Users/demo/Desktop/quick.R": "1 + 2\n",
-  [`${ROOT}/report.qmd`]: "---\ntitle: \"Penguin measurements\"\nformat: html\n---\n\n## Body mass by species\n",
+  [`${ROOT}/report.qmd`]: "---\ntitle: \"Penguin measurements\"\nformat: html\n---\n\n## Body mass by species\n\n```{r}\naggregate(body_mass ~ species, data = penguins, FUN = mean)\n```\n",
 };
 
 // The example project, made of the scripts above and one data file.
@@ -222,6 +222,18 @@ export function createMockBackend(): Backend {
     layer: "essentials",
     outputLayout: "inline",
     missingPackages: "ask",
+    codeFont: "dm-mono",
+    codeSize: 15,
+    lineSpacing: "normal",
+    ligatures: false,
+    lineNumbers: true,
+    highlightLine: true,
+    wrapLines: false,
+    tabWidth: 2,
+    closeBrackets: true,
+    rainbowBrackets: false,
+    resultStyle: "cards",
+    copyResults: true,
     assistantRoute: "",
     assistantModel: "",
   };
@@ -349,13 +361,13 @@ export function createMockBackend(): Backend {
       emit({ kind: "stream", run, name: "stdout", text: cat[1].replace(/\\n/g, "\n") });
       return true;
     }
-        // Plain arithmetic is computed, so live output can be checked.
+    // Plain arithmetic is computed, so live output can be checked.
     if (/^[\d\s+\-*/().]+$/.test(trimmed)) {
       const value = Function(`"use strict"; return (${trimmed});`)() as number;
       emit({ kind: "output", run, text: `[1] ${value}`, html: null, png: null, svg: null });
       return true;
     }
-        // A bare name prints its value, or fails when it does not exist.
+    // A bare name prints its value, or fails when it does not exist.
     const bare = /^(?:head\()?([A-Za-z.][\w.]*)\)?$/.exec(trimmed);
     if (bare) {
       const name = bare[1];
@@ -725,7 +737,91 @@ export function createMockBackend(): Backend {
       answerListeners.add(listener);
       return () => answerListeners.delete(listener);
     },
+    renderStart: async (id, file, target) => {
+      check(file);
+      return mockRender(id, file, FILES[file] ?? "", target);
+    },
+    renderStop: async () => {
+      rendering.stop = true;
+    },
+    renderOpen: async (path) => {
+      if (!rendering.made.has(path)) throw new Error("Only a report this app rendered can be opened from here.");
+      rendering.opened.push(path);
+    },
+    previewUrl: (path) => `data:text/html;charset=utf-8,${encodeURIComponent(rendering.made.get(path) ?? "")}`,
+    onRender: async (listener) => {
+      renderListeners.add(listener);
+      return () => renderListeners.delete(listener);
+    },
   };
+}
+
+// The stand-in renderer's state. `made` maps each file it pretends to have
+// written to the page the preview shows for it. `opened` lets tests see
+// what Open handed to the system.
+const rendering = { busy: false, stop: false, made: new Map<string, string>(), opened: [] as string[] };
+const renderListeners = new Set<(event: RenderEvent) => void>();
+(globalThis as unknown as { goodforRendering: typeof rendering }).goodforRendering = rendering;
+
+/**
+ * Imitates a render: progress through each chunk, then a page made from
+ * the document's title and headings. A chunk using `nosuchthing` fails as
+ * knitr would report it, and a chunk with Sys.sleep runs slowly enough to
+ * be stopped.
+ */
+async function mockRender(id: string, file: string, text: string, target: RenderTarget): Promise<RenderResult> {
+  if (rendering.busy) throw new Error("A report is already rendering. Stop it first, or wait for it to finish.");
+  rendering.busy = true;
+  rendering.stop = false;
+  const send = (event: RenderEvent) => renderListeners.forEach((listener) => listener(event));
+  try {
+    const lines = text.split("\n");
+    const chunks: { from: number; to: number; label: string; code: string }[] = [];
+    lines.forEach((line, index) => {
+      const open = /^```\{r\s*([\w-]*)/.exec(line);
+      if (!open) return;
+      const close = lines.findIndex((other, at) => at > index && other.startsWith("```"));
+      const end = close < 0 ? lines.length : close;
+      chunks.push({ from: index + 2, to: end + 1, label: open[1] || `unnamed-chunk-${chunks.length + 1}`, code: lines.slice(index + 1, end).join("\n") });
+    });
+    const total = chunks.length * 2 + 1;
+    send({ kind: "line", id, text: `processing file: ${file.split("/").pop()}` });
+    for (let step = 1; step <= total; step += 1) {
+      const chunk = step % 2 === 0 ? chunks[step / 2 - 1] : undefined;
+      send({ kind: "progress", id, done: step, total, label: chunk?.label ?? null });
+      const slow = chunk && /Sys\.sleep/.test(chunk.code);
+      for (let wait = 0; wait < (slow ? 60 : 1); wait += 1) {
+        if (rendering.stop) return { status: "stopped", outputs: [], failure: { kind: "stopped" } };
+        await delay(slow ? 100 : 60);
+      }
+      if (chunk && /nosuchthing/.test(chunk.code)) {
+        send({ kind: "line", id, text: `Quitting from lines ${chunk.from}-${chunk.to} [${chunk.label}] (${file.split("/").pop()})` });
+        send({ kind: "line", id, text: "Error:\n! object 'nosuchthing' not found" });
+        return { status: "failed", outputs: [], failure: { kind: "chunk", from: chunk.from, to: chunk.to, label: chunk.label, message: "object 'nosuchthing' not found" } };
+      }
+    }
+    // The format the header asks for, when rendering as written.
+    const header = /^(?:format|output):\s*(\w+)/m.exec(text)?.[1] ?? "html";
+    const format = target === "asWritten" ? (/docx|word/.test(header) ? "word" : /pdf/.test(header) ? "pdf" : "html") : target;
+    const extension = format === "word" ? "docx" : format === "pdf" ? "pdf" : "html";
+    const output = file.replace(/\.\w+$/, `.${extension}`);
+    const title = /^title:\s*"?([^"\n]*)"?/m.exec(text)?.[1] ?? "Report";
+    // Headings and chunks in document order, each chunk's code shown as
+    // Quarto shows it, so the preview reads like a real report.
+    const body = lines
+      .map((line, index) => {
+        if (/^#{1,3} /.test(line)) return `<h2>${line.replace(/^#+ /, "")}</h2>`;
+        const chunk = chunks.find((item) => item.from === index + 2);
+        return chunk ? `<pre>${chunk.code.replace(/</g, "&lt;")}</pre><pre class="out">  species body_mass\n1  Adelie  3700.662\n2 Chinstrap 3733.088\n3  Gentoo  5076.016</pre>` : "";
+      })
+      .join("");
+    const style = "body{font:16px/1.6 system-ui,sans-serif;color:#212529;margin:1.5rem 1.25rem}h1{font-size:1.9rem;margin:0 0 1rem}h2{font-size:1.3rem;margin:1.4rem 0 .6rem;border-bottom:1px solid #dee2e6;padding-bottom:.3rem}pre{background:#f1f3f5;padding:.6rem .8rem;border-radius:4px;font-size:.8rem;white-space:pre-wrap}pre.out{background:none;padding:0 .8rem}";
+    rendering.made.set(output, `<!doctype html><html><head><title>${title}</title><style>${style}</style></head><body><h1>${title}</h1>${body}</body></html>`);
+    send({ kind: "line", id, text: `Output created: ${output.split("/").pop()}` });
+    return { status: "done", outputs: [output], failure: null };
+  } finally {
+    rendering.busy = false;
+  }
 }
 
 // The stand-in assistant's state and event listeners.

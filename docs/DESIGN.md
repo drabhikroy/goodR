@@ -1,7 +1,7 @@
 # Design rationale
 
 This page records why the interface looks and behaves the way it does, and
-which evidence each decision rests on. It covers the fifth design. The
+which evidence each decision rests on. It covers the sixth design. The
 second replaced folder access with individual scripts and cleared the
 workspace of clutter; the third brought projects back without folder
 access, added the data viewer and plot export, and had R ready the moment
@@ -11,7 +11,11 @@ packages, history, and data import, and stopped a reload of the window from
 restarting R. The fifth takes the chrome back off the results, quiets the
 rest of the window, rewrites errors so they say where the code went wrong,
 and adds an optional assistant that runs a language model on the person's
-own computer.
+own computer. The sixth makes the text larger and adds settings for code
+type and the editor, makes the result cards optional, lets a copy take in
+as many results as are selected, sets the four areas as panels on a
+workbench rather than a grid of boxes, and renders Quarto and R Markdown
+reports with a preview beside the code.
 
 ## What changed and why
 
@@ -122,7 +126,11 @@ the same need in data work: people want output beside the code that made it,
 and lose track when the two drift apart (Kery et al. 2018; Rule, Tabard, and
 Hollan 2018; Chattopadhyay et al. 2020). Lau et al. (2020) map the space of
 notebook designs and treat where output appears as a core choice, which is
-why the app offers three placements rather than one.
+why the app offers four placements rather than one. The fourth, In the
+console, is the traditional one: results print in the console under an
+echo of the code, as in R itself. The script still shows a check beside
+each line that ran and underlines the part of a line that failed, so the
+link between code and outcome is kept even there.
 
 The second design removed the frames around results to cut clutter, and in
 use it went too far: code and output ran together, and one statement's
@@ -157,10 +165,7 @@ plot is now redrawn in the Plots pane, the result under the line shows the
 new picture, and the plot's code grows to include the line, so an export
 draws the whole picture.
 
-The code itself sits on a centered page with a measured width, on a darker
-desk, the way a word processor shows a document. Long lines of code and
-prose are harder to read than moderate ones, and a page that does not
-stretch across a wide window keeps the line length steady. Pointing at or focusing a result highlights the
+Pointing at or focusing a result highlights the
 lines that produced it, so the link between them is shown rather than
 inferred. While R runs a statement, an orange bar in the margin marks it.
 The orange is the colon in the app icon, the one accent color in the
@@ -169,6 +174,28 @@ interface.
 The console used to repeat every editor result, so each one appeared twice.
 It now records only what was typed into it, plus messages from the app such
 as a change of working folder.
+
+### Cards are a choice, not a requirement
+
+The tinted code and result wells suit many people, and they are the
+default, but they are a new look for R, and some people will prefer the
+page they know. Results can therefore be Plain text, printed straight
+under their code on the editor's own background with no well or tint, or
+can go to the console. A person who can shape an interface to their own
+taste tends to prefer it to one that changes itself or never changes
+(Findlater and McGrenere 2004), and keeping the choice to one setting with
+a live effect keeps it cheap to try. Either way, a result never runs wider
+than the visible editor. Its text wraps inside the window, even when a
+long line of code makes the editor scroll sideways.
+
+### Copying what you select
+
+A selection could run across several results, but a copy took the code
+alone, so a person who selected three results to paste into a report got
+none of them, and it seemed only one result could be copied at a time. A
+copy now takes everything selected, in order: each statement, then its
+result as plain text, as it would read in a console. Settings can limit
+copies to the code, for people who paste into other scripts.
 
 ### Errors in plain words, at the exact spot
 
@@ -249,7 +276,7 @@ Live programming shortens the gap between editing and seeing the effect
 than the default, and anything that writes files, installs packages, or
 changes the session never runs that way.
 
-### Arranged as RStudio arranges it
+### Arranged as RStudio arranges it, on a workbench
 
 Most people who come to this app will have used RStudio, often for years.
 A layout close to the one people expect is judged more favorably at first
@@ -268,6 +295,19 @@ window splitter pattern, and each size is remembered.
 Where this app departs from RStudio, it does so on purpose. Results sit
 with their code rather than only in the console, and the project sidebar
 lists scripts and data rather than every file in the folder.
+
+The fifth design kept RStudio's grid of edge to edge boxes, with a title
+bar, tab strips, and borders between every area, and in use it felt like
+RStudio in a different coat, busy and heavy. The sixth keeps the four
+areas and changes how they sit. Each is a rounded panel floating on a
+tinted backdrop, with a clear gap between panels instead of a line, and
+one toolbar runs across the top for the script tabs, the section menu,
+R's status, the Results menu, and Run. Space between groups separates
+them at least as well as a border does, with less to look at (Palmer
+1992; Rosenholtz, Li, and Nakano 2007), and the gaps double as the edges
+that drag to resize. The tabs in each panel are a segmented control, so
+the one on show is plain from its raised surface rather than from color
+alone.
 
 ### Completion, help, and packages from R itself
 
@@ -365,6 +405,64 @@ state is restored afterward, so exporting never changes the workspace or
 later results. When the code uses random numbers without setting a seed,
 the dialog says plainly that the exported plot will show a new sample.
 
+### Reports rendered beside the code
+
+A report renders in a fresh R of its own, not in the console's session, as
+RStudio does when it knits. A report is meant to be rerun by someone else,
+and it should show what its own code makes from nothing, which is a basic
+rule of reproducible work (Sandve et al. 2013). Rendering in the console's
+session would let an object made by hand slip into the report and then
+fail for the next reader. The cost is a surprise: a name that works in the
+console can be missing in the report. When that is why a chunk fails, the
+explanation says so in so many words, and says to create the object in a
+chunk above.
+
+The finished report appears in the Report pane beside the code rather than
+in a tab over it, so a person can change a line, render again, and compare
+without losing their place, for the same reason results sit with their
+code (Ginns 2006). Open hands the file to the browser or to Word for a full
+size view. While the render works, the pane shows which chunk it is on,
+counted as knitr counts them, and the toolbar's Render becomes Stop. A
+system that shows what it is doing, and lets a person leave, is one of the
+oldest usability principles (Nielsen 1994).
+
+PDF is made with Typst, a typesetting program that comes inside Quarto,
+rather than LaTeX. LaTeX is a separate install, several gigabytes in its
+full form, and a common place for newcomers to give up before their first
+PDF. A document whose
+header asks for LaTeX still gets it when rendered as written, and if
+LaTeX is missing the message offers the Typst PDF instead of an install.
+
+A chunk that fails is explained by the same rules as an error in the
+console, so the wording, the plain headline, and the one thing to try are
+the same everywhere. knitr names the lines of the chunk that stopped, the
+rules find the part of that chunk that failed, and the editor underlines
+it, so the person goes straight from the message to the line.
+
+### Text people can read
+
+The fifth design set the interface text at 14 pixels and several labels
+smaller, which was hard to read at a normal viewing distance. The base is
+now 15 pixels, nothing in the interface is set below about 13, and the
+interface scales from 90 to 150 percent. Reading speed rises with print
+size until it reaches a critical size, and text below that size slows
+everyone, not only people with low vision (Legge and Bigelow 2011). Larger
+type and more generous line spacing also make on screen text easier to
+read and understand (Rello, Pielot, and Marcos 2016).
+
+Code has settings of its own, because people read code differently from
+labels and often know exactly what they like. Six monospaced typefaces are
+offered, each named in its own letters and shown in a live sample of R,
+with a size from 11 to 24 points and three line spacings. Typefaces that
+join symbols such as `<-` and `!=` into single shapes can do so, and the
+option says plainly when the chosen typeface cannot. The Editor section
+switches line numbers, the band on the current line, wrapping, closing
+brackets, brackets colored by depth, and the indent width. Each setting
+applies the moment it changes, with nothing to save, so trying one costs
+nothing. These settings are grouped by what a person wants to change, the
+look of code, how the editor behaves, and how results appear, rather than
+by how the program is built.
+
 ### Look and feel
 
 The palette moved from warm grays to cool ink and paper taken from the app
@@ -401,6 +499,10 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
 - The research on visual complexity mostly studied web pages, not code
   editors. The direction holds, fewer and quieter elements, but the size of
   the effect for an IDE is not measured.
+- Rendering in a separate R keeps reports honest but surprises people who
+  expect console objects to be there. The failure message names the
+  cause, but whether an option to render in the console's session would
+  help newcomers more than it would hurt the reports they share is open.
 - None of these decisions have been tested with people using this app.
   A short usability study with new and experienced R users, observed while
   they write and debug a script, is the next step.
@@ -427,6 +529,10 @@ Denny, P., Prather, J., Becker, B. A., Mooney, C., Homer, J., Albrecht, Z.
 C., and Powell, G. B. (2021). On designing programming error messages for
 novices: Readability and its constituent factors. In *Proceedings of the
 2021 CHI Conference on Human Factors in Computing Systems*. ACM.
+
+Findlater, L., and McGrenere, J. (2004). A comparison of static, adaptive,
+and adaptable menus. In *Proceedings of the SIGCHI Conference on Human
+Factors in Computing Systems*, 89 to 96. ACM.
 
 Ginns, P. (2006). Integrating information: A meta-analysis of the spatial
 contiguity and temporal contiguity effects. *Learning and Instruction,
@@ -476,6 +582,10 @@ Becker, B. A. (2023). Using large language models to enhance programming <!-- st
 error messages. In *Proceedings of the 54th ACM Technical Symposium on
 Computer Science Education*. ACM.
 
+Legge, G. E., and Bigelow, C. A. (2011). Does print size matter for
+reading? A review of findings from vision science and typography.
+*Journal of Vision*, 11(5), 8.
+
 Lindgaard, G., Fernandes, G., Dudek, C., and Brown, J. (2006). Attention web
 designers: You have 50 milliseconds to make a good first impression!
 *Behaviour and Information Technology, 25*(2), 115-126. <!-- standards: journal title -->
@@ -513,6 +623,11 @@ Gajos, K. Z. (2013). Predicting users' first impressions of website
 aesthetics with a quantification of perceived visual complexity and
 colorfulness. In *Proceedings of the SIGCHI Conference on Human Factors in
 Computing Systems* (pp. 2049-2058). ACM.
+
+Rello, L., Pielot, M., and Marcos, M.-C. (2016). Make it big! The effect <!-- standards: title of a cited work -->
+of font size and line spacing on online readability. In *Proceedings of
+the 2016 CHI Conference on Human Factors in Computing Systems*, 3637 to
+3648. ACM.
 
 Rosenholtz, R., Li, Y., and Nakano, L. (2007). Measuring visual clutter.
 *Journal of Vision, 7*(2), 17.

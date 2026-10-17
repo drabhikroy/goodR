@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { newFileWith, openExample, runLine } from "./helpers";
+import { expectReady, newFileWith, openExample, runLine } from "./helpers";
 
 // Automated checks against WCAG 2.2 A and AA. They catch missing names,
 // broken roles, and contrast in the rendered page. They do not replace
@@ -166,3 +166,56 @@ test("the assistant's setup steps and conversation pass the same checks", async 
   await audit(page);
   expect(await smallTargets(page)).toEqual([]);
 });
+
+for (const appearance of ["Light", "Dark"]) {
+  test(`every Settings section passes, with large targets, in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
+    await openExample(page);
+    await page.keyboard.press("Control+,");
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("radio", { name: appearance, exact: true }).check();
+    for (const section of ["Appearance", "Code text", "Editor", "Results", "Accessibility", "R and packages", "Menus"]) {
+      await dialog.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section }).click();
+      await audit(page);
+      expect(await smallTargets(page)).toEqual([]);
+    }
+  });
+}
+
+for (const appearance of ["Light", "Dark"]) {
+  test(`the Report pane passes while rendering, when done, and when a chunk fails, in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Use this R" }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: appearance, exact: true }).check();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^penguins/ }).first().click();
+    await expectReady(page);
+    await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /report\.qmd/ }).click();
+    // A slow chunk holds the render open long enough to check the progress.
+    await page.locator(".editor-host .cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText("\n```{r wait}\nSys.sleep(30)\n```\n");
+    await page.getByRole("button", { name: "Render", exact: true }).click();
+    await expect(page.getByRole("progressbar")).toBeVisible();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole("button", { name: "Stop rendering" }).click();
+    await expect(page.getByRole("region", { name: "Report" })).toContainText("Rendering stopped");
+    // Done, with the preview.
+    await page.locator(".editor-host .cm-content").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText('---\ntitle: "Penguins"\nformat: html\n---\n\n## Mass\n\n```{r}\n1 + 1\n```\n');
+    await page.getByRole("button", { name: "Render", exact: true }).click();
+    await expect(page.locator(".report-frame")).toBeVisible();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    // A failing chunk.
+    await page.locator(".editor-host .cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.insertText("```{r totals}\nnosuchthing\n```\n");
+    await page.getByRole("button", { name: "Render", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Report" })).toContainText("did not render");
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+  });
+}

@@ -23,7 +23,7 @@ body,
 }
 
 body {
-  background: var(--window);
+  background: var(--backdrop);
   color: var(--text);
   font-family: "DM Sans Variable", system-ui, sans-serif;
   font-optical-sizing: auto;
@@ -46,7 +46,7 @@ kbd,
 pre,
 textarea,
 .mono {
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
 }
 
 :focus-visible {
@@ -199,7 +199,7 @@ textarea,
 }
 
 kbd {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   padding: 0.1rem 0.4rem;
   border-radius: 0.3rem;
   background: var(--sunken);
@@ -407,7 +407,7 @@ kbd.on-accent {
 
 .recent-group h3 {
   margin: 0.7rem 0 0.2rem 0.6rem;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -506,7 +506,7 @@ kbd.on-accent {
   justify-content: center;
   gap: 1.6rem;
   padding: 0.9rem;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -524,10 +524,17 @@ kbd.on-accent {
   flex-direction: column;
 }
 
+/* The workbench. The script, the console, and the two panes on the right
+   are separate panels resting on a tinted backdrop, with a narrow gap
+   between them. The gaps replace the dividing lines of the fourth design:
+   space groups and separates without adding marks to read (Palmer 1992),
+   and each gap is also the handle that resizes the panels beside it. The
+   script is the one raised panel, since it is where the work is. */
 .workspace-body {
   flex: 1;
   min-height: 0;
   display: flex;
+  padding: 0 0.6rem 0.6rem;
 }
 
 .center {
@@ -535,7 +542,6 @@ kbd.on-accent {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--desk);
 }
 
 /* The editor and the data viewer take turns in the same place. The
@@ -558,8 +564,8 @@ kbd.on-accent {
   flex: none;
   display: flex;
   flex-direction: column;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  /* The project list is navigation, so it sits on the backdrop with the
+     toolbar rather than in a panel of its own. */
 }
 
 .sidebar-top {
@@ -594,7 +600,7 @@ kbd.on-accent {
 }
 
 .project-text .muted {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
 }
 
 .sidebar-scroll {
@@ -617,7 +623,7 @@ kbd.on-accent {
 
 .sidebar-heading h2 {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -628,13 +634,13 @@ kbd.on-accent {
 
 .sidebar-folder {
   margin: 0.5rem 0 0 0.6rem;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
 .sidebar-note {
   margin: 0 0.6rem 0.4rem;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -676,20 +682,19 @@ kbd.on-accent {
 .sidebar-foot {
   flex: none;
   padding: 0.5rem;
-  border-top: 1px solid var(--border);
 }
 
 /* The title bar holds the open tabs on the left and the three controls
    used all the time on the right: R, where results go, and Run. */
+/* The toolbar has no surface of its own. It sits on the backdrop above
+   the panels, so the open scripts read as tabs on the script panel. */
 .title-bar {
-  height: 3.7rem;
+  height: 3.6rem;
   flex: none;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0 0.75rem 0 0.5rem;
-  background: var(--window);
-  border-bottom: 1px solid var(--border);
+  padding: 0 0.6rem 0 0.6rem;
 }
 
 /* Room for the macOS window buttons, which sit over the title bar. */
@@ -757,12 +762,12 @@ kbd.on-accent {
 }
 
 .tab-folder {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
 .tab-dirty {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 500;
   color: var(--warn);
 }
@@ -827,7 +832,7 @@ kbd.on-accent {
   background: var(--signal-soft);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--signal);
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 
@@ -886,7 +891,7 @@ kbd.on-accent {
 
 .popover-label {
   margin: 0.3rem 0.7rem 0.2rem;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -916,13 +921,13 @@ kbd.on-accent {
 
 .menu-hint {
   display: block;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
 .menu-hint-inline {
   margin-left: auto;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -985,6 +990,20 @@ kbd.on-accent {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  border-radius: 14px;
+  background: var(--code-bg);
+  box-shadow: 0 0 0 1px var(--panel-edge), 0 6px 22px rgba(21, 32, 42, 0.07);
+  overflow: hidden;
+}
+
+[data-mode="dark"] .editor-pane {
+  box-shadow: 0 0 0 1px var(--panel-edge), 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+/* The data viewer takes the script's place, so it takes its shape too. */
+.center-swap > .data-viewer {
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--panel-edge);
 }
 
 .banner {
@@ -1014,7 +1033,7 @@ kbd.on-accent {
 .banner details pre {
   max-height: 10rem;
   overflow: auto;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 .editor-area {
@@ -1041,17 +1060,18 @@ kbd.on-accent {
 
 .editor-host .cm-editor {
   height: 100%;
-  background: var(--desk);
+  background: var(--code-bg);
   color: var(--text);
-  font-size: 1.04rem;
+  font-size: var(--code-size, 15px);
 }
 
 /* The code spans the whole panel, as in RStudio, so wide data and long
    pipelines use the room the window gives them. */
 .editor-host .cm-scroller {
   background: var(--code-bg);
-  font-family: "DM Mono", ui-monospace, monospace;
-  line-height: 1.72;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-variant-ligatures: var(--code-ligatures, none);
+  line-height: var(--code-line, 1.65);
   padding: 0;
 }
 
@@ -1147,7 +1167,7 @@ kbd.on-accent {
 
 .cm-tooltip.cm-tooltip-autocomplete > ul {
   max-height: 16rem;
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.88rem;
 }
 
@@ -1170,7 +1190,7 @@ kbd.on-accent {
   margin-left: 0.6rem;
   font-family: "DM Sans Variable", system-ui, sans-serif;
   font-style: normal;
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   opacity: 0.85;
 }
 
@@ -1260,6 +1280,9 @@ kbd.on-accent {
 }
 
 .cm-output-block {
+  /* The editor keeps code on one line each. Results are prose and printed
+     output, which set their own wrapping, so the editor's rule stops here. */
+  white-space: normal;
   padding: 0 0 1rem;
   font-family: "DM Sans Variable", system-ui, sans-serif;
   cursor: default;
@@ -1269,9 +1292,11 @@ kbd.on-accent {
   display: none;
 }
 
+/* A result never runs past the visible code area, so its text wraps in
+   view even when a long line makes the editor scroll sideways. */
 .output-card {
   position: relative;
-  max-width: none;
+  max-width: calc(var(--result-width, 100%) - 1.5rem);
 }
 
 .cell-out {
@@ -1325,7 +1350,7 @@ kbd.on-accent {
   border: none;
   background: none;
   color: var(--link);
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -1348,7 +1373,7 @@ kbd.on-accent {
   min-height: 1.6rem;
   margin-bottom: 0.45rem;
   padding-right: 9.5rem;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -1365,7 +1390,7 @@ kbd.on-accent {
 }
 
 .output-meta {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   color: var(--text-muted);
@@ -1421,7 +1446,7 @@ kbd.on-accent {
 
 .output-text {
   margin: 0;
-  font-size: 0.93rem;
+  font-size: calc(var(--code-size, 15px) * 0.95);
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-x: auto;
@@ -1473,14 +1498,14 @@ kbd.on-accent {
 
 .error-where figcaption {
   margin-bottom: 0.25rem;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: var(--text-muted);
 }
 
 .error-where pre {
   margin: 0;
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.9rem;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -1561,8 +1586,15 @@ kbd.on-accent {
   flex: none;
   display: flex;
   flex-direction: column;
+  border-radius: 12px;
   background: var(--console-bg);
-  border-top: 1px solid var(--border);
+  box-shadow: 0 0 0 1px var(--panel-edge);
+  overflow: hidden;
+}
+
+/* Folded, the console is its typing box alone, set a gap below the script. */
+.console:not(.is-open) {
+  margin-top: 0.6rem;
 }
 
 .console.is-open {
@@ -1579,12 +1611,12 @@ kbd.on-accent {
 }
 
 .splitter.is-row {
-  height: 0.7rem;
+  height: 0.6rem;
   cursor: row-resize;
 }
 
 .splitter.is-column {
-  width: 0.7rem;
+  width: 0.6rem;
   cursor: col-resize;
 }
 
@@ -1598,7 +1630,7 @@ kbd.on-accent {
 
 .splitter.is-row .grip {
   left: 50%;
-  top: 0.2rem;
+  top: 0.15rem;
   width: 2.6rem;
   height: 0.3rem;
   margin-left: -1.3rem;
@@ -1606,7 +1638,7 @@ kbd.on-accent {
 
 .splitter.is-column .grip {
   top: 50%;
-  left: 0.2rem;
+  left: 0.15rem;
   width: 0.3rem;
   height: 2.6rem;
   margin-top: -1.3rem;
@@ -1654,7 +1686,7 @@ body.is-resizing-columns * {
 
 .console-folder {
   flex: 1;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
 }
 
 .console-toggle {
@@ -1680,8 +1712,9 @@ body.is-resizing-columns * {
   min-height: 0;
   overflow-y: auto;
   padding: 0.2rem 1rem 0.4rem;
-  font-family: "DM Mono", ui-monospace, monospace;
-  font-size: 0.92rem;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-size: calc(var(--code-size, 15px) * 0.95);
   line-height: 1.55;
 }
 
@@ -1749,7 +1782,7 @@ body.is-resizing-columns * {
   align-items: stretch;
   gap: 0.2rem;
   padding: 0.2rem 0.4rem 0.2rem 0.8rem;
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
 }
 
 .console-input .prompt {
@@ -1792,8 +1825,9 @@ body.is-resizing-columns * {
 }
 
 .console-editor .cm-scroller {
-  font-family: "DM Mono", ui-monospace, monospace;
-  font-size: 0.95rem;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: calc(var(--code-size, 15px) * 0.95);
+  font-variant-ligatures: var(--code-ligatures, none);
   line-height: 1.55;
   overflow: auto;
 }
@@ -1828,22 +1862,16 @@ body.is-resizing-columns * {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--window);
-  border-left: 1px solid var(--border);
+  margin-left: 0.6rem;
 }
 
 /* The column's left edge, to drag its width. It overlaps the border so
    the grab area sits across the line. */
 .splitter.column-edge {
   position: absolute;
-  left: -0.35rem;
+  left: -0.6rem;
   top: 0;
   bottom: 0;
-}
-
-.splitter.pane-edge {
-  height: 0.7rem;
-  box-shadow: inset 0 -1px 0 var(--border);
 }
 
 .pane {
@@ -1851,30 +1879,40 @@ body.is-resizing-columns * {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--panel-edge);
 }
 
 .pane-bottom {
   flex: 1;
 }
 
+/* Each panel's tabs are a segmented control: a recessed track with the
+   chosen tab raised out of it, so which one is showing reads at a glance. */
 .pane-tabs {
   flex: none;
   display: flex;
   gap: 0.15rem;
-  padding: 0.35rem 0.5rem 0;
-  border-bottom: 1px solid var(--border);
+  margin: 0.5rem 0.5rem 0.25rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
 }
 
 .pane-tab {
+  flex: 1;
   min-height: var(--target);
-  padding: 0 0.8rem;
+  padding: 0 0.7rem;
   border: none;
-  border-bottom: 2.5px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.93rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1882,9 +1920,12 @@ body.is-resizing-columns * {
   color: var(--text);
 }
 
+/* The ring is the strong border color, so the chosen tab stands out by its
+   edge as well as its fill. */
 .pane-tab.is-active {
+  background: var(--surface);
   color: var(--text);
-  border-bottom-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgba(21, 32, 42, 0.1);
 }
 
 .pane-body {
@@ -1943,7 +1984,7 @@ body.is-resizing-columns * {
 
 .pane-note {
   margin: 0 0 0.4rem;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -1970,7 +2011,7 @@ body.is-resizing-columns * {
   margin: 0 0 0.1rem;
   max-height: 4.8em;
   overflow: hidden;
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.86rem;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -2014,13 +2055,13 @@ body.is-resizing-columns * {
   padding: 0.6rem 0.75rem;
   border-radius: 0.45rem;
   background: var(--sunken);
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.86rem;
   white-space: pre-wrap;
 }
 
 .help-doc code {
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.92em;
 }
 
@@ -2041,7 +2082,7 @@ body.is-resizing-columns * {
 .help-doc > table:first-child td,
 .help-doc > div > table:first-child td {
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
 }
 
 .help-choices ul {
@@ -2090,7 +2131,7 @@ body.is-resizing-columns * {
   border: none;
   background: transparent;
   text-align: left;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   cursor: pointer;
 }
 
@@ -2105,7 +2146,7 @@ body.is-resizing-columns * {
 
 .package-version {
   flex: none;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
   padding-right: 0.3rem;
 }
@@ -2136,9 +2177,8 @@ body.is-resizing-columns * {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.8rem;
+  border-radius: 0.6rem;
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border), 0 6px 16px rgba(21, 32, 42, 0.06);
   overflow: hidden;
   text-align: center;
   padding: 0.5rem;
@@ -2266,7 +2306,7 @@ body.is-resizing-columns * {
 /* View shows on the row being pointed at or focused, where it applies. */
 .object-action {
   flex: none;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--link);
   opacity: 0;
@@ -2279,7 +2319,7 @@ body.is-resizing-columns * {
 
 .columns {
   padding: 0.1rem 0 0.5rem 3rem !important;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
 }
 
 /* The data viewer */
@@ -2386,7 +2426,7 @@ body.is-resizing-columns * {
   background: var(--sunken);
   box-shadow: 0 0 0 1px var(--border);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.86rem;
 }
 
 /* A small distribution sketch: a histogram for numbers, the most common
@@ -2407,18 +2447,18 @@ body.is-resizing-columns * {
 }
 
 .data-col-summary {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
 .data-col-missing {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--warn);
 }
 
 .data-col .muted {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
 }
 
 .data-table td,
@@ -2448,7 +2488,7 @@ body.is-resizing-columns * {
   min-width: 3.4rem;
   text-align: right;
   font-weight: 400;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
   background: var(--raised);
 }
@@ -2463,8 +2503,8 @@ body.is-resizing-columns * {
   background: var(--sunken);
   box-shadow: 0 0 0 1px var(--border);
   color: var(--text-muted);
-  font-family: "DM Mono", ui-monospace, monospace;
-  font-size: 0.78rem;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: 0.86rem;
 }
 
 .column-details {
@@ -2503,7 +2543,7 @@ body.is-resizing-columns * {
 }
 
 .stat-grid dt {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -2914,8 +2954,8 @@ body.is-resizing-columns * {
 
 .preview-table {
   border-collapse: collapse;
-  font-family: "DM Mono", ui-monospace, monospace;
-  font-size: 0.82rem;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: 0.86rem;
   white-space: nowrap;
 }
 
@@ -2959,7 +2999,7 @@ body.is-resizing-columns * {
   border-radius: 0.55rem;
   background: var(--sunken);
   border: 1px solid var(--border);
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.88rem;
   white-space: pre-wrap;
   word-break: break-word;
@@ -3133,7 +3173,7 @@ legend {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--text);
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 
@@ -3150,7 +3190,7 @@ legend {
 }
 
 .small-a {
-  font-size: 0.85rem;
+  font-size: 0.88rem;
 }
 
 .large-a {
@@ -3215,7 +3255,7 @@ legend {
   border: 1px solid var(--border);
   border-radius: 0.55rem;
   background: var(--raised);
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 400;
   overflow: hidden;
   white-space: nowrap;
@@ -3334,7 +3374,7 @@ legend {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -3395,12 +3435,12 @@ legend {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
 }
 
 .assistant-model-name {
-  font-family: "DM Mono", ui-monospace, monospace;
-  font-size: 0.82rem;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: 0.86rem;
 }
 
 .assistant-quick {
@@ -3451,7 +3491,7 @@ legend {
 }
 
 .turn-answer code {
-  font-family: "DM Mono", ui-monospace, monospace;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
   font-size: 0.86em;
 }
 
@@ -3475,7 +3515,7 @@ legend {
   margin: 0;
   padding: 0.6rem 0.8rem;
   overflow-x: auto;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   line-height: 1.55;
   color: var(--text);
 }
@@ -3486,7 +3526,7 @@ legend {
   align-items: center;
   gap: 0.4rem;
   padding: 0.3rem 0.5rem 0.5rem 0.8rem;
-  font-size: 0.82rem;
+  font-size: 0.86rem;
 }
 
 .suggestion-actions {
@@ -3563,7 +3603,7 @@ legend {
   height: 1.6rem;
   border: 1.5px solid var(--border-strong);
   border-radius: 50%;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 700;
 }
 
@@ -3661,7 +3701,7 @@ legend {
 }
 
 .specs dt {
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -3741,7 +3781,7 @@ legend {
 .pros-cons-label {
   margin: 0 0 0.15rem;
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
 }
 
@@ -3775,4 +3815,239 @@ legend {
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Plain results, for people who prefer a traditional look. The code keeps
+   no tint and the result no well: output is printed under its line, the
+   way a console prints it. A failed or running statement still gets its
+   bar in the margin, since that is the state, not decoration. */
+[data-results="plain"] .editor-host .cm-line.cm-cell {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-results="plain"] .editor-host .cm-line.cm-cell.cm-cell-running {
+  box-shadow: inset 4px 0 0 var(--signal);
+}
+
+[data-results="plain"] .editor-host .cm-line.cm-cell.cm-cell-error {
+  box-shadow: inset 4px 0 0 var(--danger);
+}
+
+[data-results="plain"] .cell-out {
+  padding: 0.1rem 1rem 0.5rem;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-results="plain"] .status-error .cell-out {
+  box-shadow: inset 4px 0 0 var(--danger);
+}
+
+[data-results="plain"] .status-running .cell-out {
+  box-shadow: inset 4px 0 0 var(--signal);
+}
+
+[data-results="plain"] .cm-output-block {
+  padding-bottom: 0.5rem;
+}
+
+/* Brackets colored by depth, when that is turned on in Settings. */
+.editor-host .cm-bracket-0 {
+  color: var(--keyword);
+}
+
+.editor-host .cm-bracket-1 {
+  color: var(--function);
+}
+
+.editor-host .cm-bracket-2 {
+  color: var(--string);
+}
+
+.editor-host .cm-bracket-3 {
+  color: var(--number);
+}
+
+.editor-host [class^="cm-bracket-"] {
+  font-weight: 700;
+}
+
+/* Settings: the code sample shows the chosen typeface, size and spacing on
+   the same ground as the script, so the preview matches the editor. */
+.code-sample {
+  margin: 0 0 1.1rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  background: var(--code-bg);
+  color: var(--text);
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: var(--code-size);
+  line-height: var(--code-line);
+  font-variant-ligatures: var(--code-ligatures);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.choices.fonts {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+/* Each typeface names itself in its own letters. */
+.font-choice {
+  font-size: 1.02rem;
+}
+
+.checks {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* A check with a hint lines its box up with the first line of text. */
+.check:has(.hint) {
+  align-items: flex-start;
+  padding: 0.35rem 0;
+}
+
+.check:has(.hint) input {
+  margin-top: 0.2rem;
+}
+
+/* Render, with an arrow beside it for the other formats. The two halves
+   read as one control, so they share a border and a radius. */
+.split-button {
+  display: flex;
+}
+
+.split-button > .button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-button > .split-arrow {
+  min-width: 0;
+  padding: 0 0.55rem;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* The Report pane: a preview that takes the room left under its bar. */
+.report-pane {
+  gap: 0.4rem;
+}
+
+.report-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.report-progress p {
+  margin: 0.3rem 0;
+}
+
+.report-progress progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--signal);
+}
+
+.report-done {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.report-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.report-formats {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.report-actions {
+  display: flex;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+
+/* The report keeps its own white page in both appearances, as it will
+   look to its readers. */
+.report-frame {
+  flex: 1;
+  min-height: 14rem;
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--panel-edge);
+  background: #ffffff;
+}
+
+.report-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.report-file p {
+  margin: 0;
+}
+
+.report-problem .error-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.report-log {
+  flex: none;
+}
+
+.report-log pre {
+  max-height: 14rem;
+  margin-top: 0.4rem;
+  overflow: auto;
+}
+
+/* A long explanation scrolls inside the pane, so its buttons are never
+   cut off below the panel's edge. */
+.report-problem {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The file and its render time give way first, so the buttons stay on the
+   same line in a narrow pane. */
+.report-when {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.report-actions {
+  flex: none;
 }

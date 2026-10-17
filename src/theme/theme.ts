@@ -5,7 +5,7 @@
 // everything people see.
 
 import tokens from "./tokens.json";
-import type { Appearance, PaletteName, Settings } from "../lib/types";
+import type { Appearance, CodeFont, LineSpacing, PaletteName, Settings } from "../lib/types";
 
 type Mode = "light" | "dark";
 
@@ -21,7 +21,24 @@ function cssName(key: string) {
   return `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 }
 
-export function applyTheme(settings: Pick<Settings, "appearance" | "palette" | "textSize" | "reduceMotion">) {
+/** Each code typeface with fallbacks, so code always shows in a monospace
+ * face even before the bundled font has loaded. */
+export const CODE_FONTS: Record<CodeFont, { label: string; stack: string; ligatures: boolean }> = {
+  "dm-mono": { label: "DM Mono", stack: '"DM Mono", ui-monospace, monospace', ligatures: false },
+  "jetbrains-mono": { label: "JetBrains Mono", stack: '"JetBrains Mono Variable", ui-monospace, monospace', ligatures: true },
+  "ibm-plex-mono": { label: "IBM Plex Mono", stack: '"IBM Plex Mono", ui-monospace, monospace', ligatures: false },
+  "fira-code": { label: "Fira Code", stack: '"Fira Code Variable", ui-monospace, monospace', ligatures: true },
+  "source-code-pro": { label: "Source Code Pro", stack: '"Source Code Pro Variable", ui-monospace, monospace', ligatures: false },
+  system: { label: "The system's monospace", stack: "ui-monospace, Menlo, Consolas, monospace", ligatures: false },
+};
+
+/** Line height for each spacing choice. Normal sits in the range that
+ * reading research favors for running text, about 1.5 to 1.7. */
+export const LINE_HEIGHTS: Record<LineSpacing, number> = { compact: 1.45, normal: 1.65, relaxed: 1.9 };
+
+type ThemeSettings = Pick<Settings, "appearance" | "palette" | "textSize" | "reduceMotion" | "codeFont" | "codeSize" | "lineSpacing" | "ligatures" | "resultStyle">;
+
+export function applyTheme(settings: ThemeSettings) {
   const mode = resolveMode(settings.appearance);
   const root = document.documentElement;
   const values: Record<string, string> = {
@@ -33,7 +50,17 @@ export function applyTheme(settings: Pick<Settings, "appearance" | "palette" | "
   root.dataset.palette = settings.palette;
   // The interface scales with the text size setting, so controls grow with
   // their labels instead of clipping them.
-  root.style.fontSize = `${(settings.textSize / 100) * 14}px`;
+  // The base is 15 pixels at 100 percent, a step up from the 14 that read
+  // as too small in the panes beside the script.
+  root.style.fontSize = `${(settings.textSize / 100) * 15}px`;
+  // Code has its own size and face, set apart from the interface, since
+  // people tune the two separately.
+  const font = CODE_FONTS[settings.codeFont] ?? CODE_FONTS["dm-mono"];
+  root.style.setProperty("--code-font", font.stack);
+  root.style.setProperty("--code-size", `${Math.min(24, Math.max(11, settings.codeSize || 15))}px`);
+  root.style.setProperty("--code-line", String(LINE_HEIGHTS[settings.lineSpacing] ?? LINE_HEIGHTS.normal));
+  root.style.setProperty("--code-ligatures", settings.ligatures && font.ligatures ? "normal" : "none");
+  root.dataset.results = settings.resultStyle === "plain" ? "plain" : "cards";
   const reduce = settings.reduceMotion || Boolean(motionQuery?.matches);
   root.dataset.motion = reduce ? "reduce" : "full";
   root.style.colorScheme = mode;

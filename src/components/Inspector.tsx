@@ -29,6 +29,7 @@ import { useStore, type BottomPane, type TopPane } from "../lib/store";
 import type { RObject } from "../lib/types";
 import { ArrowIcon, BroomIcon, FunctionIcon, ImportIcon, ModelIcon, PlusIcon, SaveIcon, SearchIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
+import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
 
 export function Inspector() {
@@ -49,8 +50,11 @@ export function Inspector() {
   // A conversation needs room to read, so the Assistant tab takes at least
   // three fifths of the column while it is open. The person's own split
   // comes back with the other tabs.
+  // A report preview needs room too, so the Report tab gets at least three
+  // fifths from the other side.
   const topPane = useStore((state) => state.ui.topPane);
-  const share = topPane === "assistant" ? Math.max(split, 62) : split;
+  const bottomPane = useStore((state) => state.ui.bottomPane);
+  const share = topPane === "assistant" ? Math.max(split, 62) : bottomPane === "report" ? Math.min(split, 38) : split;
   const top = Math.round((height * share) / 100);
   const maxWidth = Math.max(300, Math.min(760, Math.round(window.innerWidth * 0.5)));
 
@@ -153,11 +157,16 @@ function TopPanes() {
 
 function BottomPanes() {
   const pane = useStore((state) => state.ui.bottomPane);
+  // The Report tab appears with the first render, so it never sits empty.
+  const hasReport = useStore((state) => state.report !== null);
+  const tabs = hasReport ? [...BOTTOM_TABS, { id: "report" as const, name: "Report" }] : BOTTOM_TABS;
+  const current = pane === "report" && !hasReport ? "plots" : pane;
   return (
-    <PaneTabs label="Plots, help, and packages" tabs={BOTTOM_TABS} current={pane} onPick={showBottomPane}>
-      {pane === "plots" && <PlotPanel />}
-      {pane === "help" && <HelpPane />}
-      {pane === "packages" && <PackagesPane />}
+    <PaneTabs label={hasReport ? "Plots, help, packages, and report" : "Plots, help, and packages"} tabs={tabs} current={current} onPick={showBottomPane}>
+      {current === "plots" && <PlotPanel />}
+      {current === "help" && <HelpPane />}
+      {current === "packages" && <PackagesPane />}
+      {current === "report" && <ReportPane />}
     </PaneTabs>
   );
 }

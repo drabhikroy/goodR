@@ -86,7 +86,7 @@ function needContrast(label, fg, bg, minimum) {
 }
 
 for (const [modeName, mode] of Object.entries(tokens.modes)) {
-  const grounds = ["window", "sunken", "surface", "raised", "hover", "activeLine", "codeBg", "consoleBg", "desk", "sidebar", "cellIn", "cellOut", "cellHead", "cellOutHead"];
+  const grounds = ["window", "sunken", "surface", "raised", "hover", "activeLine", "codeBg", "consoleBg", "desk", "sidebar", "cellIn", "cellOut", "cellHead", "cellOutHead", "backdrop", "panel"];
   for (const ground of grounds) {
     needContrast(`${modeName} text on ${ground}`, mode.text, mode[ground], TEXT_MIN);
     needContrast(`${modeName} textMuted on ${ground}`, mode.textMuted, mode[ground], TEXT_MIN);
@@ -110,7 +110,7 @@ for (const [modeName, mode] of Object.entries(tokens.modes)) {
   needContrast(`${modeName} onAccent on accent`, mode.onAccent, mode.accent, TEXT_MIN);
   needContrast(`${modeName} onAccent on accentHover`, mode.onAccent, mode.accentHover, TEXT_MIN);
   needContrast(`${modeName} brand on window`, mode.brand, mode.window, TEXT_MIN);
-  for (const ground of ["window", "surface", "raised", "sunken", "sidebar"]) {
+  for (const ground of ["window", "surface", "raised", "sunken", "sidebar", "backdrop", "panel"]) {
     needContrast(`${modeName} borderStrong on ${ground}`, mode.borderStrong, mode[ground], NON_TEXT_MIN);
     needContrast(`${modeName} focus on ${ground}`, mode.focus, mode[ground], NON_TEXT_MIN);
   }

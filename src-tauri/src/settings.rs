@@ -45,6 +45,25 @@ pub struct Settings {
     pub output_layout: String,
     /// "ask" or "auto".
     pub missing_packages: String,
+    /// The code typeface: "dm-mono", "jetbrains-mono", "ibm-plex-mono",
+    /// "fira-code", "source-code-pro", or "system".
+    pub code_font: String,
+    /// Code size in pixels, 11 to 24, separate from the interface text size.
+    pub code_size: u32,
+    /// "compact", "normal", or "relaxed".
+    pub line_spacing: String,
+    pub ligatures: bool,
+    pub line_numbers: bool,
+    pub highlight_line: bool,
+    pub wrap_lines: bool,
+    /// Spaces per indent, 2 or 4.
+    pub tab_width: u32,
+    pub close_brackets: bool,
+    pub rainbow_brackets: bool,
+    /// "cards" or "plain".
+    pub result_style: String,
+    /// Whether copying a selection that crosses results includes them.
+    pub copy_results: bool,
     /// Which Ollama the assistant uses: "system", "private", or empty when
     /// the assistant has not been set up. It is optional and off until then.
     pub assistant_route: String,
@@ -104,6 +123,18 @@ impl Default for Settings {
             layer: "essentials".into(),
             output_layout: "inline".into(),
             missing_packages: "ask".into(),
+            code_font: "dm-mono".into(),
+            code_size: 15,
+            line_spacing: "normal".into(),
+            ligatures: false,
+            line_numbers: true,
+            highlight_line: true,
+            wrap_lines: false,
+            tab_width: 2,
+            close_brackets: true,
+            rainbow_brackets: false,
+            result_style: "cards".into(),
+            copy_results: true,
             assistant_route: String::new(),
             assistant_model: String::new(),
         }

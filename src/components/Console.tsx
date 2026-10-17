@@ -50,7 +50,9 @@ export function Console() {
   const shownInput = Math.min(inputHeight, maxInput);
 
   return (
-    <section className={`console ${open ? "is-open" : ""}`} aria-label="Console" style={open ? { height } : undefined}>
+    <>
+      {/* The edge sits in the gap between the script and the console, so
+          the gap itself is what is dragged. */}
       {open && (
         <Splitter
           className="console-edge"
@@ -62,6 +64,7 @@ export function Console() {
           onChange={(value) => updateSettings({ consoleHeight: value })}
         />
       )}
+    <section className={`console ${open ? "is-open" : ""}`} aria-label="Console" style={open ? { height } : undefined}>
       {open && (
         <header className="console-head">
           <button type="button" className="console-toggle" aria-expanded="true" aria-controls="console-log" onClick={() => togglePane("consoleOpen")}>
@@ -137,6 +140,7 @@ export function Console() {
         )}
       </div>
     </section>
+    </>
   );
 }
 

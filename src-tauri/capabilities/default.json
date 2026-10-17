@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the main window may ask of the system. Open and Save dialogs run in the app's own code, which grants access only to the files chosen there. Links open only to this app's GitHub pages, CRAN, and Ollama's download page.",
+  "description": "What the main window may ask of the system. Open and Save dialogs run in the app's own code, which grants access only to the files chosen there. Links open only to this app's GitHub pages, CRAN, Ollama's download page, and Quarto's getting started page.",
   "windows": [
     "main"
   ],
@@ -22,6 +22,9 @@
         },
         {
           "url": "https://ollama.com/download"
+        },
+        {
+          "url": "https://quarto.org/docs/get-started/*"
         }
       ]
     }

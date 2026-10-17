@@ -10,7 +10,11 @@ export type RecentFile = { path: string; openedAt: number };
 export type Appearance = "system" | "light" | "dark";
 export type PaletteName = "standard" | "deuteranopia" | "protanopia" | "tritanopia" | "monochrome";
 export type Layer = "essentials" | "everything";
-export type OutputLayout = "inline" | "side" | "stacked";
+export type OutputLayout = "inline" | "side" | "stacked" | "console";
+/** How results under the code look: as cards, or as plain text. */
+export type ResultStyle = "cards" | "plain";
+export type CodeFont = "dm-mono" | "jetbrains-mono" | "ibm-plex-mono" | "fira-code" | "source-code-pro" | "system";
+export type LineSpacing = "compact" | "normal" | "relaxed";
 
 export type Settings = {
   rHome: string;
@@ -30,6 +34,21 @@ export type Settings = {
   layer: Layer;
   outputLayout: OutputLayout;
   missingPackages: "ask" | "auto";
+  /** The typeface, size in pixels, and spacing of code everywhere it shows. */
+  codeFont: CodeFont;
+  codeSize: number;
+  lineSpacing: LineSpacing;
+  ligatures: boolean;
+  /** How the script editor behaves. */
+  lineNumbers: boolean;
+  highlightLine: boolean;
+  wrapLines: boolean;
+  tabWidth: number;
+  closeBrackets: boolean;
+  rainbowBrackets: boolean;
+  /** How results look, and whether copying across them includes them. */
+  resultStyle: ResultStyle;
+  copyResults: boolean;
   /** Which Ollama the assistant uses, or empty before it is set up. */
   assistantRoute: "" | "system" | "private";
   assistantModel: string;
@@ -132,3 +151,25 @@ export type AssistantTask =
   | { kind: "comment"; code: string };
 export type AssistantContext = { rVersion: string; objects: string[]; packages: string[] };
 export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+/** The format a report is rendered to. As written follows the document's
+ * own header, which is what the Render button does. */
+export type RenderTarget = "asWritten" | "html" | "word" | "pdf";
+
+/** Why a render did not finish, from src-tauri's render module. A chunk
+ * failure counts lines from one, from the chunk's first line of code to
+ * its closing fence, as knitr reports them. */
+export type RenderFailure =
+  | { kind: "notReport" }
+  | { kind: "noR" }
+  | { kind: "noQuarto" }
+  | { kind: "noPandoc" }
+  | { kind: "latex" }
+  | { kind: "chunk"; from: number; to: number; label: string; message: string }
+  | { kind: "other"; message: string }
+  | { kind: "stopped" };
+
+export type RenderResult = { status: "done" | "failed" | "stopped"; outputs: string[]; failure: RenderFailure | null };
+
+/** Progress through a render's chunks, and each line it prints. */
+export type RenderEvent = { kind: "progress"; id: string; done: number; total: number; label: string | null } | { kind: "line"; id: string; text: string };

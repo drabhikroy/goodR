@@ -8,7 +8,7 @@
 
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, toggleLineComment } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, indentOnInput, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { r } from "@codemirror/legacy-modes/mode/r";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type TransactionSpec } from "@codemirror/state";
@@ -28,6 +28,7 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { rCompletion } from "./completion";
+import { maskText } from "./errors";
 
 // The R mode tags a function call as a plain variable. Looking ahead for an
 // opening parenthesis lets calls take the function color, which makes
@@ -242,6 +243,145 @@ const inlineDisplay = new Compartment();
 let inlineVisible = true;
 const showBlocks = () => EditorView.decorations.from(blockField);
 
+/** Editor preferences from Settings. They apply to every open script at
+ * once, through one compartment per document. */
+export type EditorPrefs = {
+  lineNumbers: boolean;
+  highlightLine: boolean;
+  wrapLines: boolean;
+  tabWidth: number;
+  closeBrackets: boolean;
+  rainbowBrackets: boolean;
+  copyResults: boolean;
+};
+let prefs: EditorPrefs = { lineNumbers: true, highlightLine: true, wrapLines: false, tabWidth: 2, closeBrackets: true, rainbowBrackets: false, copyResults: true };
+const prefsSlot = new Compartment();
+
+// Matching brackets share a color by depth, so the pair that closes a long
+// call is easy to find. The colors are the code colors of the active
+// palette, which already pass the contrast audit on the code background.
+const bracketMarks = [0, 1, 2, 3].map((depth) => Decoration.mark({ class: `cm-bracket-${depth}` }));
+const rainbow = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged) this.decorations = this.build(update.view);
+    }
+    build(view: EditorView): DecorationSet {
+      // Depth is counted from the top of the file, with brackets inside
+      // text and comments left out, so the colors stay right when scrolled.
+      const { from, to } = view.viewport;
+      const masked = maskText(view.state.sliceDoc(0, to));
+      const ranges: ReturnType<Decoration["range"]>[] = [];
+      let depth = 0;
+      for (let index = 0; index < masked.length; index += 1) {
+        const ch = masked[index];
+        if (ch === "(" || ch === "[" || ch === "{") {
+          if (index >= from) ranges.push(bracketMarks[depth % 4].range(index, index + 1));
+          depth += 1;
+        } else if (ch === ")" || ch === "]" || ch === "}") {
+          depth = Math.max(0, depth - 1);
+          if (index >= from) ranges.push(bracketMarks[depth % 4].range(index, index + 1));
+        }
+      }
+      return Decoration.set(ranges);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+function prefExtensions(): Extension[] {
+  return [
+    prefs.lineNumbers ? lineNumbers() : [],
+    prefs.highlightLine ? [highlightActiveLineGutter(), highlightActiveLine()] : [],
+    prefs.wrapLines ? EditorView.lineWrapping : [],
+    EditorState.tabSize.of(prefs.tabWidth),
+    indentUnit.of(" ".repeat(prefs.tabWidth)),
+    prefs.closeBrackets ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
+    prefs.rainbowBrackets ? rainbow : [],
+  ];
+}
+
+/** Applies new editor preferences to every open script. */
+export function setPreferences(next: Partial<EditorPrefs>) {
+  prefs = { ...prefs, ...next };
+  const effects = prefsSlot.reconfigure(prefExtensions());
+  for (const [path, state] of states) {
+    if (path !== shown) states.set(path, state.update({ effects }).state);
+  }
+  view?.dispatch({ effects });
+}
+
+/** The text of a result as it would read in a console, for copying a
+ * selection that crosses results. Set by the app, which owns results. */
+let resultText: (blockId: string) => string | null = () => null;
+export function setResultText(read: (blockId: string) => string | null) {
+  resultText = read;
+}
+
+/**
+ * Copying a selection that runs across results takes the results too, in
+ * the order they appear, so what is pasted matches what was selected on
+ * screen. CodeMirror on its own copies only the code, and a drag across
+ * several results then seemed to copy only part of them. Settings can turn
+ * this off for people who want code alone.
+ */
+const copyWithResults = EditorView.domEventHandlers({
+  copy(event, view) {
+    if (!prefs.copyResults || !event.clipboardData) return false;
+    const range = view.state.selection.main;
+    if (range.empty) return false;
+    const inside: { pos: number; id: string }[] = [];
+    view.state.field(blockField).between(range.from, range.to, (from, _to, value) => {
+      if (from >= range.from && from < range.to) inside.push({ pos: from, id: (value.spec.widget as OutputWidget).blockId });
+    });
+    if (!inside.length) return false;
+    inside.sort((a, b) => a.pos - b.pos);
+    let text = "";
+    let pos = range.from;
+    for (const block of inside) {
+      text += view.state.sliceDoc(pos, block.pos);
+      const result = resultText(block.id);
+      if (result) text += `\n${result}`;
+      pos = block.pos;
+    }
+    text += view.state.sliceDoc(pos, range.to);
+    event.clipboardData.setData("text/plain", text);
+    event.preventDefault();
+    return true;
+  },
+});
+
+/**
+ * The width of the code area a reader can see, kept in a CSS variable.
+ * Results are capped to it, so their text wraps inside the window even
+ * when a long line of code makes the editor scroll sideways.
+ */
+const visibleWidth = ViewPlugin.fromClass(
+  class {
+    constructor(readonly view: EditorView) {
+      this.measure();
+    }
+    update(update: ViewUpdate) {
+      if (update.geometryChanged) this.measure();
+    }
+    measure() {
+      this.view.requestMeasure({
+        read: (view) => {
+          const gutters = view.dom.querySelector<HTMLElement>(".cm-gutters");
+          return view.scrollDOM.clientWidth - (gutters?.offsetWidth ?? 0);
+        },
+        write: (width, view) => {
+          if (width > 0) view.dom.style.setProperty("--result-width", `${width}px`);
+        },
+      });
+    }
+  },
+);
+
 /** Callbacks the editor needs from the rest of the app. */
 // What the editor tells the app: edits, cursor moves, and run shortcuts.
 type Hooks = { onChange: (path: string) => void; onCursor: (path: string) => void; runLine: () => void; runFile: () => void; bindRunKeys: boolean };
@@ -270,9 +410,7 @@ function extensions(path: string): Extension[] {
       ]
     : [];
   return [
-    lineNumbers(),
-    highlightActiveLineGutter(),
-    highlightActiveLine(),
+    prefsSlot.of(prefExtensions()),
     history(),
     // The browser paints the selection itself. CodeMirror's own selection
     // layer sits behind the text, so any line with its own background, such
@@ -280,7 +418,6 @@ function extensions(path: string): Extension[] {
     // looked selected. The browser's selection paints above every background.
     indentOnInput(),
     bracketMatching(),
-    closeBrackets(),
     // Suggestions come from R. Its Tab binding sits ahead of the keymap
     // below, so Tab completes after a name and indents elsewhere.
     rCompletion(),
@@ -288,7 +425,8 @@ function extensions(path: string): Extension[] {
     search({ top: true }),
     isR ? StreamLanguage.define(rMode) : [],
     syntaxHighlighting(highlight),
-    EditorState.tabSize.of(2),
+    copyWithResults,
+    visibleWidth,
     blockField,
     markField,
     problemField,
@@ -307,7 +445,10 @@ function extensions(path: string): Extension[] {
       lineMarkerChange: (update) => update.docChanged || update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(refreshMarkers) || effect.is(addBlock) || effect.is(removeBlock))),
     }),
     inlineDisplay.of(inlineVisible ? showBlocks() : []),
-    keymap.of([...runKeys, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+    // Shift Command K renders a report, from the menu bar or the window's
+    // own shortcut handler. CodeMirror's default binds it to deleting the
+    // line, so that one binding is left out and the key passes through.
+    keymap.of([...runKeys, ...defaultKeymap.filter((binding) => binding.key !== "Shift-Mod-k"), ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) hooks.onChange(path);
       if (update.selectionSet || update.docChanged) hooks.onCursor(path);
@@ -547,7 +688,13 @@ function syncInline(_state: EditorState) {
 /** Scrolls an output card into view if any of it is hidden. */
 export function revealBlock(blockId: string) {
   const element = view?.dom.querySelector<HTMLElement>(`.cm-output-block[data-block="${blockId}"]`);
-  element?.scrollIntoView({ block: "nearest" });
+  if (!element || !view) return;
+  // Only the vertical position changes. A result is as wide as the longest
+  // line, so letting the browser scroll sideways too would hide the start
+  // of every line under the line numbers.
+  const left = view.scrollDOM.scrollLeft;
+  element.scrollIntoView({ block: "nearest" });
+  view.scrollDOM.scrollLeft = left;
 }
 
 /** Redraws the gutter checks after a block finishes. */
