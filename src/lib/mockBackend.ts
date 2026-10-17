@@ -254,54 +254,72 @@ export function createMockBackend(): Backend {
     assistantModel: "",
   };
     // Listeners for R events and menu clicks, as the real backend has.
-  const listeners = new Set<(generation: number, event: REvent) => void>();
+  const listeners = new Set<(session: string, generation: number, event: REvent) => void>();
   const menuListeners = new Set<(id: string) => void>();
-    // gt is deliberately missing, to exercise the package banner.
+    // gt is deliberately missing, to exercise the package banner. Packages
+    // live in one library, so every session sees the same ones.
   const installed = new Set(["ggplot2", "dplyr", "shiny"]);
-  let objects: RObject[] = [];
-  // The plot on screen, which lines such as abline add to, and how many
-  // plots there have been.
-  let currentPlot = "";
-  let plotCount = 0;
-  let generation = 0;
-  // Packages on the search path, as .packages() reports them.
-  const attached = new Set(["base", "stats", "utils", "graphics"]);
-  let running = true;
-  let interrupted = false;
-  let pendingInput: ((value: string) => void) | null = null;
-  // Runs execute one at a time, as in R.
-    // Each run waits for the one before it, as R does.
-  let chain: Promise<void> = Promise.resolve();
+  let generations = 0;
 
-    // Sends an event tagged with the current session.
-  const emit = (event: REvent) => listeners.forEach((listener) => listener(generation, event));
+  // One pretend R per session, each with its own objects, plots, and
+  // search path, as separate R processes have.
+  type FakeR = {
+    key: string;
+    generation: number;
+    objects: RObject[];
+    // The plot on screen, which lines such as abline add to, and how many
+    // plots there have been.
+    currentPlot: string;
+    plotCount: number;
+    // Packages on the search path, as .packages() reports them.
+    attached: Set<string>;
+    running: boolean;
+    interrupted: boolean;
+    pendingInput: ((value: string) => void) | null;
+    // Runs execute one at a time, as in R. Each waits for the one before.
+    chain: Promise<void>;
+    workingDir: string;
+  };
+  const fakes = new Map<string, FakeR>();
+  (globalThis as unknown as { goodforSessions: typeof fakes }).goodforSessions = fakes;
+
+  /** A session's pretend R. Calls to a session never started fail as the
+   * real backend's do. */
+  const fake = (key: string): FakeR => {
+    const found = fakes.get(key);
+    if (!found) throw new Error("R is not running");
+    return found;
+  };
+
+    // Sends an event tagged with its session.
+  const emit = (r: FakeR, event: REvent) => listeners.forEach((listener) => listener(r.key, r.generation, event));
 
     /** Adds or replaces an object, keeping the list sorted by name. */
-  function setObject(object: RObject) {
-    objects = [...objects.filter((existing) => existing.name !== object.name), object].sort((a, b) => a.name.localeCompare(b.name));
+  function setObject(r: FakeR, object: RObject) {
+    r.objects = [...r.objects.filter((existing) => existing.name !== object.name), object].sort((a, b) => a.name.localeCompare(b.name));
   }
 
     /**
      * The pretend R. Each pattern below imitates one behavior the interface
      * must handle. Returns false when the run failed.
      */
-  async function evaluate(run: string, code: string): Promise<boolean> {
+  async function evaluate(r: FakeR, run: string, code: string): Promise<boolean> {
     const trimmed = code.trim();
     // quit ends the session, standing in for a crash.
     if (/quit\(/.test(trimmed)) {
-      running = false;
-      emit({ kind: "exited", code: 0, log: "R quit when asked to." });
+      r.running = false;
+      emit(r, { kind: "exited", code: 0, log: "R quit when asked to." });
       return false;
     }
-        // Sys.sleep stands in for slow work and can be interrupted.
+        // Sys.sleep stands in for slow work and can be r.interrupted.
     const sleep = /Sys\.sleep\((\d+(?:\.\d+)?)\)/.exec(trimmed);
     if (sleep) {
       const until = Date.now() + Number(sleep[1]) * 1000;
-      while (Date.now() < until && !interrupted) await delay(50);
-      if (interrupted) return true;
+      while (Date.now() < until && !r.interrupted) await delay(50);
+      if (r.interrupted) return true;
     }
     const error = (message: string) => {
-      emit({ kind: "error", run, message: `Error:\n${message}`, traceback: [] });
+      emit(r, { kind: "error", run, message: `Error:\n${message}`, traceback: [] });
       return false;
     };
         // stop() produces an error, as in R.
@@ -311,11 +329,11 @@ export function createMockBackend(): Backend {
     for (const match of trimmed.matchAll(/library\((\w+)\)|(\w+)::/g)) {
       const name = match[1] ?? match[2];
       if (!installed.has(name)) return error(`there is no package called ‘${name}’`);
-      if (match[1]) attached.add(name);
+      if (match[1]) r.attached.add(name);
     }
     // Detaching takes a package off the search path, as in R.
     const detached = /detach\("package:(\w+)"/.exec(trimmed);
-    if (detached) attached.delete(detached[1]);
+    if (detached) r.attached.delete(detached[1]);
         // The misspelled column from the design canvas error example.
     if (trimmed.includes("flipper_length_mm")) return error("object 'flipper_length_mm' not found");
         // Installs stream progress to stderr, as install.packages does.
@@ -323,76 +341,76 @@ export function createMockBackend(): Backend {
     if (install) {
       for (const name of install[1].match(/[A-Za-z][A-Za-z0-9.]*/g) ?? []) {
         if (name === "c") continue;
-        emit({ kind: "stream", run, name: "stderr", text: `Installing package into the user library\ntrying URL for ${name}\n` });
+        emit(r, { kind: "stream", run, name: "stderr", text: `Installing package into the user library\ntrying URL for ${name}\n` });
         await delay(300);
         installed.add(name);
-        emit({ kind: "stream", run, name: "stderr", text: `* DONE (${name})\n` });
+        emit(r, { kind: "stream", run, name: "stderr", text: `* DONE (${name})\n` });
       }
       return true;
     }
         // readline waits for an answer from the console.
     const prompt = /readline\(["'](.*?)["']\)/.exec(trimmed);
     if (prompt) {
-      emit({ kind: "input_request", run, prompt: prompt[1], password: false });
-      const answer = await new Promise<string>((resolve) => (pendingInput = resolve));
-      if (trimmed.includes("cat(")) emit({ kind: "stream", run, name: "stdout", text: `hi ${answer}\n` });
+      emit(r, { kind: "input_request", run, prompt: prompt[1], password: false });
+      const answer = await new Promise<string>((resolve) => (r.pendingInput = resolve));
+      if (trimmed.includes("cat(")) emit(r, { kind: "stream", run, name: "stdout", text: `hi ${answer}\n` });
       return true;
     }
     if (trimmed.includes("data(penguins)")) {
-      setObject({ name: "penguins", kind: "data", class: "data.frame", summary: "data frame, 344 rows, 8 columns", columns: ["species", "island", "bill_len", "bill_dep", "flipper_len", "body_mass", "sex", "year"] });
+      setObject(r, { name: "penguins", kind: "data", class: "data.frame", summary: "data frame, 344 rows, 8 columns", columns: ["species", "island", "bill_len", "bill_dep", "flipper_len", "body_mass", "sex", "year"] });
     }
         // Two names side by side do not parse, and ark says so without
         // a position, as it does for real.
     if (/^[A-Za-z.][\w.]*\s+[A-Za-z.][\w.]*$/.test(trimmed) && !/^(if|for|while|function|else|repeat)\b/.test(trimmed)) return error("Syntax error: unexpected symbol");
-        // Assignments create objects of a plausible kind and print nothing.
+        // Assignments create r.objects of a plausible kind and print nothing.
     const assign = /^([A-Za-z.][\w.]*)\s*<-/.exec(trimmed);
     if (assign) {
       const name = assign[1];
-      if (/lm\(/.test(trimmed)) setObject({ name, kind: "model", class: "lm", summary: "linear model, R squared 0.76", columns: [] });
-      else if (/aggregate|data\.frame|na\.omit/.test(trimmed)) setObject({ name, kind: "data", class: "data.frame", summary: "data frame, 3 rows, 2 columns", columns: ["species", "body_mass"] });
-      else setObject({ name, kind: "value", class: "numeric", summary: "numeric, 1 value", columns: [] });
+      if (/lm\(/.test(trimmed)) setObject(r, { name, kind: "model", class: "lm", summary: "linear model, R squared 0.76", columns: [] });
+      else if (/aggregate|data\.frame|na\.omit/.test(trimmed)) setObject(r, { name, kind: "data", class: "data.frame", summary: "data frame, 3 rows, 2 columns", columns: ["species", "body_mass"] });
+      else setObject(r, { name, kind: "value", class: "numeric", summary: "numeric, 1 value", columns: [] });
       return true;
     }
         // Plotting functions return a picture.
     if (/\b(ggplot|plot|hist|barplot)\(/.test(trimmed)) {
-      currentPlot = `plot-${(plotCount += 1)}`;
-      emit({ kind: "output", run, text: null, html: null, png: fakePlot(), svg: null, displayId: currentPlot, update: false });
+      r.currentPlot = `plot-${(r.plotCount += 1)}`;
+      emit(r, { kind: "output", run, text: null, html: null, png: fakePlot(), svg: null, displayId: r.currentPlot, update: false });
       return true;
     }
     // Lines that add to the plot on screen arrive as updates to it, as they
     // do from ark. With no plot on screen, R says so, as it does for real.
     if (/^(abline|lines|points|text|legend|title|curve|segments|arrows|rect|polygon|grid|mtext|axis|box)\(/.test(trimmed)) {
-      if (!currentPlot) return error("plot.new has not been called yet");
-      emit({ kind: "output", run, text: null, html: null, png: fakePlot(true), svg: null, displayId: currentPlot, update: true });
+      if (!r.currentPlot) return error("plot.new has not been called yet");
+      emit(r, { kind: "output", run, text: null, html: null, png: fakePlot(true), svg: null, displayId: r.currentPlot, update: true });
       return true;
     }
     // confint prints the interval table from the design canvas.
     if (/^confint\(/.test(trimmed)) {
-      emit({ kind: "output", run, text: TABLES.confint, html: null, png: null, svg: null });
+      emit(r, { kind: "output", run, text: TABLES.confint, html: null, png: null, svg: null });
       return true;
     }
     // cat prints text to stdout without a value.
     const cat = /^cat\(["'](.*)["']\)$/.exec(trimmed);
     if (cat) {
-      emit({ kind: "stream", run, name: "stdout", text: cat[1].replace(/\\n/g, "\n") });
+      emit(r, { kind: "stream", run, name: "stdout", text: cat[1].replace(/\\n/g, "\n") });
       return true;
     }
     // Plain arithmetic is computed, so live output can be checked.
     if (/^[\d\s+\-*/().]+$/.test(trimmed)) {
       const value = Function(`"use strict"; return (${trimmed});`)() as number;
-      emit({ kind: "output", run, text: `[1] ${value}`, html: null, png: null, svg: null });
+      emit(r, { kind: "output", run, text: `[1] ${value}`, html: null, png: null, svg: null });
       return true;
     }
     // A bare name prints its value, or fails when it does not exist.
     const bare = /^(?:head\()?([A-Za-z.][\w.]*)\)?$/.exec(trimmed);
     if (bare) {
       const name = bare[1];
-      if (TABLES[name] && objects.some((object) => object.name === name)) {
-        emit({ kind: "output", run, text: TABLES[name], html: null, png: null, svg: null });
+      if (TABLES[name] && r.objects.some((object) => object.name === name)) {
+        emit(r, { kind: "output", run, text: TABLES[name], html: null, png: null, svg: null });
         return true;
       }
-      if (!objects.some((object) => object.name === name)) return error(`object '${name}' not found`);
-      emit({ kind: "output", run, text: "[1] 1", html: null, png: null, svg: null });
+      if (!r.objects.some((object) => object.name === name)) return error(`object '${name}' not found`);
+      emit(r, { kind: "output", run, text: "[1] 1", html: null, png: null, svg: null });
     }
     return true;
   }
@@ -405,22 +423,22 @@ export function createMockBackend(): Backend {
     return path;
   };
   const check = (path: string) => {
-    const inProject = projectOpen && path.startsWith(`${projectRoot}/`) && /\.(R|r|Rmd|qmd)$/.test(path);
+    const inProject = [...openProjects.keys()].some((root) => path.startsWith(`${root}/`)) && /\.(R|r|Rmd|qmd)$/.test(path);
     if (!granted.has(path) && !inProject) throw new Error(`${path} was not opened in this app. Open it with File, Open first.`);
   };
-  let workingDir = "/Users/demo";
-  // The project the stand-in has open, and the folder last chosen for a
-  // new one, mirroring the Rust side's rule that a project can be created
-  // only where the person chose.
-  let projectOpen = false;
-  let projectRoot = ROOT;
+  // Every project the stand-in knows, by folder: the example project and
+  // any made with New Project. Those open now are in `openProjects`. The
+  // folder last chosen for a new one mirrors the Rust side's rule that a
+  // project can be created only where the person chose.
+  const knownProjects = new Map<string, () => ProjectInfo>([[ROOT, project]]);
+  const openProjects = new Map<string, () => ProjectInfo>();
   let chosenFolder = "";
-  const openProject = () => {
-    projectOpen = true;
-    projectRoot = ROOT;
-    settings.sessionProject = PROJECT_FILE;
-    settings.recentProjects = [{ path: PROJECT_FILE, openedAt: Math.floor(Date.now() / 1000) }];
-    return project();
+  const openProject = (root = ROOT) => {
+    const info = knownProjects.get(root)!;
+    openProjects.set(root, info);
+    settings.sessionProject = info().file;
+    settings.recentProjects = [{ path: info().file, openedAt: Math.floor(Date.now() / 1000) }, ...settings.recentProjects.filter((recent) => recent.path !== info().file)];
+    return info();
   };
 
   return {
@@ -464,10 +482,21 @@ export function createMockBackend(): Backend {
       return openProject();
     },
     // Listing again returns the same project, since nothing on disk moves.
-    refreshProject: async () => (projectOpen ? project() : null),
-    closeProject: async () => {
-      projectOpen = false;
+    refreshProject: async (root) => openProjects.get(root)?.() ?? null,
+    closeProject: async (root) => {
+      openProjects.delete(root);
       settings.sessionProject = "";
+      const r = fakes.get(`project:${root}`);
+      if (r) r.running = false;
+      fakes.delete(`project:${root}`);
+    },
+    // A script inside a known project's folder belongs to that project,
+    // which opening it opens, as the Rust side finds by the .Rproj file.
+    sessionFor: async (file) => {
+      check(file);
+      const root = [...knownProjects.keys()].find((folder) => file.startsWith(`${folder}/`));
+      if (root) return { key: `project:${root}`, project: openProject(root) };
+      return { key: `file:${file}`, project: null };
     },
     forgetProject: async (file) => {
       settings.recentProjects = settings.recentProjects.filter((recent) => recent.path !== file);
@@ -483,9 +512,8 @@ export function createMockBackend(): Backend {
       const root = `${parent}/${name}`;
       const main = template === "report" ? "report.qmd" : template === "shiny" ? "app.R" : "analysis.R";
       FILES[`${root}/${main}`] = template === "shiny" ? "library(shiny)\n" : "head(mtcars)\n";
-      projectOpen = true;
-      projectRoot = root;
-      return { name, root, file: `${root}/${name}.Rproj`, scripts: [main], data: [] };
+      knownProjects.set(root, () => ({ name, root, file: `${root}/${name}.Rproj`, scripts: [main], data: [] }));
+      return openProject(root);
     },
     readText: async (path) => {
       check(path);
@@ -498,35 +526,47 @@ export function createMockBackend(): Backend {
     savePlot: async (_data, suggested) => `/Users/demo/Pictures/${suggested}`,
     // The browser preview has no R to draw with, so it reports the file
     // that the desktop app would have written.
-    exportPlot: async (options, suggested) => `/Users/demo/Pictures/${suggested.replace(/\.\w+$/, "")}.${options.format}`,
-        // A new session is a new generation with no objects.
-    startSession: async (_home, file) => {
-      generation += 1;
-      running = true;
-      objects = [];
-      workingDir = projectOpen ? projectRoot : file ? file.slice(0, file.lastIndexOf("/")) : "/Users/demo";
+    exportPlot: async (_session, options, suggested) => `/Users/demo/Pictures/${suggested.replace(/\.\w+$/, "")}.${options.format}`,
+        // A new session is a new generation with no objects, starting in
+        // the folder the real backend would choose for its key.
+    startSession: async (_home, session) => {
+      const old = fakes.get(session);
+      if (old) old.running = false;
+      let workingDir = "/Users/demo";
+      if (session.startsWith("project:")) {
+        workingDir = session.slice(8);
+        if (!openProjects.has(workingDir)) throw new Error(`${workingDir} is not an open project`);
+      } else if (session.startsWith("file:")) {
+        check(session.slice(5));
+        workingDir = session.slice(5, session.lastIndexOf("/"));
+      }
+      const r: FakeR = { key: session, generation: (generations += 1), objects: [], currentPlot: "", plotCount: 0, attached: new Set(["base", "stats", "utils", "graphics"]), running: true, interrupted: false, pendingInput: null, chain: Promise.resolve(), workingDir };
+      fakes.set(session, r);
       await delay(150);
-      return { generation, version: "4.5.1", workingDir, logPath: "" };
+      return { session, generation: r.generation, version: "4.5.1", workingDir, logPath: "" };
     },
     // A page reload makes a new stand-in, so there is never a session to
     // reconnect to in the browser preview.
-    currentSession: async () => (generation > 0 && running ? { generation, version: "4.5.1", workingDir, logPath: "" } : null),
-    shutdownSession: async () => {
-      running = false;
+    runningSessions: async () => [...fakes.values()].filter((r) => r.running).map((r) => ({ session: r.key, generation: r.generation, version: "4.5.1", workingDir: r.workingDir, logPath: "" })),
+    shutdownSession: async (session) => {
+      const r = fakes.get(session);
+      if (r) r.running = false;
+      fakes.delete(session);
     },
         // Runs are chained so each waits for the previous one, and every run
         // reports busy, its output, and done, in the order real R does.
-    execute: async (code, run) => {
-      if (!running) throw new Error("R is not running");
+    execute: async (session, code, run) => {
+      const r = fake(session);
+      if (!r.running) throw new Error("R is not running");
       const quick = code.length < 60 && !/Sys\.sleep|readline|install|quit/.test(code);
-      const finished = (chain = chain.then(async () => {
-        interrupted = false;
-        emit({ kind: "busy", busy: true });
+      const finished = (r.chain = r.chain.then(async () => {
+        r.interrupted = false;
+        emit(r, { kind: "busy", busy: true });
         await delay(quick ? 0 : 30);
-        const ok = await evaluate(run, code);
-        if (!running) return;
-        emit({ kind: "busy", busy: false });
-        emit({ kind: "done", run, ok: ok && !interrupted, stopped: interrupted });
+        const ok = await evaluate(r, run, code);
+        if (!r.running) return;
+        emit(r, { kind: "busy", busy: false });
+        emit(r, { kind: "done", run, ok: ok && !r.interrupted, stopped: r.interrupted });
       }));
       // Real R finishes a short statement before the call that sent it has
       // returned. Imitating that keeps the interface honest about matching
@@ -536,17 +576,18 @@ export function createMockBackend(): Backend {
     },
     isComplete: async () => "complete",
         // Stop sets a flag that the running pattern checks.
-    interrupt: async () => {
-      interrupted = true;
+    interrupt: async (session) => {
+      fake(session).interrupted = true;
     },
-    sendInput: async (value) => {
-      pendingInput?.(value);
-      pendingInput = null;
+    sendInput: async (session, value) => {
+      const r = fake(session);
+      r.pendingInput?.(value);
+      r.pendingInput = null;
     },
-    objects: async () => structuredClone(objects),
+    objects: async (session) => structuredClone(fake(session).objects),
     // Help pages in the shape R's own HTML help takes, for a few topics,
     // with links between them as R writes them.
-    help: async (topic, packageName, file) => {
+    help: async (_session, topic, packageName, file) => {
       const name = file || topic;
       if (name === "filter" && !packageName) return { found: true, choices: [{ package: "stats", file: "filter" }, { package: "dplyr", file: "filter" }] };
       const page = MOCK_HELP[name];
@@ -558,7 +599,7 @@ export function createMockBackend(): Backend {
     // dialog's states can all be seen without R.
     // R's parser, for the one kind of syntax error the stand-in makes: two
     // names side by side on a line.
-    parseProblem: async (code) => {
+    parseProblem: async (_session, code) => {
       const lines = code.split("\n");
       for (let index = 0; index < lines.length; index += 1) {
         const pair = /^(\s*[A-Za-z.][\w.]*\s+)([A-Za-z.][\w.]*)/.exec(lines[index]);
@@ -566,7 +607,7 @@ export function createMockBackend(): Backend {
       }
       return "";
     },
-    preview: async (code) => {
+    preview: async (_session, code) => {
       await delay(60);
       if (code.includes("readLines")) {
         const lines = ["species,island,bill_len,flipper_len,body_mass,sex", ...PENGUINS.slice(0, 7).map((row) => Object.values(row).map((value) => value ?? "NA").join(","))];
@@ -581,19 +622,20 @@ export function createMockBackend(): Backend {
       const rows = PENGUINS.slice(0, 50).map((row) => keys.map((key) => row[key] ?? "NA"));
       return { columns: names.map((name, index) => ({ name, type: types[index] })), rows: header ? rows : [[...keys], ...rows.slice(0, 49)] };
     },
-    chooseDataFile: async () => "/Users/demo/Documents/penguins/data/penguins.csv",
-    packages: async () =>
+    chooseDataFile: async (_session) => "/Users/demo/Documents/penguins/data/penguins.csv",
+    packages: async (session) =>
       ["base", "dplyr", "ggplot2", "graphics", "shiny", "stats", "utils"].map((name) => ({
         name,
         version: name === "ggplot2" ? "3.5.2" : name === "dplyr" ? "1.1.4" : name === "shiny" ? "1.11.1" : "4.5.1",
         title: MOCK_PACKAGE_TITLES[name],
-        loaded: attached.has(name),
+        loaded: fake(session).attached.has(name),
         base: ["base", "graphics", "stats", "utils"].includes(name),
       })),
     // A small imitation of R's completion engine: arguments inside a known
     // call first, then columns after a dollar sign, then functions and the
     // objects in the session.
-    complete: async (line, cursor) => {
+    complete: async (session, line, cursor) => {
+      const objects = fakes.get(session)?.objects ?? [];
       const before = line.slice(0, cursor);
       const word = /[A-Za-z0-9._$@:]*$/.exec(before)?.[0] ?? "";
       const start = cursor - word.length;
@@ -612,23 +654,24 @@ export function createMockBackend(): Backend {
       ];
       return { start, items: word || args.length ? names.slice(0, 50) : [] };
     },
-    missingPackages: async (names) => names.filter((name) => !installed.has(name)),
+    missingPackages: async (_session, names) => names.filter((name) => !installed.has(name)),
     setPlotSize: async () => {},
     setPalette: async () => {},
     // Only the example data frame can be viewed, and only once R has it.
-    dataMeta: async (name) => {
-      if (name !== "penguins" || !objects.some((object) => object.name === name)) throw new Error(`object '${name}' not found`);
+    dataMeta: async (session, name) => {
+      if (name !== "penguins" || !fake(session).objects.some((object) => object.name === name)) throw new Error(`object '${name}' not found`);
       await delay(60);
       return penguinsMeta();
     },
-    dataRows: async (_name, offset, count, sortBy, descending) => {
+    dataRows: async (_session, _name, offset, count, sortBy, descending) => {
       await delay(40);
       return penguinsRows(offset, count, sortBy, descending);
     },
-    setWorkingDir: async (file) => {
+    setWorkingDir: async (session, file) => {
       check(file);
-      workingDir = file.slice(0, file.lastIndexOf("/"));
-      return workingDir;
+      const r = fake(session);
+      r.workingDir = file.slice(0, file.lastIndexOf("/"));
+      return r.workingDir;
     },
     confirm: async (message) => window.confirm(message),
     openUrl: async (url) => {

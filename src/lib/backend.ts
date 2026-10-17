@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -29,8 +29,12 @@ export interface Backend {
   /** Shows the Open dialog for a project file. Null when canceled. */
   chooseProject(): Promise<ProjectInfo | null>;
   reopenProject(file: string): Promise<ProjectInfo>;
-  refreshProject(): Promise<ProjectInfo | null>;
-  closeProject(): Promise<void>;
+  refreshProject(root: string): Promise<ProjectInfo | null>;
+  /** Closes a project and ends its R. */
+  closeProject(root: string): Promise<void>;
+  /** Which R a script runs in: its project's, when it sits inside a
+   * project, which this opens, or one of its own. */
+  sessionFor(file: string): Promise<SessionContext>;
   forgetProject(file: string): Promise<void>;
   /** Shows the folder picker for a new project. Only the folder chosen
    * here can be passed to createProject. */
@@ -39,36 +43,38 @@ export interface Backend {
   readText(path: string): Promise<string>;
   writeText(path: string, contents: string): Promise<void>;
   savePlot(data: string, suggested: string): Promise<string | null>;
-  exportPlot(options: PlotExport, suggested: string): Promise<string | null>;
-  startSession(rHome: string, file: string | null): Promise<SessionInfo>;
-  currentSession(): Promise<SessionInfo | null>;
-  complete(line: string, cursor: number): Promise<Completions>;
-  help(topic: string, packageName: string, file: string): Promise<HelpPage>;
-  packages(): Promise<PackageInfo[]>;
-  preview(code: string): Promise<DataPreview>;
+  // Every call to R below names the session it goes to, by key.
+  exportPlot(session: string, options: PlotExport, suggested: string): Promise<string | null>;
+  startSession(rHome: string, session: string): Promise<SessionInfo>;
+  /** The sessions still running after the window reloaded. */
+  runningSessions(): Promise<SessionInfo[]>;
+  complete(session: string, line: string, cursor: number): Promise<Completions>;
+  help(session: string, topic: string, packageName: string, file: string): Promise<HelpPage>;
+  packages(session: string): Promise<PackageInfo[]>;
+  preview(session: string, code: string): Promise<DataPreview>;
   /** R's parser message for code that does not parse, with its line and
    * column, or empty when it parses. Nothing runs. */
-  parseProblem(code: string): Promise<string>;
-  chooseDataFile(): Promise<string | null>;
-  shutdownSession(): Promise<void>;
+  parseProblem(session: string, code: string): Promise<string>;
+  chooseDataFile(session: string): Promise<string | null>;
+  shutdownSession(session: string): Promise<void>;
   /** Runs code under a run id the caller chose, so the caller can match
    * output that arrives before this call returns. */
-  execute(code: string, runId: string): Promise<string>;
-  isComplete(code: string): Promise<string>;
-  interrupt(): Promise<void>;
-  sendInput(value: string): Promise<void>;
-  objects(): Promise<RObject[]>;
-  missingPackages(names: string[]): Promise<string[]>;
-  setPlotSize(width: number, height: number, ratio: number): Promise<void>;
-  setPalette(colors: string[]): Promise<void>;
+  execute(session: string, code: string, runId: string): Promise<string>;
+  isComplete(session: string, code: string): Promise<string>;
+  interrupt(session: string): Promise<void>;
+  sendInput(session: string, value: string): Promise<void>;
+  objects(session: string): Promise<RObject[]>;
+  missingPackages(session: string, names: string[]): Promise<string[]>;
+  setPlotSize(session: string, width: number, height: number, ratio: number): Promise<void>;
+  setPalette(session: string, colors: string[]): Promise<void>;
   /** Moves R to the folder of a script that was opened, returning it. */
-  setWorkingDir(file: string): Promise<string>;
-  dataMeta(name: string): Promise<DataMeta>;
-  dataRows(name: string, offset: number, count: number, sortBy: string, descending: boolean): Promise<DataRow[]>;
+  setWorkingDir(session: string, file: string): Promise<string>;
+  dataMeta(session: string, name: string): Promise<DataMeta>;
+  dataRows(session: string, name: string, offset: number, count: number, sortBy: string, descending: boolean): Promise<DataRow[]>;
   confirm(message: string, okLabel: string): Promise<boolean>;
   openUrl(url: string): Promise<void>;
   setTitle(title: string): Promise<void>;
-  onREvent(listener: (generation: number, event: REvent) => void): Promise<() => void>;
+  onREvent(listener: (session: string, generation: number, event: REvent) => void): Promise<() => void>;
   onMenu(listener: (id: string) => void): Promise<() => void>;
   /** Scripts dropped on the window or opened from Finder while running. */
   onOpenFiles(listener: (paths: string[]) => void): Promise<() => void>;
@@ -137,42 +143,43 @@ async function tauriBackend(): Promise<Backend> {
     takePending: () => invoke("take_pending"),
     chooseProject: () => invoke("choose_project"),
     reopenProject: (file) => invoke("reopen_project", { file }),
-    refreshProject: () => invoke("refresh_project"),
-    closeProject: () => invoke("close_project"),
+    refreshProject: (root) => invoke("refresh_project", { root }),
+    closeProject: (root) => invoke("close_project", { root }),
+    sessionFor: (file) => invoke("session_for", { file }),
     forgetProject: (file) => invoke("forget_project", { file }),
     chooseProjectFolder: (existing) => invoke("choose_project_folder", { existing }),
     createProject: (parent, name, template, git) => invoke("create_project", { parent, name, template, git }),
     readText: (path) => invoke("read_text", { path }),
     writeText: (path, contents) => invoke("write_text", { path, contents }),
     savePlot: (data, suggested) => invoke("save_plot", { data, suggested }),
-    exportPlot: (options, suggested) => invoke("export_plot", { ...options, suggested }),
-    startSession: (rHome, file) => invoke("start_session", { rHome, file }),
-    currentSession: () => invoke("current_session"),
-    complete: (line, cursor) => invoke("r_complete", { line, cursor }),
-    help: (topic, packageName, file) => invoke("r_help", { topic, package: packageName, file }),
-    packages: () => invoke("r_packages"),
-    preview: (code) => invoke("r_preview", { code }),
-    parseProblem: (code) => invoke("r_parse_problem", { code }),
-    chooseDataFile: () => invoke("choose_data_file"),
-    shutdownSession: () => invoke("shutdown_session"),
-    execute: (code, runId) => invoke("execute", { code, runId }),
-    isComplete: (code) => invoke("is_complete", { code }),
-    interrupt: () => invoke("interrupt"),
-    sendInput: (value) => invoke("send_input", { value }),
-    objects: () => invoke("r_objects"),
-    missingPackages: (names) => invoke("r_missing_packages", { names }),
-    setPlotSize: (width, height, ratio) => invoke("r_set_plot_size", { width, height, ratio }),
-    setPalette: (colors) => invoke("r_set_palette", { colors }),
-    setWorkingDir: (file) => invoke("r_set_working_dir", { file }),
-    dataMeta: (name) => invoke("r_data_meta", { name }),
-    dataRows: (name, offset, count, sortBy, descending) => invoke("r_data_rows", { name, offset, count, sortBy, descending }),
+    exportPlot: (session, options, suggested) => invoke("export_plot", { ...options, session, suggested }),
+    startSession: (rHome, session) => invoke("start_session", { rHome, session }),
+    runningSessions: () => invoke("running_sessions"),
+    complete: (session, line, cursor) => invoke("r_complete", { session, line, cursor }),
+    help: (session, topic, packageName, file) => invoke("r_help", { session, topic, package: packageName, file }),
+    packages: (session) => invoke("r_packages", { session }),
+    preview: (session, code) => invoke("r_preview", { session, code }),
+    parseProblem: (session, code) => invoke("r_parse_problem", { session, code }),
+    chooseDataFile: (session) => invoke("choose_data_file", { session }),
+    shutdownSession: (session) => invoke("shutdown_session", { session }),
+    execute: (session, code, runId) => invoke("execute", { session, code, runId }),
+    isComplete: (session, code) => invoke("is_complete", { session, code }),
+    interrupt: (session) => invoke("interrupt", { session }),
+    sendInput: (session, value) => invoke("send_input", { session, value }),
+    objects: (session) => invoke("r_objects", { session }),
+    missingPackages: (session, names) => invoke("r_missing_packages", { session, names }),
+    setPlotSize: (session, width, height, ratio) => invoke("r_set_plot_size", { session, width, height, ratio }),
+    setPalette: (session, colors) => invoke("r_set_palette", { session, colors }),
+    setWorkingDir: (session, file) => invoke("r_set_working_dir", { session, file }),
+    dataMeta: (session, name) => invoke("r_data_meta", { session, name }),
+    dataRows: (session, name, offset, count, sortBy, descending) => invoke("r_data_rows", { session, name, offset, count, sortBy, descending }),
     // A native dialog, so the question looks and behaves like the system's.
     confirm: (message, okLabel) => dialog.ask(message, { title: "R: What Is It Good For?", kind: "warning", okLabel, cancelLabel: "Cancel" }),
     openUrl: (url) => opener.openUrl(url),
     setTitle: (title) => getCurrentWindow().setTitle(title),
     // Every R message arrives tagged with the session it came from.
     onREvent: (listener) =>
-      listen<{ generation: number; event: REvent }>("r-event", (message) => listener(message.payload.generation, message.payload.event)),
+      listen<{ session: string; generation: number; event: REvent }>("r-event", (message) => listener(message.payload.session, message.payload.generation, message.payload.event)),
     onMenu: (listener) => listen<string>("menu", (message) => listener(message.payload)),
     onOpenFiles: (listener) => listen<string[]>("open-files", (message) => listener(message.payload)),
     onDropHover: (listener) => listen<number>("drop-hover", (message) => listener(message.payload)),

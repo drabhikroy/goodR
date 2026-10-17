@@ -76,13 +76,38 @@ The opening screen leads with New project, the largest target on it,
 because a project is the setup that serves a newcomer best, while opening a
 project, starting a script, and opening one sit just below it.
 
-R follows the script. It starts in the folder of the first script opened,
-and when code runs from a script in another folder, R moves there first and
-the console says so. A path such as `"data.csv"` then means the file beside
-the script, which is what a new R user expects. Making the change visible
-every time keeps it from being a silent surprise for someone who did set a
-working folder on purpose (Nielsen 1994, visibility of system status).
-Inside a project, R stays in the project folder, as RStudio does.
+### An R for each project, chosen by where the file lives
+
+RStudio runs one R per window, and a script opened while a project is
+running joins that project's session whatever folder it came from. People
+who work across several projects then have to remember which session each
+file landed in, and an object from one project can quietly satisfy a name
+in another's script, so the script seems to work and then fails for the
+next reader. Hidden state of exactly this kind was a leading reason that
+notebooks in a study of over a million failed to reproduce (Pimentel et
+al. 2019), and keeping track of it in your head is the kind of extra load
+a tool should take away (Sweller 1988).
+
+Here, where a file lives decides where it runs. Opening a script looks for
+a `.Rproj` in the folders above it, the same rule RStudio uses to define a
+project. A script inside a project runs in that project's R, however it
+was opened. A script that belongs to no project gets an R of its own,
+started in its folder, so `"data.csv"` means the file beside it. Untitled
+work runs in the session of the tab in front, or in an R kept for it when
+nothing is open. Several projects can be open at once, each in its own R,
+and opening one no longer closes the others.
+
+The panes follow the tab: its console, objects, plots, history, and
+project sidebar come forward with it. The session's name sits beside R's
+status at all times, and its menu lists the other sessions, so the state
+that decides what a line will do is always on show rather than remembered
+(Nielsen 1994, visibility of system status; recognition rather than
+recall). Code run while a new session's R is still starting waits and runs
+when it is ready, rather than asking to be run again.
+
+The cost is memory: each R is its own process. A script's own R ends when
+its tab closes, and a project's when the project closes, so only work that
+is open holds an R.
 
 ### Fewer things on screen at once
 
@@ -659,6 +684,11 @@ Piepenbrock, C., Mayr, S., Mund, I., and Buchner, A. (2013). Positive
 display polarity is advantageous for both younger and older adults.
 *Ergonomics, 56*(7), 1116-1124.
 
+Pimentel, J. F., Murta, L., Braganholo, V., and Freire, J. (2019). A
+large-scale study about quality and reproducibility of Jupyter notebooks.
+In *2019 IEEE/ACM 16th International Conference on Mining Software
+Repositories (MSR)* (pp. 507-517). IEEE.
+
 Reinecke, K., Yeh, T., Miratrix, L., Mardiko, R., Zhao, Y., Liu, J., and
 Gajos, K. Z. (2013). Predicting users' first impressions of website
 aesthetics with a quantification of perceived visual complexity and
@@ -694,6 +724,9 @@ Usability* (pp. 1-8). ACM.
 
 Singley, M. K., and Anderson, J. R. (1989). *The Transfer of Cognitive
 Skill*. Harvard University Press.
+
+Sweller, J. (1988). Cognitive load during problem solving: Effects on
+learning. *Cognitive Science, 12*(2), 257-285.
 
 Tanimoto, S. L. (2013). A perspective on the evolution of live programming.
 In *Proceedings of the 1st International Workshop on Live Programming

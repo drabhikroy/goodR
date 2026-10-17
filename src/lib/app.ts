@@ -14,7 +14,7 @@ import { describeProblem, explainError, type Explained } from "./errors";
 import { referencedPackages } from "./packages";
 import { isSupportedR, OLDEST_R } from "./rversion";
 import { statementAt, statementRanges } from "./statements";
-import { defaultSettings, getState, setState, updateBlock, type Block, type BottomPane, type TopPane, type ConsoleEntry, type OutputItem, type Tab } from "./store";
+import { defaultSettings, dropSession, getState, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type BottomPane, type TopPane, type ConsoleEntry, type OutputItem, type Tab } from "./store";
 import { setCompleter } from "./completion";
 import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, Settings } from "./types";
 import { applyTheme, plotColors, watchSystemAppearance } from "../theme/theme";
@@ -24,16 +24,42 @@ let api: Backend;
 
 // One piece of code waiting to run. `batch` groups the statements of one
 // Run File, so an error can cancel the rest of that batch and nothing else.
-type Job = { code: string; batch: string; blockId?: string; console?: boolean; file?: string };
-// Statements waiting their turn, and the one R is running now.
-let queue: Job[] = [];
-let current: { job: Job; run: string | null } | null = null;
-// R tags output with a run id. This finds the card that output belongs to.
-const runToBlock = new Map<string, string>();
+// `session` names the R it runs in.
+type Job = { code: string; batch: string; blockId?: string; console?: boolean; file?: string; session: string };
+
+// Each session keeps its own line of work: the statements waiting their
+// turn, the one its R is running now, and which card each run's output
+// belongs to, since R tags output with a run id. Sessions run side by
+// side, so a long model fit in one project never holds up another.
+type Line = { queue: Job[]; current: { job: Job; run: string | null } | null; runToBlock: Map<string, string> };
+const sessionLines = new Map<string, Line>();
+
+/** A session's line of work, made the first time it is needed. */
+function lineOf(session: string): Line {
+  let line = sessionLines.get(session);
+  if (!line) {
+    line = { queue: [], current: null, runToBlock: new Map() };
+    sessionLines.set(session, line);
+  }
+  return line;
+}
+
 let consoleId = 0;
-// Whether anything has run since R last started. A fresh R can simply move
-// into a project's folder rather than restart, which saves a second start.
-let ranSinceStart = false;
+
+/** The session the panes show, which commands from the menu act on. */
+function activeKey() {
+  return getState().activeSession;
+}
+
+/** The session a tab's code runs in. */
+function sessionOfFile(path: string | null | undefined): string {
+  return getState().tabs.find((tab) => tab.path === path)?.session ?? activeKey();
+}
+
+/** The kind of session a key names. */
+function kindOf(session: string): "project" | "file" | "scratch" {
+  return session.startsWith("project:") ? "project" : session.startsWith("file:") ? "file" : "scratch";
+}
 
 // Package names already asked about, so R is queried once per name.
 const knownInstalled = new Set<string>();
@@ -90,7 +116,7 @@ export async function init() {
   });
   // Completion asks R only when it is free. While code runs, R cannot
   // answer, and a late list would appear after the moment has passed.
-  setCompleter((line, cursor) => (getState().r.status === "ready" ? api.complete(line, cursor) : Promise.resolve(null)));
+  setCompleter((line, cursor) => (getState().r.status === "ready" ? api.complete(activeKey(), line, cursor) : Promise.resolve(null)));
   editor.setEditorHooks({ onChange: onDocumentChanged, onCursor: trackCursor, runLine, runFile, bindRunKeys: !api.native });
   await api.onREvent(handleEvent);
   await api.onMenu(runCommand);
@@ -101,30 +127,36 @@ export async function init() {
   await initAssistant(api);
   await initReports(api);
   await initApps(api);
-  // When only the window reloaded, R is still running with the person's
-  // objects in it, so the interface reconnects rather than restarting it.
-  // This comes first, before reopening files can start an R of its own.
+  // When only the window reloaded, each R is still running with the
+  // person's objects in it, so the interface reconnects rather than
+  // restarting them. This comes first, before reopening files can start
+  // an R of its own.
   const reconnected = await reconnectR();
   if (!reconnected) chooseRIfNeeded(settings);
   await restoreSession(settings);
   restoreDrafts();
-  if (reconnected) return;
-  // R starts as the app opens, so it is ready before the first line runs.
-  // With a project or a script restored, it starts in that folder.
-  if (getState().r.status === "none") startR(getState().project ? null : activeSavedFile());
+  // An R for untitled work starts as the app opens, so R is ready before
+  // the first line runs even when nothing has been opened yet.
+  if (sessionOf(SCRATCH).r.status === "none") startR(SCRATCH);
 }
 
-/** Reconnects to an R that kept running while the window reloaded. */
+/** Reconnects to every R that kept running while the window reloaded. */
 async function reconnectR() {
-  const info = await api.currentSession().catch(() => null);
-  if (!info) return false;
-  ranSinceStart = true;
-  setState((state) => ({ r: { ...state.r, status: "ready", version: info.version, generation: info.generation, workingDir: info.workingDir } }));
-  appendConsole({ kind: "info", text: `The window reloaded. R ${info.version} kept running in ${shortPath(info.workingDir)}, so your objects are still there.` });
-  await api.setPalette(plotColors(getState().settings.palette)).catch(() => {});
-  await api.setPlotSize(plotArea.width, plotArea.height, window.devicePixelRatio || 1).catch(() => {});
-  refreshObjects();
-  return true;
+  const running = await api.runningSessions().catch(() => []);
+  for (const info of running) {
+    patchSession(info.session, (session) => ({ r: { ...session.r, status: "ready", version: info.version, generation: info.generation, workingDir: info.workingDir } }));
+    appendConsole(info.session, { kind: "info", text: `The window reloaded. R ${info.version} kept running in ${shortPath(info.workingDir)}, so your objects are still there.` });
+    await prepareSession(info.session);
+  }
+  return running.length > 0;
+}
+
+/** Sends a fresh or reconnected R the plot colors and size, and reads its
+ * objects. */
+async function prepareSession(session: string) {
+  await api.setPalette(session, plotColors(getState().settings.palette)).catch(() => {});
+  await api.setPlotSize(session, plotArea.width, plotArea.height, window.devicePixelRatio || 1).catch(() => {});
+  refreshObjects(session);
 }
 
 // Unsaved work is copied to the window's session storage as it changes.
@@ -181,7 +213,7 @@ function restoreDrafts() {
 async function restoreSession(settings: Settings) {
   if (settings.sessionProject) {
     const info = await api.reopenProject(settings.sessionProject).catch(() => null);
-    if (info) setProject(info);
+    if (info) patchSession(projectKey(info.root), { project: info });
   }
   for (const path of settings.sessionFiles) {
     const granted = await api.reopen(path).catch(() => null);
@@ -210,7 +242,7 @@ function trackCursor(path: string) {
 function chooseRIfNeeded(settings: Settings) {
   const { installs } = getState();
   if (installs.length === 0) {
-    setState((state) => ({ r: { ...state.r, status: "missing" } }));
+    patchSession(activeKey(), (session) => ({ r: { ...session.r, status: "missing" } }));
     return;
   }
   if (installs.some((install) => install.home === settings.rHome)) return;
@@ -224,7 +256,7 @@ function chooseRIfNeeded(settings: Settings) {
 export function rescanR() {
   api.listRInstalls().then((installs) => {
     setState({ installs });
-    if (installs.length) setState((state) => ({ r: { ...state.r, status: "none" } }));
+    if (installs.length) patchSession(activeKey(), (session) => ({ r: { ...session.r, status: "none" } }));
     chooseRIfNeeded(getState().settings);
   });
 }
@@ -247,7 +279,7 @@ export function updateSettings(patch: Partial<Settings>) {
   if (EDITOR_KEYS.some((key) => key in patch)) editor.setPreferences(editorPrefs(settings));
   // A new code size, face, or spacing changes every line's height.
   if (patch.codeSize !== undefined || patch.codeFont || patch.lineSpacing || patch.textSize !== undefined) setTimeout(editor.requestMeasure, 60);
-  if (patch.palette && isRunning()) api.setPalette(plotColors(settings.palette)).catch(() => {});
+  if (patch.palette) for (const session of runningKeys()) api.setPalette(session, plotColors(settings.palette)).catch(() => {});
   if (patch.layer || patch.outputLayout || patch.missingPackages) syncMenu();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => api.saveSettings(getState().settings).catch((error) => notify(String(error), "error")), 250);
@@ -395,8 +427,12 @@ async function refreshRecents() {
   syncMenu();
 }
 
-/** Opens a file in a tab, or switches to it when it is already open. R
- * starts with the first file, in that file's folder. */
+/**
+ * Opens a file in a tab, or switches to it when it is already open. A
+ * script inside a project runs in that project's R, wherever it was
+ * opened from, and any other script runs in an R of its own, so no one
+ * has to keep track of which session a file landed in.
+ */
 export async function openFile(path: string, activate = true) {
   if (!getState().tabs.some((tab) => tab.path === path)) {
     let text: string;
@@ -406,59 +442,47 @@ export async function openFile(path: string, activate = true) {
       notify(String(error), "error");
       return;
     }
+    const context = await api.sessionFor(path).catch(() => ({ key: `file:${path}`, project: null }));
+    if (context.project) patchSession(context.key, { project: context.project });
+    // A second open of the same file while the first was reading wins
+    // nothing, so the tab is added once.
+    if (getState().tabs.some((tab) => tab.path === path)) return activate ? activateTab(path) : undefined;
     editor.openDocument(path, text);
-    setState((state) => ({ tabs: [...state.tabs, { path, name: baseName(path), dirty: false, untitled: false }] }));
+    setState((state) => ({ tabs: [...state.tabs, { path, name: baseName(path), dirty: false, untitled: false, session: context.key }] }));
   }
   if (activate) activateTab(path);
-  ensureR(path);
-  adoptFolder(path);
+  else ensureR(sessionOfFile(path));
   rememberTabs();
 }
 
 // Projects.
 
-/** Records the open project and shows its sidebar. */
-function setProject(info: ProjectInfo | null) {
-  setState((state) => ({ project: info, ui: { ...state.ui, sidebar: info ? true : state.ui.sidebar } }));
+/** The session key of a project, by its folder. */
+function projectKey(root: string) {
+  return `project:${root}`;
 }
 
 /**
- * Opens a project, closing any project already open. R restarts in the
- * project folder, as it does in RStudio, so relative paths mean the
- * project's own files and nothing is left over from other work.
+ * Opens a project beside whatever else is open. Each project has its own
+ * R, which starts in the project folder, so relative paths mean the
+ * project's own files and nothing carries over from other work. Other
+ * projects and scripts stay open in their own sessions.
  */
 async function enterProject(info: ProjectInfo) {
-  await leaveProjectFiles();
-  // A project is its own context, as in RStudio. Saved scripts from other
-  // work close, and stay one click away in the recent list. Anything with
-  // unsaved changes stays open, so no work is ever lost by opening a project.
-  for (const tab of getState().tabs) {
-    const inside = tab.path.startsWith(`${info.root}/`);
-    if (!inside && !tab.dirty) await closeTab(tab.path);
-  }
-  setProject(info);
+  const key = projectKey(info.root);
+  patchSession(key, { project: info });
   refreshRecents();
   // The project's main script opens, so there is something to work on.
+  const open = getState().tabs.find((tab) => tab.session === key);
   const main = info.scripts.find((script) => !script.includes("/")) ?? info.scripts[0];
-  if (main) await openFile(joinPath(info.root, main));
-  // A fresh, unused R moves into the project folder. One that has run
-  // anything restarts, so no objects carry over from other work.
-  const fresh = getState().r.status === "ready" && !ranSinceStart && main && !main.includes("/");
-  const moved = fresh ? await api.setWorkingDir(joinPath(info.root, main)).catch(() => null) : null;
-  if (moved) {
-    setState((state) => ({ r: { ...state.r, workingDir: moved } }));
-    appendConsole({ kind: "info", text: `Working in the project folder, ${shortPath(moved)}` });
-  } else {
-    await startR(null);
+  if (open) activateTab(open.path);
+  else if (main) await openFile(joinPath(info.root, main));
+  else {
+    showSession(key);
+    ensureR(key);
   }
+  setState((state) => ({ ui: { ...state.ui, sidebar: true } }));
   setTimeout(editor.requestMeasure, 50);
-}
-
-/** Closes the scripts that belonged to the project being left. */
-async function leaveProjectFiles() {
-  const { project, tabs } = getState();
-  if (!project) return;
-  for (const tab of tabs) if (tab.path.startsWith(`${project.root}/`)) await closeTab(tab.path);
 }
 
 /** Joins a project folder and a path inside it. */
@@ -508,18 +532,25 @@ export async function createProject(parent: string, name: string, template: Proj
   }
 }
 
-/** Closes the project and its scripts. R keeps running. */
+/** Closes the project on show, its scripts, and its R. Other projects and
+ * scripts are untouched. */
 export async function closeProject() {
-  await leaveProjectFiles();
-  await api.closeProject().catch(() => {});
-  setState((state) => ({ project: null, ui: { ...state.ui, sidebar: false } }));
+  const { project, activeSession } = getState();
+  if (!project) return;
+  for (const tab of getState().tabs) if (tab.session === activeSession) await closeTab(tab.path);
+  // A tab with unsaved changes the person chose to keep holds the project
+  // open, so nothing is lost.
+  if (getState().tabs.some((tab) => tab.session === activeSession)) return;
+  await api.closeProject(project.root).catch(() => {});
+  forgetSession(activeSession);
 }
 
-/** Lists the project again, after a save may have added a script. */
-async function refreshProject() {
-  if (!getState().project) return;
-  const info = await api.refreshProject().catch(() => null);
-  if (info) setState({ project: info });
+/** Lists the project on show again, after a save may have added a script. */
+async function refreshProject(session = activeKey()) {
+  const project = sessionOf(session).project;
+  if (!project) return;
+  const info = await api.refreshProject(project.root).catch(() => null);
+  if (info) patchSession(session, { project: info });
 }
 
 /** Opens a script from the project sidebar. */
@@ -547,7 +578,7 @@ export function openImport(path: string | null = null) {
 
 /** Asks which data file to import. */
 export function chooseDataFile() {
-  return api.chooseDataFile().catch((error) => {
+  return api.chooseDataFile(activeKey()).catch((error) => {
     notify(String(error), "error");
     return null;
   });
@@ -556,12 +587,12 @@ export function chooseDataFile() {
 /** The first rows R reads with the given code, for the preview. */
 export function previewData(code: string): Promise<DataPreview> {
   if (getState().r.status !== "ready") return Promise.resolve({ error: "R is busy. The preview appears when it finishes." });
-  return api.preview(code).catch((error): DataPreview => ({ error: String(error) }));
+  return api.preview(activeKey(), code).catch((error): DataPreview => ({ error: String(error) }));
 }
 
 /** True when a package is installed. */
 export async function hasPackage(name: string) {
-  const missing = await api.missingPackages([name]).catch(() => [name]);
+  const missing = await api.missingPackages(activeKey(), [name]).catch(() => [name]);
   return !missing.includes(name);
 }
 
@@ -612,7 +643,7 @@ export async function openHelp(topic: string, packageName = "", file = "", keepF
   if (!requireR()) return;
   setState((state) => ({ help: { ...state.help, loading: true, missing: "" } }));
   try {
-    const page = await api.help(name, packageName, file);
+    const page = await api.help(activeKey(), name, packageName, file);
     if (!page.found) {
       setState((state) => ({ help: { ...state.help, loading: false, missing: name || file } }));
       return;
@@ -686,16 +717,17 @@ export function helpAtCursor() {
 
 /** Reads the installed packages for the Packages pane. */
 export async function refreshPackages() {
+  const session = activeKey();
   if (getState().r.status !== "ready") return;
-  const packages = await api.packages().catch(() => null);
-  if (packages) setState({ packages });
+  const packages = await api.packages(session).catch(() => null);
+  if (packages) patchSession(session, { packages });
 }
 
 /** Attaches or detaches a package, through the console so the code shows. */
 export function setPackageAttached(name: string, attach: boolean) {
   // The box changes at once. The list is read again from R after the code
   // runs, which corrects it if attaching failed.
-  setState((state) => ({ packages: state.packages?.map((item) => (item.name === name ? { ...item, loaded: attach } : item)) ?? null }));
+  patchSession(activeKey(), (session) => ({ packages: session.packages?.map((item) => (item.name === name ? { ...item, loaded: attach } : item)) ?? null }));
   runInConsole(attach ? `library(${name})` : `detach("package:${name}", unload = TRUE)`);
 }
 
@@ -725,10 +757,11 @@ export async function clearWorkspace() {
 
 /** Runs code as if typed in the console, with the record open to show it. */
 export function runInConsole(code: string) {
-  if (!requireR()) return;
+  const session = activeKey();
+  if (!requireR(session)) return;
   if (!getState().ui.consoleOpen) togglePane("consoleOpen");
-  echo(code);
-  enqueue([{ code, batch: crypto.randomUUID(), console: true }]);
+  echo(session, code);
+  enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
 }
 
 // Data viewer.
@@ -737,30 +770,40 @@ export function runInConsole(code: string) {
 export function viewData(name: string) {
   const path = `data:${name}`;
   if (!getState().tabs.some((tab) => tab.path === path)) {
-    setState((state) => ({ tabs: [...state.tabs, { path, name, dirty: false, untitled: false, kind: "data" }] }));
+    setState((state) => ({ tabs: [...state.tabs, { path, name, dirty: false, untitled: false, kind: "data", session: activeKey() }] }));
   }
   activateTab(path);
 }
 
 /** The data viewer's queries, passed through for its component. */
 export function dataMeta(name: string) {
-  return api.dataMeta(name);
+  return api.dataMeta(sessionOfFile(`data:${name}`), name);
 }
 
 export function dataRows(name: string, offset: number, count: number, sortBy: string, descending: boolean) {
-  return api.dataRows(name, offset, count, sortBy, descending);
+  return api.dataRows(sessionOfFile(`data:${name}`), name, offset, count, sortBy, descending);
 }
 
 let untitledCount = 0;
 
-/** Starts an untitled script. It gets a real name the first time it is saved. */
+/**
+ * Starts an untitled script. It gets a real name the first time it is
+ * saved. It runs in the session on show, so a scratch script started
+ * while working on a project sees that project's objects. With nothing
+ * open it runs in the R for untitled work.
+ */
 export function newFile() {
+  newDocument();
+}
+
+/** Starts an untitled document holding `text`, named `name` until saved. */
+export function newDocument(text = "", name = "") {
   untitledCount += 1;
   const path = `untitled:${untitledCount}`;
-  editor.openDocument(path, "");
-  setState((state) => ({ tabs: [...state.tabs, { path, name: `Untitled ${untitledCount}`, dirty: false, untitled: true }] }));
+  editor.openDocument(path, text);
+  const session = getState().tabs.length ? activeKey() : SCRATCH;
+  setState((state) => ({ tabs: [...state.tabs, { path, name: name || `Untitled ${untitledCount}`, dirty: false, untitled: true, session }] }));
   activateTab(path);
-  ensureR(null);
 }
 
 /** Shows a tab in the editor and refreshes what depends on the visible
@@ -768,6 +811,11 @@ export function newFile() {
  * files to reopen next time. */
 export function activateTab(path: string) {
   setState({ active: path, cursorLine: 0 });
+  // The panes follow the tab: its session's console, objects, plots, and
+  // project come forward, and its R starts if it has not yet.
+  const session = sessionOfFile(path);
+  showSession(session);
+  ensureR(session);
   if (path.startsWith("data:")) {
     setState({ outline: [], missing: [] });
     api.setTitle(`${path.slice(5)}, R: What Is It Good For?`).catch(() => {});
@@ -800,14 +848,33 @@ export async function closeTab(path: string | null = getState().active) {
     blockOrder: state.blockOrder.filter((id) => !blocks.includes(id)),
   }));
   if (getState().active === path) {
-    const next = tabs[Math.min(position, tabs.length - 1)]?.path ?? null;
+    // The neighbor in the same session takes over first, so closing a
+    // script does not jump to another project's panes when it need not.
+    const same = tabs.filter((item) => item.session === tab.session);
+    const next = (same.length ? same[Math.min(position, same.length - 1)] : tabs[Math.min(position, tabs.length - 1)])?.path ?? null;
     setState({ active: next, missing: [], outline: [] });
     editor.showDocument(next);
     if (next) activateTab(next);
-    else api.setTitle("R: What Is It Good For?").catch(() => {});
+    else {
+      api.setTitle("R: What Is It Good For?").catch(() => {});
+      showSession(SCRATCH);
+    }
   }
+  // A script's own R ends with its last tab. A project's R stays until the
+  // project is closed, and the R for untitled work stays for the next one.
+  if (kindOf(tab.session) === "file" && !tabs.some((item) => item.session === tab.session)) forgetSession(tab.session);
   rememberTabs();
   saveDrafts();
+}
+
+/** Ends a session's R and forgets its record. */
+function forgetSession(session: string) {
+  const line = sessionLines.get(session);
+  if (line) for (const job of line.queue) if (job.blockId) updateBlock(job.blockId, { status: "skipped" });
+  sessionLines.delete(session);
+  api.shutdownSession(session).catch(() => {});
+  if (getState().activeSession === session) showSession(SCRATCH);
+  dropSession(session);
 }
 
 let rememberTimer: ReturnType<typeof setTimeout> | undefined;
@@ -853,7 +920,7 @@ export async function saveFile(path: string | null = getState().active, saveAs =
   if (target !== path) {
     editor.renameDocument(path, target);
     setState((state) => ({
-      tabs: state.tabs.map((tab): Tab => (tab.path === path ? { path: target, name: baseName(target), dirty: false, untitled: false } : tab)),
+      tabs: state.tabs.map((tab): Tab => (tab.path === path ? { ...tab, path: target, name: baseName(target), dirty: false, untitled: false } : tab)),
       active: state.active === path ? target : state.active,
       blocks: Object.fromEntries(Object.entries(state.blocks).map(([id, block]) => [id, block.file === path ? { ...block, file: target } : block])),
     }));
@@ -930,10 +997,15 @@ export function goToLine(line: number) {
 
 // R.
 
-/** True when R can take code now or after the current run. */
-function isRunning() {
-  const status = getState().r.status;
+/** True when a session's R can take code now or after the current run. */
+function isRunning(session = activeKey()) {
+  const status = sessionOf(session).r.status;
   return status === "ready" || status === "busy";
+}
+
+/** The keys of every session whose R is running. */
+function runningKeys() {
+  return Object.keys(getState().sessions).filter((session) => isRunning(session));
 }
 
 // The inspector's plot box size, sent to R so plots fit it exactly.
@@ -950,31 +1022,22 @@ function renderSize(width: number, height: number) {
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-/**
- * Moves a fresh, unused R into the folder of the first script opened, so
- * it is already where the script expects to be when its first line runs.
- */
-function adoptFolder(path: string) {
-  if (getState().project || ranSinceStart || getState().r.status !== "ready" || path.startsWith("untitled:")) return;
-  followScript(path);
-}
-
-/** Starts R for the first file opened, unless it is already running or
- * starting. Opening more files reuses the same session. */
-function ensureR(file: string | null) {
-  const { status } = getState().r;
-  if (status === "none") startR(file && !file.startsWith("untitled:") ? file : null);
+/** Starts a session's R the first time something in it is shown. */
+function ensureR(session: string) {
+  if (sessionOf(session).r.status === "none") startR(session);
 }
 
 /**
- * Starts R with the chosen version, in the folder of `file` when there is
- * one. Any queued work from an earlier session is dropped, since that R no
- * longer exists.
+ * Starts a session's R with the chosen version: in the project folder for
+ * a project, in the script's folder for a script on its own, and in the
+ * home folder for untitled work. Work queued for an earlier R in this
+ * session is dropped, since that R no longer exists. Other sessions are
+ * left alone.
  */
-export async function startR(file: string | null = activeSavedFile()) {
+export async function startR(session: string = activeKey()) {
   const { settings, installs } = getState();
   if (!installs.length) {
-    setState((state) => ({ r: { ...state.r, status: "missing" } }));
+    patchSession(session, (current) => ({ r: { ...current.r, status: "missing" } }));
     return;
   }
   if (!settings.rHome) {
@@ -984,34 +1047,30 @@ export async function startR(file: string | null = activeSavedFile()) {
   const chosen = installs.find((install) => install.home === settings.rHome);
   if (chosen && !isSupportedR(chosen.version)) {
     const message = `R ${chosen.version} is older than ${OLDEST_R}, the oldest R this app runs. Install a newer R from CRAN, then choose it.`;
-    setState((state) => ({ r: { ...state.r, status: "failed", message } }));
+    patchSession(session, (current) => ({ r: { ...current.r, status: "failed", message } }));
     return;
   }
-  queue = [];
-  current = null;
-  runToBlock.clear();
-  setState((state) => ({ r: { ...state.r, status: "starting", message: "", log: "" }, pendingInput: null }));
+  sessionLines.set(session, { queue: [], current: null, runToBlock: new Map() });
+  patchSession(session, (current) => ({ r: { ...current.r, status: "starting", message: "", log: "" }, pendingInput: null }));
   try {
-    const info = await api.startSession(settings.rHome, file);
-    ranSinceStart = false;
-    setState((state) => ({ r: { ...state.r, status: "ready", version: info.version, generation: info.generation, workingDir: info.workingDir } }));
-    appendConsole({ kind: "info", text: `R ${info.version} started in ${shortPath(info.workingDir)}` });
-    // A script opened while R was starting is caught up with here.
-    const opened = activeSavedFile();
-    if (opened && !getState().project) await followScript(opened);
-    await api.setPalette(plotColors(settings.palette)).catch(() => {});
-    await api.setPlotSize(plotArea.width, plotArea.height, window.devicePixelRatio || 1).catch(() => {});
-    refreshObjects();
-    if (getState().active) checkPackages(getState().active!);
+    const info = await api.startSession(settings.rHome, session);
+    patchSession(session, (current) => ({ r: { ...current.r, status: "ready", version: info.version, generation: info.generation, workingDir: info.workingDir } }));
+    appendConsole(session, { kind: "info", text: `R ${info.version} started in ${shortPath(info.workingDir)}${describeSession(session)}` });
+    await prepareSession(session);
+    if (getState().active && sessionOfFile(getState().active) === session) checkPackages(getState().active!);
+    // Anything run while R was starting goes now.
+    pump(session);
   } catch (error) {
-    setState((state) => ({ r: { ...state.r, status: "failed", message: String(error) } }));
+    patchSession(session, (current) => ({ r: { ...current.r, status: "failed", message: String(error) } }));
   }
 }
 
-/** The visible file, if it has been saved somewhere. */
-function activeSavedFile(): string | null {
-  const { active } = getState();
-  return active && !active.startsWith("untitled:") && !active.startsWith("data:") ? active : null;
+/** Says whose R a session is, for the line that opens its console. */
+function describeSession(session: string) {
+  const project = sessionOf(session).project;
+  if (project) return `, for the ${project.name} project`;
+  if (kindOf(session) === "file") return `, for ${baseName(session.slice(5))} on its own`;
+  return "";
 }
 
 /** Shortens a home folder path to ~ for display, as Finder and Terminal do. */
@@ -1019,55 +1078,65 @@ export function shortPath(path: string) {
   return path.replace(/^\/Users\/[^/]+|^\/home\/[^/]+|^[A-Z]:\\Users\\[^\\]+/, "~");
 }
 
-/** Starts a fresh R. Objects are gone afterward, as in any R restart. */
+/** Starts a fresh R for the session on show. Objects are gone afterward,
+ * as in any R restart. Other sessions keep theirs. */
 export async function restartR() {
-  appendConsole({ kind: "info", text: "Restarting R" });
-  failQueued("skipped");
-  await startR();
+  const session = activeKey();
+  appendConsole(session, { kind: "info", text: "Restarting R" });
+  failQueued(session, "skipped");
+  await startR(session);
 }
 
-/** Stops the running statement and cancels everything queued behind it. */
+/** Stops the running statement in the session on show and cancels
+ * everything queued behind it. */
 export async function stop() {
-  if (getState().r.status !== "busy" && !queue.length) return;
-  failQueued("skipped");
-  await api.interrupt().catch(() => {});
+  const session = activeKey();
+  if (getState().r.status !== "busy" && !lineOf(session).queue.length) return;
+  failQueued(session, "skipped");
+  await api.interrupt(session).catch(() => {});
 }
 
-/** Switches R version, restarting R when a file is open. */
+/** Switches R version. Every R that has started restarts with it, so no
+ * two sessions quietly run different versions. */
 export async function chooseR(home: string) {
   updateSettings({ rHome: home });
   openDialog(null);
-  await startR();
+  const started = Object.keys(getState().sessions).filter((session) => sessionOf(session).r.status !== "none");
+  await Promise.all((started.length ? started : [activeKey()]).map((session) => startR(session)));
 }
 
-/** Marks everything waiting in the queue as not run and empties it. */
-function failQueued(status: "skipped" | "stopped") {
-  for (const job of queue) if (job.blockId) updateBlock(job.blockId, { status });
-  queue = [];
+/** Marks everything waiting in a session's queue as not run and empties it. */
+function failQueued(session: string, status: "skipped" | "stopped") {
+  const line = lineOf(session);
+  for (const job of line.queue) if (job.blockId) updateBlock(job.blockId, { status });
+  line.queue = [];
   editor.refreshGutter();
 }
 
-/** Adds work to the queue and starts it when R is free. */
+/** Adds work to its session's queue and starts it when that R is free. */
 function enqueue(jobs: Job[]) {
-  queue.push(...jobs);
-  pump();
+  if (!jobs.length) return;
+  const session = jobs[0].session;
+  lineOf(session).queue.push(...jobs);
+  pump(session);
 }
 
 /**
  * Moves R to the folder of the script about to run, when it is somewhere
  * else, so a path such as "data.csv" means the file beside the script. The
- * console says so each time, so the change is never silent.
+ * console says so each time, so the change is never silent. Only the R for
+ * untitled work moves: a project's R stays in the project folder, the
+ * convention the here package and RStudio projects rely on, and a
+ * script's own R already starts beside it.
  */
-async function followScript(file: string | undefined) {
-  // Inside a project R stays in the project folder, the convention the
-  // here package and RStudio projects rely on.
-  if (!file || file.startsWith("untitled:") || getState().project) return;
+async function followScript(session: string, file: string | undefined) {
+  if (!file || file.startsWith("untitled:") || kindOf(session) !== "scratch") return;
   const folder = folderOf(file);
-  if (folder === getState().r.workingDir) return;
-  const now = await api.setWorkingDir(file).catch(() => null);
+  if (folder === sessionOf(session).r.workingDir) return;
+  const now = await api.setWorkingDir(session, file).catch(() => null);
   if (!now) return;
-  setState((state) => ({ r: { ...state.r, workingDir: now } }));
-  appendConsole({ kind: "info", text: `Working folder is now ${shortPath(now)}, where ${baseName(file)} is` });
+  patchSession(session, (current) => ({ r: { ...current.r, workingDir: now } }));
+  appendConsole(session, { kind: "info", text: `Working folder is now ${shortPath(now)}, where ${baseName(file)} is` });
 }
 
 /** Puts the running bar beside the statement R is working on, wherever
@@ -1079,42 +1148,44 @@ function markRunning(blockId: string) {
   editor.markLines(block.file, "running", [to - (block.toLine - block.fromLine), to]);
 }
 
-/** Sends the next queued statement to R when nothing is running. */
-async function pump() {
-  if (current || !queue.length || !isRunning()) return;
-  const job = queue.shift()!;
+/** Sends a session's next queued statement to its R when nothing is
+ * running there. */
+async function pump(session: string) {
+  const line = lineOf(session);
+  if (line.current || !line.queue.length || !isRunning(session)) return;
+  const job = line.queue.shift()!;
   // The id is chosen here and registered before the code is sent. Real R
   // can finish a short statement before the send call even returns, so the
   // mapping must already exist when its output arrives.
   const run = crypto.randomUUID();
-  current = { job, run };
-  ranSinceStart = true;
-  await followScript(job.file);
+  line.current = { job, run };
+  await followScript(session, job.file);
   if (job.blockId) {
-    runToBlock.set(run, job.blockId);
+    line.runToBlock.set(run, job.blockId);
     updateBlock(job.blockId, { status: "running", started: Date.now() });
     markRunning(job.blockId);
     editor.refreshGutter();
     // With results in the console, the statement is echoed there as it
     // starts, the way RStudio and R itself show it.
     if (inConsole()) {
-      if (!getState().ui.consoleOpen) togglePane("consoleOpen");
-      appendConsole({ kind: "input", text: job.code });
+      if (!getState().ui.consoleOpen && session === activeKey()) togglePane("consoleOpen");
+      appendConsole(session, { kind: "input", text: job.code });
     }
   }
   try {
-    await api.execute(job.code, run);
+    await api.execute(session, job.code, run);
   } catch (error) {
-    runToBlock.delete(run);
+    line.runToBlock.delete(run);
     if (job.blockId) updateBlock(job.blockId, { status: "error", items: [{ type: "error", message: String(error), traceback: [] }] });
-    current = null;
-    pump();
+    line.current = null;
+    pump(session);
   }
 }
 
-function appendConsole(entry: Omit<ConsoleEntry, "id">) {
+/** Adds a line to a session's console record. */
+function appendConsole(session: string, entry: Omit<ConsoleEntry, "id">) {
   consoleId += 1;
-  setState((state) => {
+  patchSession(session, (state) => {
     const last = state.console[state.console.length - 1];
     // Consecutive text from the same stream joins into one entry, so a
     // progress bar printing many small pieces reads as one block.
@@ -1127,9 +1198,9 @@ function appendConsole(entry: Omit<ConsoleEntry, "id">) {
   });
 }
 
-/** Empties the console record. R itself is unaffected. */
+/** Empties the console record on show. R itself is unaffected. */
 export function clearConsole() {
-  setState({ console: [] });
+  patchSession(activeKey(), { console: [] });
 }
 
 /** Appends output to a card, joining text that streams in pieces. */
@@ -1162,8 +1233,8 @@ const SYNTAX = /Syntax error|unexpected|parse incomplete input/;
 
 /** R's parser message for code that does not parse, or empty. A failure to
  * ask is treated as no answer, since the plain explanation still stands. */
-function parseProblem(code: string): Promise<string> {
-  return api.parseProblem(code).catch(() => "");
+function parseProblem(session: string, code: string): Promise<string> {
+  return api.parseProblem(session, code).catch(() => "");
 }
 
 // The plain version of the latest console error, kept so a missing package
@@ -1178,10 +1249,10 @@ const problemTitles = new Map<string, string>();
  * Underlines the part of the code that failed, in the editor, so the spot
  * can be found without reading the card. The card says the same in words.
  */
-function showProblem(blockId: string, message: string, traceback: string[], parsed = "") {
+function showProblem(session: string, blockId: string, message: string, traceback: string[], parsed = "") {
   const block = getState().blocks[blockId];
   if (!block) return;
-  const explained = explainError(message, getState().objects, block.code, traceback, parsed);
+  const explained = explainError(message, sessionOf(session).objects, block.code, traceback, parsed);
   problemTitles.set(blockId, explained.title);
   const where = explained.where;
   if (!where) return;
@@ -1192,21 +1263,27 @@ function showProblem(blockId: string, message: string, traceback: string[], pars
 }
 
 /**
- * Handles one message from R. Messages from an earlier session are ignored
- * by generation, so a restart never mixes old output into new cards.
+ * Handles one message from one session's R. Messages from an earlier R in
+ * that session are ignored by generation, so a restart never mixes old
+ * output into new cards. A session in the background keeps its own record
+ * up to date, ready for when its tab comes forward.
  */
-function handleEvent(generation: number, event: REvent) {
-  if (generation !== getState().r.generation) return;
-  const blockId = "run" in event ? runToBlock.get(event.run) : undefined;
+function handleEvent(session: string, generation: number, event: REvent) {
+  const record = getState().sessions[session];
+  if (!record || generation !== record.r.generation) return;
+  const line = lineOf(session);
+  const current = line.current;
+  const shown = session === activeKey();
+  const blockId = "run" in event ? line.runToBlock.get(event.run) : undefined;
   switch (event.kind) {
     case "busy":
-      setState((state) => ({ r: { ...state.r, status: event.busy ? "busy" : state.r.status === "busy" ? "ready" : state.r.status } }));
+      patchSession(session, (state) => ({ r: { ...state.r, status: event.busy ? "busy" : state.r.status === "busy" ? "ready" : state.r.status } }));
       break;
     // Results of editor runs stay beside their code. The console records
     // only what was typed there, so nothing appears twice.
     case "stream":
       if (blockId) addItem(blockId, { type: "stream", name: event.name, text: event.text });
-      if (!blockId || inConsole()) appendConsole({ kind: "stream", text: event.text, name: event.name });
+      if (!blockId || inConsole()) appendConsole(session, { kind: "stream", text: event.text, name: event.name });
       break;
     case "output":
       if (event.png) {
@@ -1219,24 +1296,26 @@ function handleEvent(generation: number, event: REvent) {
         // A line that adds to a plot on screen, such as abline or lines,
         // redraws that plot in place. Its code joins the plot's code, so an
         // export redraws the whole picture rather than the last line alone.
-        const existing = event.update && event.displayId ? getState().plots.findIndex((plot) => plot.displayId === event.displayId) : -1;
-        let shown: number;
+        const plots = sessionOf(session).plots;
+        const existing = event.update && event.displayId ? plots.findIndex((plot) => plot.displayId === event.displayId) : -1;
+        let index: number;
         if (existing >= 0) {
-          shown = existing;
-          setState((state) => ({
-            plots: state.plots.map((plot, index) => (index === existing ? { ...plot, png, code: plot.code.includes(code) ? plot.code : `${plot.code}\n${code}`.trim() } : plot)),
+          index = existing;
+          patchSession(session, (state) => ({
+            plots: state.plots.map((plot, at) => (at === existing ? { ...plot, png, code: plot.code.includes(code) ? plot.code : `${plot.code}\n${code}`.trim() } : plot)),
             plotIndex: existing,
-            ui: { ...state.ui, bottomPane: "plots" },
           }));
         } else {
-          shown = getState().plots.length;
-          setState((state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length, ui: { ...state.ui, bottomPane: "plots" } }));
+          index = plots.length;
+          patchSession(session, (state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length }));
         }
-        if (blockId) addItem(blockId, { type: "plot", png, plot: shown });
-        if (!blockId || inConsole()) appendConsole({ kind: "plot", text: existing >= 0 ? `Plot ${shown + 1} was updated in the Plots pane` : `Plot ${shown + 1} is in the Plots pane` });
+        // The Plots pane comes forward only for the session on show.
+        if (shown) setState((state) => ({ ui: { ...state.ui, bottomPane: "plots" } }));
+        if (blockId) addItem(blockId, { type: "plot", png, plot: index });
+        if (!blockId || inConsole()) appendConsole(session, { kind: "plot", text: existing >= 0 ? `Plot ${index + 1} was updated in the Plots pane` : `Plot ${index + 1} is in the Plots pane` });
       } else if (event.text !== null) {
         if (blockId) addItem(blockId, { type: "value", text: event.text });
-        if (!blockId || inConsole()) appendConsole({ kind: "value", text: event.text });
+        if (!blockId || inConsole()) appendConsole(session, { kind: "value", text: event.text });
       }
       break;
     case "error":
@@ -1246,18 +1325,18 @@ function handleEvent(generation: number, event: REvent) {
         // With results in the console, the plain version goes there too.
         const toConsole = (parsed = "") => {
           if (!block || !inConsole()) return;
-          appendConsole({ kind: "error", text: describeProblem(explainError(event.message, getState().objects, block.code, event.traceback, parsed), block.code) });
+          appendConsole(session, { kind: "error", text: describeProblem(explainError(event.message, sessionOf(session).objects, block.code, event.traceback, parsed), block.code) });
         };
         // A syntax error from the console has no position, so R's parser is
         // asked where it stopped before the spot is marked.
         if (block && SYNTAX.test(event.message)) {
-          parseProblem(block.code).then((parsed) => {
-            updateBlock(blockId, (current) => ({ items: current.items.map((item) => (item.type === "error" ? { ...item, parsed } : item)) }));
-            showProblem(blockId, event.message, event.traceback, parsed);
+          parseProblem(session, block.code).then((parsed) => {
+            updateBlock(blockId, (latest) => ({ items: latest.items.map((item) => (item.type === "error" ? { ...item, parsed } : item)) }));
+            showProblem(session, blockId, event.message, event.traceback, parsed);
             toConsole(parsed);
           });
         } else {
-          showProblem(blockId, event.message, event.traceback);
+          showProblem(session, blockId, event.message, event.traceback);
           toConsole();
         }
       } else {
@@ -1265,36 +1344,63 @@ function handleEvent(generation: number, event: REvent) {
         // the record with the failing spot marked under the code typed.
         const code = current && current.run === event.run ? current.job.code : "";
         const write = (parsed = "") => {
-          const explained = explainError(event.message, getState().objects, code, event.traceback, parsed);
+          const explained = explainError(event.message, sessionOf(session).objects, code, event.traceback, parsed);
           lastConsoleProblem = explained;
-          appendConsole({ kind: "error", text: describeProblem(explained, code) });
+          appendConsole(session, { kind: "error", text: describeProblem(explained, code) });
         };
-        if (code && SYNTAX.test(event.message)) parseProblem(code).then(write);
+        if (code && SYNTAX.test(event.message)) parseProblem(session, code).then(write);
         else write();
       }
       break;
     case "input_request":
-      setState({ pendingInput: { prompt: event.prompt, password: event.password } });
+      patchSession(session, { pendingInput: { prompt: event.prompt, password: event.password } });
+      if (!shown) {
+        notify(`R is waiting for an answer in the console of ${sessionName(session)}. Switch to one of its tabs to answer.`);
+        break;
+      }
       notify("R is waiting for an answer in the console.");
       document.querySelector<HTMLElement>("#console-input")?.focus();
       break;
     case "done":
-      finishRun(event.run, event.ok, event.stopped);
+      finishRun(session, event.run, event.ok, event.stopped);
       break;
     case "exited":
-      onExited(event.code, event.log);
+      onExited(session, event.code, event.log);
       break;
   }
+}
+
+/** A session's short name: its project, its script, or Untitled work. */
+export function sessionLabel(session: string) {
+  const project = sessionOf(session).project;
+  if (project) return project.name;
+  if (kindOf(session) === "file") return baseName(session.slice(5));
+  return "Untitled work";
+}
+
+/** Brings a session forward by showing its most recent tab. */
+export function showSessionTab(session: string) {
+  const tab = getState().tabs.find((item) => item.session === session);
+  if (tab) activateTab(tab.path);
+}
+
+/** A session's name in words: its project, its script, or untitled work. */
+export function sessionName(session: string) {
+  const project = sessionOf(session).project;
+  if (project) return `the ${project.name} project`;
+  if (kindOf(session) === "file") return baseName(session.slice(5));
+  return "untitled work";
 }
 
 /**
  * Wraps up a run: final status and duration on its card, an announcement,
  * the queue moved along, and the objects list refreshed.
  */
-function finishRun(run: string, ok: boolean, stopped: boolean) {
-  const blockId = runToBlock.get(run);
-  runToBlock.delete(run);
-  const job = current?.run === run ? current.job : null;
+function finishRun(session: string, run: string, ok: boolean, stopped: boolean) {
+  const line = lineOf(session);
+  const blockId = line.runToBlock.get(run);
+  line.runToBlock.delete(run);
+  const job = line.current?.run === run ? line.current.job : null;
   if (blockId) {
     const block = getState().blocks[blockId];
     if (block) editor.markLines(block.file, "running", null);
@@ -1304,42 +1410,44 @@ function finishRun(run: string, ok: boolean, stopped: boolean) {
     editor.refreshGutter();
     if (block) {
       const lines = editor.blockLines(block.file);
-      const line = (lines.get(blockId) ?? block.toLine) + 1;
-      announce(stopped ? `Stopped at line ${line}` : ok ? `Line ${line} finished` : `Line ${line} did not run. ${problemTitles.get(blockId) ?? ""}`.trim());
+      const at = (lines.get(blockId) ?? block.toLine) + 1;
+      announce(stopped ? `Stopped at line ${at}` : ok ? `Line ${at} finished` : `Line ${at} did not run. ${problemTitles.get(blockId) ?? ""}`.trim());
     }
   }
-  setState((state) => ({ pendingInput: null, r: { ...state.r, lastDuration: blockId ? getState().blocks[blockId]?.duration ?? 0 : state.r.lastDuration } }));
+  patchSession(session, (state) => ({ pendingInput: null, r: { ...state.r, lastDuration: blockId ? getState().blocks[blockId]?.duration ?? 0 : state.r.lastDuration } }));
   // The last result of a run is brought into view, so output never lands
   // somewhere the person has to go looking for it.
-  if (blockId && job && !queue.some((item) => item.batch === job.batch)) {
+  if (blockId && job && !line.queue.some((item) => item.batch === job.batch)) {
     setTimeout(() => editor.revealBlock(blockId), 60);
   }
   if (job) {
-    current = null;
+    line.current = null;
     // Run File stops at the first error, like sourcing a script.
     if (!ok && !stopped) {
-      for (const queued of queue.filter((item) => item.batch === job.batch)) if (queued.blockId) updateBlock(queued.blockId, { status: "skipped" });
-      queue = queue.filter((item) => item.batch !== job.batch);
+      for (const queued of line.queue.filter((item) => item.batch === job.batch)) if (queued.blockId) updateBlock(queued.blockId, { status: "skipped" });
+      line.queue = line.queue.filter((item) => item.batch !== job.batch);
     }
     if (job.console && !ok && !stopped) suggestFromConsoleError();
   }
-  refreshObjects();
+  refreshObjects(session);
   recheckAfterInstall();
-  pump();
+  pump(session);
 }
 
-/** R ended. Work in flight is marked, and the banner offers a restart. */
-function onExited(code: number | null, log: string) {
-  if (current?.job.file) editor.markLines(current.job.file, "running", null);
-  if (current?.job.blockId) updateBlock(current.job.blockId, { status: "stopped" });
-  current = null;
-  failQueued("stopped");
-  runToBlock.clear();
-  setState((state) => ({
+/** A session's R ended. Work in flight is marked, and the banner offers a
+ * restart. */
+function onExited(session: string, code: number | null, log: string) {
+  const line = lineOf(session);
+  if (line.current?.job.file) editor.markLines(line.current.job.file, "running", null);
+  if (line.current?.job.blockId) updateBlock(line.current.job.blockId, { status: "stopped" });
+  line.current = null;
+  failQueued(session, "stopped");
+  line.runToBlock.clear();
+  patchSession(session, (state) => ({
     r: { ...state.r, status: "stopped", message: code === 0 ? "R quit." : "R stopped unexpectedly.", log },
     pendingInput: null,
   }));
-  appendConsole({ kind: "info", text: code === 0 ? "R quit. Restart R to keep working." : "R stopped unexpectedly. Your files are safe. Restart R to keep working." });
+  appendConsole(session, { kind: "info", text: code === 0 ? "R quit. Restart R to keep working." : "R stopped unexpectedly. Your files are safe. Restart R to keep working." });
 }
 
 /** Console runs have no card for a fix button, so a missing package error
@@ -1350,21 +1458,24 @@ function suggestFromConsoleError() {
   if (explained?.fix?.kind === "install") notify(`${explained.detail} Use Packages, Install Packages to add it.`);
 }
 
-// Several runs finishing together refresh the objects list once.
-let objectsTimer: ReturnType<typeof setTimeout> | undefined;
+// Several runs finishing together refresh a session's objects list once.
+const objectsTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** Reads the objects in R's global environment for the inspector. */
-function refreshObjects() {
-  clearTimeout(objectsTimer);
-  objectsTimer = setTimeout(async () => {
-    if (!isRunning()) return;
-    const objects = await api.objects().catch(() => null);
-    if (objects) setState({ objects });
-    // Code can attach or install packages, so an open Packages pane is
-    // brought up to date along with the objects.
-    const { ui } = getState();
-    if (ui.inspector && ui.bottomPane === "packages") refreshPackages();
-  }, 150);
+/** Reads the objects in a session's global environment for the inspector. */
+function refreshObjects(session: string) {
+  clearTimeout(objectsTimers.get(session));
+  objectsTimers.set(
+    session,
+    setTimeout(async () => {
+      if (!isRunning(session)) return;
+      const objects = await api.objects(session).catch(() => null);
+      if (objects) patchSession(session, { objects });
+      // Code can attach or install packages, so an open Packages pane is
+      // brought up to date along with the objects.
+      const { ui } = getState();
+      if (session === activeKey() && ui.inspector && ui.bottomPane === "packages") refreshPackages();
+    }, 150),
+  );
 }
 
 // Resizing the window sends one size to R when it stops, not one per frame.
@@ -1376,13 +1487,13 @@ export function setPlotArea(width: number, height: number) {
   plotArea = renderSize(width, height);
   clearTimeout(plotTimer);
   plotTimer = setTimeout(() => {
-    if (isRunning()) api.setPlotSize(plotArea.width, plotArea.height, window.devicePixelRatio || 1).catch(() => {});
+    for (const session of runningKeys()) api.setPlotSize(session, plotArea.width, plotArea.height, window.devicePixelRatio || 1).catch(() => {});
   }, 400);
 }
 
 /** Shows an earlier or later plot in the inspector. */
 export function showPlot(index: number) {
-  setState((state) => ({ plotIndex: Math.max(0, Math.min(state.plots.length - 1, index)) }));
+  patchSession(activeKey(), (state) => ({ plotIndex: Math.max(0, Math.min(state.plots.length - 1, index)) }));
 }
 
 /** Opens the export dialog for the plot on show. */
@@ -1406,7 +1517,7 @@ export async function exportPlot(options: PlotExport) {
   }
   if (!requireR()) return false;
   try {
-    const path = await api.exportPlot({ ...options, code: plot.code }, `plot-${plotIndex + 1}.${options.format}`);
+    const path = await api.exportPlot(activeKey(), { ...options, code: plot.code }, `plot-${plotIndex + 1}.${options.format}`);
     if (!path) return false;
     notify(`Exported ${baseName(path)}`);
     return true;
@@ -1455,17 +1566,23 @@ function newBlock(file: string, code: string, fromLine: number, toLine: number, 
 
 /** Records code typed in the console, and in the history the up arrow
  * walks there. */
-function echo(code: string) {
-  appendConsole({ kind: "input", text: code });
-  setState((state) => ({ history: [...state.history.filter((item) => item !== code), code].slice(-200) }));
+function echo(session: string, code: string) {
+  appendConsole(session, { kind: "input", text: code });
+  patchSession(session, (state) => ({ history: [...state.history.filter((item) => item !== code), code].slice(-200) }));
 }
 
-/** Checks that R can take code, and says why not when it cannot. */
-function requireR(): boolean {
-  const { status } = getState().r;
-  if (status === "ready" || status === "busy") return true;
-  if (status === "starting") notify("R is still starting. Try again in a moment.");
-  else if (status === "missing") notify("R is not installed on this computer.", "error");
+/** Checks that a session's R can take code, and says why not when it
+ * cannot. Code sent while R is still starting waits in the queue and runs
+ * as soon as R is ready, since every new script starts an R of its own
+ * and making people press Run twice would be a needless chore. */
+function requireR(session = activeKey()): boolean {
+  const { status } = sessionOf(session).r;
+  if (status === "ready" || status === "busy" || status === "starting") return true;
+  if (status === "none") {
+    startR(session);
+    return true;
+  }
+  if (status === "missing") notify("R is not installed on this computer.", "error");
   else notify("R is not running. Use Restart R to start it.", "error");
   return false;
 }
@@ -1476,7 +1593,8 @@ function requireR(): boolean {
  */
 export function runLine() {
   const { active } = getState();
-  if (!active || active.startsWith("data:") || !requireR()) return;
+  const session = sessionOfFile(active);
+  if (!active || active.startsWith("data:") || !requireR(session)) return;
   const position = editor.cursor(active);
   const text = editor.getText(active);
   const batch = crypto.randomUUID();
@@ -1484,14 +1602,14 @@ export function runLine() {
     const lines = text.split("\n");
     const fromLine = Math.max(0, position.selectionEndLine - position.selection.split("\n").length + 1);
     const block = newBlock(active, position.selection, fromLine, Math.min(position.selectionEndLine, lines.length - 1));
-    enqueue([{ code: position.selection, batch, blockId: block.id, file: active }]);
+    enqueue([{ code: position.selection, batch, blockId: block.id, file: active, session }]);
     return;
   }
   const range = statementAt(statementRanges(text), position.line);
   if (!range) return;
   const code = text.split("\n").slice(range.from, range.to + 1).join("\n");
   const block = newBlock(active, code, range.from, range.to);
-  enqueue([{ code, batch, blockId: block.id, file: active }]);
+  enqueue([{ code, batch, blockId: block.id, file: active, session }]);
   // Like RStudio, the cursor moves on so pressing again runs the next one.
   const next = statementRanges(text).find((candidate) => candidate.from > range.to);
   editor.goToLine(active, next ? next.from : range.to);
@@ -1501,7 +1619,8 @@ export function runLine() {
  * its own card. The batch stops at the first error. */
 export function runFile(upToCursor = false) {
   const { active } = getState();
-  if (!active || active.startsWith("data:") || !requireR()) return;
+  const session = sessionOfFile(active);
+  if (!active || active.startsWith("data:") || !requireR(session)) return;
   const text = editor.getText(active);
   const lines = text.split("\n");
   const limit = upToCursor ? editor.cursor(active).line : Infinity;
@@ -1511,7 +1630,7 @@ export function runFile(upToCursor = false) {
     if (range.from > limit) break;
     const code = lines.slice(range.from, range.to + 1).join("\n");
     const block = newBlock(active, code, range.from, range.to);
-    jobs.push({ code, batch, blockId: block.id, file: active });
+    jobs.push({ code, batch, blockId: block.id, file: active, session });
   }
   enqueue(jobs);
 }
@@ -1527,8 +1646,10 @@ export async function restartAndRunFile() {
  * its turn rather than interrupting anything, and skips paused statements.
  */
 function runLive(path: string) {
-  const { active, r } = getState();
-  if (path !== active || r.status !== "ready" || current || queue.length) return;
+  const { active } = getState();
+  const session = sessionOfFile(path);
+  const line = lineOf(session);
+  if (path !== active || sessionOf(session).r.status !== "ready" || line.current || line.queue.length) return;
   const text = editor.getText(path);
   const range = statementAt(statementRanges(text), editor.cursor(path).line);
   if (!range) return;
@@ -1538,10 +1659,10 @@ function runLive(path: string) {
   const existing = Object.values(getState().blocks).find((block) => block.file === path && lines.get(block.id) === range.to);
   if (existing?.paused || existing?.code === code) return;
   // Only complete statements run live. Half typed code would mostly error.
-  api.isComplete(code).then((status) => {
-    if (status !== "complete" || getState().r.status !== "ready") return;
+  api.isComplete(session, code).then((status) => {
+    if (status !== "complete" || sessionOf(session).r.status !== "ready") return;
     const block = newBlock(path, code, range.from, range.to, true);
-    enqueue([{ code, batch: crypto.randomUUID(), blockId: block.id, file: path }]);
+    enqueue([{ code, batch: crypto.randomUUID(), blockId: block.id, file: path, session }]);
   }).catch(() => {});
 }
 
@@ -1571,13 +1692,14 @@ export async function copyResult(blockId: string) {
 
 export function runBlockAgain(blockId: string) {
   const block = getState().blocks[blockId];
-  if (!block || !requireR()) return;
+  const session = sessionOfFile(block?.file);
+  if (!block || !requireR(session)) return;
   const line = editor.blockLines(block.file).get(blockId) ?? block.toLine;
   const text = editor.getText(block.file);
   const range = statementAt(statementRanges(text), line);
   const code = range ? text.split("\n").slice(range.from, range.to + 1).join("\n") : block.code;
   const next = newBlock(block.file, code, range?.from ?? block.fromLine, range?.to ?? block.toLine);
-  enqueue([{ code, batch: crypto.randomUUID(), blockId: next.id, file: block.file }]);
+  enqueue([{ code, batch: crypto.randomUUID(), blockId: next.id, file: block.file, session }]);
 }
 
 /** Applies a suggested fix, such as a corrected column name, within the
@@ -1604,28 +1726,29 @@ export function clearOutput() {
  */
 export async function runConsole(code: string): Promise<"ran" | "incomplete"> {
   const { pendingInput } = getState();
+  const session = activeKey();
   if (pendingInput) {
-    appendConsole({ kind: "answer", text: pendingInput.password ? "••••" : code });
-    setState({ pendingInput: null });
+    appendConsole(session, { kind: "answer", text: pendingInput.password ? "••••" : code });
+    patchSession(session, { pendingInput: null });
     if (getState().notice?.text.startsWith("R is waiting")) setState({ notice: null });
-    await api.sendInput(code).catch((error) => notify(String(error), "error"));
+    await api.sendInput(session, code).catch((error) => notify(String(error), "error"));
     return "ran";
   }
-  if (!code.trim() || !requireR()) return "ran";
+  if (!code.trim() || !requireR(session)) return "ran";
   // ?topic and help(topic) open the Help pane, as in RStudio, rather than
   // printing a page into the console.
   const asked = /^\s*\?{1,2}\s*([A-Za-z.][\w.]*|`[^`]+`)\s*$/.exec(code) ?? /^\s*help\(\s*["']?([A-Za-z.][\w.]*)["']?\s*\)\s*$/.exec(code);
   if (asked) {
-    echo(code);
+    echo(session, code);
     openHelp(asked[1]);
     return "ran";
   }
-  const status = await api.isComplete(code).catch(() => "complete");
+  const status = await api.isComplete(session, code).catch(() => "complete");
   if (status === "incomplete") return "incomplete";
   // Console results appear in its record, so the record opens to show them.
   if (!getState().ui.consoleOpen) togglePane("consoleOpen");
-  echo(code);
-  enqueue([{ code, batch: crypto.randomUUID(), console: true }]);
+  echo(session, code);
+  enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
   return "ran";
 }
 
@@ -1643,10 +1766,11 @@ async function checkPackages(path: string) {
   if (path !== getState().active) return;
   const references = referencedPackages(editor.getText(path));
   const unknown = references.map((reference) => reference.name).filter((name) => !knownInstalled.has(name) && !knownMissing.has(name));
-  if (unknown.length && getState().r.status === "ready" && !checking) {
+  const session = sessionOfFile(path);
+  if (unknown.length && sessionOf(session).r.status === "ready" && !checking) {
     checking = true;
     try {
-      const missing = new Set(await api.missingPackages(unknown));
+      const missing = new Set(await api.missingPackages(session, unknown));
       for (const name of unknown) (missing.has(name) ? knownMissing : knownInstalled).add(name);
     } catch {
       // Checked again on the next change or save.
@@ -1672,13 +1796,14 @@ let installing: string[] = [];
  * in plain view. Names are checked so nothing else can reach R this way. */
 export function installPackages(names: string[]) {
   const clean = names.map((name) => name.trim()).filter((name) => /^[A-Za-z][A-Za-z0-9.]*$/.test(name));
-  if (!clean.length || !requireR()) return;
+  const session = activeKey();
+  if (!clean.length || !requireR(session)) return;
   installing = [...installing, ...clean];
   if (!getState().ui.consoleOpen) togglePane("consoleOpen");
   const code = `install.packages(c(${clean.map((name) => `"${name}"`).join(", ")}))`;
-  echo(code);
+  echo(session, code);
   notify(`Installing ${clean.join(", ")}. Progress is in the console.`);
-  enqueue([{ code, batch: crypto.randomUUID(), console: true }]);
+  enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
 }
 
 /** Forgets cached answers for what was just installed and checks again. */

@@ -4074,3 +4074,26 @@ legend {
 .app-frame {
   background: #ffffff;
 }
+
+/* The name of the session on show sits beside R's status, so it is always
+   clear whose R the next line runs in. */
+.r-status-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.session-name {
+  max-width: 11rem;
+  margin-left: -0.35rem;
+  padding-right: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.popover-heading {
+  margin: 0.5rem 0.7rem 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}

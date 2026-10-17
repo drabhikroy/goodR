@@ -5,7 +5,7 @@
 // work rather than the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, closeTab, folderOf, newFile, openDialog, restartR, runLine, setOutputLayout, shortPath, stop, toggleLive, updateSettings } from "../lib/app";
+import { activateTab, baseName, closeTab, folderOf, newFile, openDialog, restartR, runLine, sessionLabel, sessionName, setOutputLayout, shortPath, showSessionTab, stop, toggleLive, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -155,9 +155,17 @@ function Popover({ label, children, className = "" }: { label: string; children:
  * take up room on screen all the time: the working folder, Restart R, and
  * the version in use.
  */
+/** The R of the tab in front, and every other R that is running. Each
+ * project and each script on its own has its own R, so the name of the
+ * one on show sits beside its status, and the menu lists the rest. */
 function RStatus() {
   const r = useStore((state) => state.r);
+  const active = useStore((state) => state.activeSession);
+  const sessions = useStore((state) => state.sessions);
+  const tabs = useStore((state) => state.tabs);
   const { open, setOpen, box } = usePopover();
+  // Sessions with a tab open, other than the one on show, to switch to.
+  const others = Object.keys(sessions).filter((key) => key !== active && tabs.some((tab) => tab.session === key));
   const words: Record<string, string> = {
     none: "R not started",
     starting: "Starting R",
@@ -169,11 +177,14 @@ function RStatus() {
   };
   const tone = r.status === "ready" ? "ok" : r.status === "busy" || r.status === "starting" ? "busy" : r.status === "none" ? "idle" : "danger";
   return (
-    <div className="popover-anchor" ref={box}>
-      <button type="button" className={`r-status tone-${tone}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div className="popover-anchor r-status-group" ref={box}>
+      <button type="button" className={`r-status tone-${tone}`} aria-haspopup="menu" aria-expanded={open} aria-describedby="session-name" onClick={() => setOpen(!open)}>
         <span className="r-dot" aria-hidden="true" />
         {words[r.status]}
       </button>
+      <span className="session-name truncate" id="session-name" title={`This tab runs in the R for ${sessionName(active)}`}>
+        {sessionLabel(active)}
+      </span>
       {/* Changes in R's state are announced from outside the button, since
           a live region inside it would hide the button's own name. */}
       <span className="visually-hidden" role="status">
@@ -181,6 +192,9 @@ function RStatus() {
       </span>
       {open && (
         <Popover label="R" className="r-popover">
+          <p className="popover-note">
+            This tab runs in the R for <strong>{sessionName(active)}</strong>. Each project, and each script on its own, has an R of its own.
+          </p>
           {r.workingDir && (
             <p className="popover-note">
               Working folder
@@ -194,6 +208,16 @@ function RStatus() {
           <button type="button" role="menuitem" onClick={() => (setOpen(false), openDialog("chooseR"))}>
             Choose R version
           </button>
+          {others.length > 0 && <p className="popover-heading">Other sessions</p>}
+          {others.map((key) => (
+            <button key={key} type="button" role="menuitem" onClick={() => (setOpen(false), showSessionTab(key))}>
+              <span className={`tone-${sessions[key].r.status === "busy" ? "busy" : "ok"}`} aria-hidden="true">
+                <span className="r-dot" />
+              </span>
+              {sessionLabel(key)}
+              <span className="menu-hint">{sessions[key].r.status === "busy" ? "Running" : `${sessions[key].objects.length} ${sessions[key].objects.length === 1 ? "object" : "objects"}`}</span>
+            </button>
+          ))}
         </Popover>
       )}
     </div>

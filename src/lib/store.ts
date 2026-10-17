@@ -51,7 +51,16 @@ export type ConsoleEntry = {
 
 /** An open tab: a script, or a data frame in the data viewer. Untitled
  * scripts have an untitled: path until saved, and data tabs a data: path. */
-export type Tab = { path: string; name: string; dirty: boolean; untitled: boolean; kind?: "script" | "data" };
+export type Tab = {
+  path: string;
+  name: string;
+  dirty: boolean;
+  untitled: boolean;
+  kind?: "script" | "data";
+  /** The key of the R session the tab runs in. A script in a project runs
+   * in that project's R, any other script in its own. */
+  session: string;
+};
 /** A plot as shown, with the code that drew it, so R can redraw it
  * at another size when exported. */
 /** `displayId` names the plot inside R, so a later line that adds to it, such
@@ -168,7 +177,21 @@ export type State = {
   report: ReportState | null;
   /** The latest Shiny app, running or not, or null before the first. */
   shinyApp: ShinyAppState | null;
+  /** Every R session's own record, by key. The active session's record is
+   * also copied to the top level, as `r`, `console`, and the rest, where
+   * the panes read it, so a pane always shows the session of the tab in
+   * front. */
+  sessions: Record<string, SessionView>;
+  /** The key of the session the panes show. */
+  activeSession: string;
 };
+
+/** The parts of the state that belong to one R session. */
+export const SESSION_FIELDS = ["r", "project", "console", "history", "plots", "plotIndex", "objects", "pendingInput", "packages"] as const;
+export type SessionView = Pick<State, (typeof SESSION_FIELDS)[number]>;
+
+/** The key for untitled work opened when nothing else is. */
+export const SCRATCH = "scratch";
 
 /** Settings for a first launch. They match the Rust defaults in
  * src-tauri/src/settings.rs. */
@@ -238,6 +261,8 @@ const initial: State = {
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
   report: null,
   shinyApp: null,
+  sessions: {},
+  activeSession: SCRATCH,
 };
 
 // The single copy of state, and the components listening to it.
@@ -266,6 +291,54 @@ export function subscribe(listener: () => void): () => void {
  * primitive, never a freshly built object, or React would re-render forever. */
 export function useStore<T>(selector: (current: State) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
+}
+
+/** A session before its R has started. */
+export function emptySession(): SessionView {
+  return {
+    r: { status: "none", version: "", generation: 0, message: "", log: "", lastDuration: 0, workingDir: "" },
+    project: null,
+    console: [],
+    history: [],
+    plots: [],
+    plotIndex: -1,
+    objects: [],
+    pendingInput: null,
+    packages: null,
+  };
+}
+
+/** One session's record, or an empty one for a session not seen yet. */
+export function sessionOf(key: string): SessionView {
+  return state.sessions[key] ?? emptySession();
+}
+
+/**
+ * Changes one session's record. When it is the session on show, the copy
+ * at the top level changes with it, so the panes stay in step.
+ */
+export function patchSession(key: string, patch: Partial<SessionView> | ((current: SessionView) => Partial<SessionView>)) {
+  setState((current) => {
+    const before = current.sessions[key] ?? emptySession();
+    const changes = typeof patch === "function" ? patch(before) : patch;
+    const sessions = { ...current.sessions, [key]: { ...before, ...changes } };
+    return key === current.activeSession ? { sessions, ...changes } : { sessions };
+  });
+}
+
+/** Shows a session in the panes, copying its record to the top level. */
+export function showSession(key: string) {
+  if (key === state.activeSession && state.sessions[key]) return;
+  setState((current) => ({ activeSession: key, ...(current.sessions[key] ?? emptySession()) }));
+}
+
+/** Forgets a session whose R has ended for good, as when its script closes. */
+export function dropSession(key: string) {
+  setState((current) => {
+    const sessions = { ...current.sessions };
+    delete sessions[key];
+    return { sessions };
+  });
 }
 
 /** Updates one block without touching the others. */

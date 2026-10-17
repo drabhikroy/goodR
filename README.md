@@ -106,16 +106,22 @@ to download Ollama and the models you choose.
   clearer version, and writes R from a description. Its code goes into your
   script only when you press Insert or Replace, after R's parser has
   checked that it can read it. Nothing leaves your computer
+- **An R for each project, found for you.** Every project has its own R,
+  and so does every script that belongs to no project. Open a script from
+  anywhere, Finder, the Open dialog, or the recent list, and the app looks
+  for a `.Rproj` in the folders above it. If it finds one, the script runs
+  in that project's R, beside the project's other scripts. If not, it gets
+  an R of its own, started in its folder, so `"data.csv"` means the file
+  beside it. Several projects can be open at once, and the console,
+  objects, plots, history, and project sidebar follow the tab in front, so
+  nobody has to keep track of which session a file landed in. The name of
+  the session on show sits beside R's status, and its menu lists the other
+  sessions to switch to
 - **Projects.** Start a project from a template, an analysis, a Quarto
   report, or a Shiny app, or turn a folder you already have into one. Git
   history and renv package records are a checkbox each. Projects use the
   standard `.Rproj` file, so they also open in RStudio. A sidebar lists the
   project's scripts and its data files
-- **Scripts on their own.** Outside a project, open R scripts, R Markdown,
-  and Quarto files one at a time from the Open dialog, from Finder, by
-  dropping them on the window, or from the recent list. R follows the
-  script into its folder, so `"data.csv"` means the file beside it, and the
-  console says each time R moves
 - **Data you can see.** Choose a data frame in the Environment pane and it opens
   in a tab. Every column header shows its type, a small chart of its
   values, its range or most common value, and how many values are missing.
@@ -189,7 +195,7 @@ sort buttons.](docs/images/data-viewer.png)
 - It does not read data files itself. It lists them by name, and R reads
   them when you run the code that loads them
 - It does not open files outside the scripts you choose and the scripts in
-  a project you open
+  the projects those scripts belong to
 - It does not collect usage data, crash reports, or anything else
 - It does not install R. It finds the R you have and points you to CRAN when
   there is none
@@ -288,13 +294,17 @@ for R, R Markdown, and Quarto files without taking over as their default.
 On Windows and Linux, Ctrl takes the place of ⌘ and Alt the place of ⌥, and
 the app shows them that way. The sidebar shortcut there is Ctrl B.
 
-With a project open, R works in the project folder. Opening a project
-closes the scripts from other work that have no unsaved changes, and keeps
-any that do. Drag the top edge of the console, or focus it and press the
-up and down arrow keys, to change its height.
+A project's R works in the project folder. Opening a project leaves your
+other work open in its own sessions. Closing a project ends its R, and
+closing a script that is on its own ends that script's R. A new untitled
+script runs in the session of the tab in front, or, with nothing open, in
+an R kept for untitled work. Drag the top edge of the console, or focus it
+and press the up and down arrow keys, to change its height.
 
-The R button in the title bar shows the working folder and holds Restart R
-and Choose R Version. Settings is grouped into Appearance, Code text,
+The R button in the title bar names the session of the tab in front and
+shows its working folder. It holds Restart R, which restarts that session
+only, Choose R Version, which restarts every session with the new R, and
+the other open sessions to switch to. Settings is grouped into Appearance, Code text,
 Editor, Results, Accessibility, R and packages, and Menus. Every change
 applies at once, so there is nothing to save. Typing three characters of a name, or pressing
 Tab, shows completions from R; Tab or Return takes the highlighted one.
@@ -304,8 +314,11 @@ Tab, shows completions from R; Tab or Return takes the highlighted one.
 The app reads and writes only scripts: R, R Markdown, and Quarto files. A
 script becomes available to it when you choose it in the Open or Save
 dialog, drop it on the window, open it from Finder, or reopen it from the
-recent list. Opening a project adds the scripts inside that project's
-folder, and nothing else. Data files, whether listed in a project or
+recent list. Opening a project, or a script inside one, adds the scripts
+inside that project's folder, and nothing else. To find a script's
+project, the app lists the folders above the script, up to but not
+including your home folder, looking only at file names for a `.Rproj`
+file. It reads no file contents on the way. Data files, whether listed in a project or
 chosen in Import Data, are never opened by the app. R reads them: for the
 preview, and when the import code runs. Help pages are R's own, rebuilt
 from an allowlist of plain tags so they cannot run code or reach the

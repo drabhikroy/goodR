@@ -3,8 +3,8 @@
 //! A path becomes readable and writable only when the person picks it in
 //! an Open or Save dialog, drops it on the window, opens it from Finder, or
 //! reopens it from the recent list the app itself recorded. Opening a
-//! project adds the scripts inside that project's folder, and nothing else
-//! there: the app lists data files by name so they can be loaded into R,
+//! project, or a script inside one, adds the scripts inside that project's
+//! folder, and nothing else there: the app lists data files by name so they can be loaded into R,
 //! but never reads them itself. The interface cannot grant access on its
 //! own, so a bug or a hostile file name in the interface cannot reach any
 //! other file on the disk.
@@ -34,11 +34,12 @@ pub const IMPORT_EXTENSIONS: &[&str] = &[
 ];
 
 /// The set of files the person has chosen in this run of the app, plus
-/// the scripts of the open project.
+/// the scripts of every open project. Several projects can be open at
+/// once, each with its own R.
 #[derive(Default)]
 pub struct Allowed {
     paths: HashSet<PathBuf>,
-    project: Option<PathBuf>,
+    projects: HashSet<PathBuf>,
 }
 
 impl Allowed {
@@ -50,11 +51,11 @@ impl Allowed {
         Ok(resolved)
     }
 
-    /// Confirms a path was chosen by the person, or is a script inside the
+    /// Confirms a path was chosen by the person, or is a script inside an
     /// open project, before anything touches it.
     pub fn check(&self, path: &Path) -> Result<PathBuf> {
         let resolved = resolve(path)?;
-        let in_project = self.project.as_ref().is_some_and(|root| resolved.starts_with(root) && is_script(&resolved));
+        let in_project = is_script(&resolved) && self.projects.iter().any(|root| resolved.starts_with(root));
         if self.paths.contains(&resolved) || in_project {
             Ok(resolved)
         } else {
@@ -62,14 +63,44 @@ impl Allowed {
         }
     }
 
-    /// Makes the scripts inside a project folder available, replacing any
-    /// project opened before. `None` closes the project.
-    pub fn set_project(&mut self, root: Option<&Path>) -> Result<()> {
-        self.project = match root {
-            Some(root) => Some(root.canonicalize().context("the project folder is not available")?),
-            None => None,
-        };
-        Ok(())
+    /// Makes the scripts inside a project folder available, alongside any
+    /// other open project. Returns the folder in its resolved form.
+    pub fn add_project(&mut self, root: &Path) -> Result<PathBuf> {
+        let root = root.canonicalize().context("the project folder is not available")?;
+        self.projects.insert(root.clone());
+        Ok(root)
+    }
+
+    /// Closes a project. Scripts in it that were opened one by one stay
+    /// available, since the person chose them.
+    pub fn remove_project(&mut self, root: &Path) {
+        let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        self.projects.remove(&root);
+    }
+}
+
+/// The project file of the project a script belongs to: the nearest
+/// folder above it holding a .Rproj file, as RStudio defines a project.
+/// Only folder listings are read, never file contents. The search stops
+/// below the home folder and the top of the disk, since a project file
+/// there would claim every script on the computer.
+pub fn find_project(script: &Path) -> Option<PathBuf> {
+    let home = dirs::home_dir().and_then(|home| home.canonicalize().ok());
+    let mut folder = script.parent()?.canonicalize().ok()?;
+    loop {
+        if Some(&folder) == home.as_ref() || folder.parent().is_none() {
+            return None;
+        }
+        if let Ok(entries) = std::fs::read_dir(&folder) {
+            let mut found: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|ext| ext == "Rproj") && path.is_file()).collect();
+            // Two project files in one folder is unusual. The one named
+            // after the folder is the one RStudio would have made.
+            found.sort_by_key(|path| path.file_stem() != folder.file_name());
+            if let Some(file) = found.into_iter().next() {
+                return Some(file);
+            }
+        }
+        folder = folder.parent()?.to_path_buf();
     }
 }
 
@@ -280,15 +311,45 @@ mod tests {
         assert_eq!(info.data, vec!["data/survey.csv"]);
 
         let mut allowed = Allowed::default();
-        allowed.set_project(Some(root)).unwrap();
+        allowed.add_project(root).unwrap();
         assert!(allowed.check(&root.join("analysis.R")).is_ok());
         assert!(allowed.check(&root.join("new-script.R")).is_ok());
         // Data and other files stay out of reach of the app's own commands.
         assert!(allowed.check(&root.join("data/survey.csv")).is_err());
         assert!(allowed.check(&root.join("notes.txt")).is_err());
         assert!(allowed.check(&dir.path().join("outside.R")).is_err());
-        allowed.set_project(None).unwrap();
+        allowed.remove_project(root);
         assert!(allowed.check(&root.join("analysis.R")).is_err());
+    }
+
+    #[test]
+    fn two_projects_can_be_open_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = create_project(dir.path(), "one", "analysis", false).unwrap();
+        let second = create_project(dir.path(), "two", "report", false).unwrap();
+        let mut allowed = Allowed::default();
+        allowed.add_project(first.parent().unwrap()).unwrap();
+        allowed.add_project(second.parent().unwrap()).unwrap();
+        assert!(allowed.check(&first.parent().unwrap().join("analysis.R")).is_ok());
+        assert!(allowed.check(&second.parent().unwrap().join("report.qmd")).is_ok());
+        allowed.remove_project(first.parent().unwrap());
+        assert!(allowed.check(&first.parent().unwrap().join("analysis.R")).is_err());
+        assert!(allowed.check(&second.parent().unwrap().join("report.qmd")).is_ok());
+    }
+
+    #[test]
+    fn a_script_finds_the_project_it_sits_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = create_project(dir.path(), "study", "analysis", false).unwrap();
+        let root = project.parent().unwrap();
+        std::fs::create_dir_all(root.join("R/helpers")).unwrap();
+        std::fs::write(root.join("R/helpers/clean.R"), "").unwrap();
+        // From the top folder and from a folder nested inside it.
+        assert_eq!(find_project(&root.join("analysis.R")).unwrap().canonicalize().unwrap(), project.canonicalize().unwrap());
+        assert_eq!(find_project(&root.join("R/helpers/clean.R")).unwrap().canonicalize().unwrap(), project.canonicalize().unwrap());
+        // A script beside the project folder belongs to no project.
+        std::fs::write(dir.path().join("loose.R"), "").unwrap();
+        assert_eq!(find_project(&dir.path().join("loose.R")), None);
     }
 
     #[test]

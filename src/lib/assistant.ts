@@ -269,7 +269,7 @@ export function askAssistantAboutError(blockId: string) {
 /** Whether R's parser can read some code, without running it. */
 export async function checkCode(code: string): Promise<"complete" | "incomplete" | "invalid" | "unknown"> {
   if (getState().r.status !== "ready") return "unknown";
-  const status = await api.isComplete(code).catch(() => "unknown");
+  const status = await api.isComplete(getState().activeSession, code).catch(() => "unknown");
   return status === "complete" || status === "incomplete" || status === "invalid" ? status : "unknown";
 }
 

@@ -29,15 +29,18 @@ test("scripts open one at a time from the Open dialog, and R starts beside the f
   await expect.poll(() => appState<string>(page, "state.r.workingDir")).toBe("/Users/demo/Documents/penguins");
 });
 
-test("R follows the script being run into its folder, and says so", async ({ page }) => {
+test("a script outside any project gets its own R, in its own folder, and says so", async ({ page }) => {
   await openExample(page);
   await page.evaluate(() => (window.goodforPick = ["/Users/demo/Desktop/quick.R"]));
   await page.keyboard.press("Control+o");
   await expect(page.getByRole("tab", { name: /quick\.R/ })).toHaveAttribute("aria-selected", "true");
+  // Run straight away, while its R may still be starting: the line waits
+  // and runs once R is ready.
   await runLine(page);
   await expect(page.locator(".cm-output-block").getByText("[1] 3")).toBeVisible();
   expect(await appState<string>(page, "state.r.workingDir")).toBe("/Users/demo/Desktop");
-  await expect(page.getByRole("log")).toContainText("Working folder is now ~/Desktop, where quick.R is");
+  expect(await appState<string>(page, "state.activeSession")).toBe("file:/Users/demo/Desktop/quick.R");
+  await expect(page.getByRole("log")).toContainText("started in ~/Desktop, for quick.R on its own");
 });
 
 test("a recent script can be removed from the list without touching the file", async ({ page }) => {
@@ -503,8 +506,9 @@ test("a line that adds to a plot, such as abline, updates that plot and shows it
   // The second line is the last statement. It must still run and show.
   await expect(page.locator(".cm-output-block")).toHaveCount(2);
   // The plot is redrawn in place, not added a second time, and keeps both lines of code.
+  // A card appears when its line is queued, so the update is waited for.
+  await expect.poll(() => appState<string>(page, "state.plots[0].code")).toContain("abline(a = 0, b = 1)");
   expect(await appState<number>(page, "state.plots.length")).toBe(1);
-  expect(await appState<string>(page, "state.plots[0].code")).toContain("abline(a = 0, b = 1)");
   expect(await appState<string>(page, "state.plots[0].code")).toContain("plot(1:10)");
 });
 

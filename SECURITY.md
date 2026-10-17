@@ -25,7 +25,10 @@ Save dialog that the core itself shows, by dropping them on the window, by
 opening them from Finder, or from the recent list, which only the core can
 add to. Opening a project, chosen by its `.Rproj` file in the same way,
 adds the R, R Markdown, and Quarto scripts inside that project's folder and
-nothing else. Data files in a project are listed by name only, and a file
+nothing else. So does opening a script that sits inside a project: the
+core lists the folders above the chosen script, stopping below the home
+folder and the top of the disk, and opens the project whose `.Rproj` file
+it finds. Only folder listings are read on the way, never file contents. Data files in a project are listed by name only, and a file
 chosen in the Import Data dialog is handed to R as a path in the import
 code. The app never opens data files; R reads them, for the preview and
 when the import code runs. Every read and write is checked against that
@@ -84,6 +87,11 @@ window closes.
 ## What the code does about R
 
 R runs as a separate process, ark, started by the app and stopped with it.
+Each project, and each script that belongs to no project, has its own ark,
+so code in one cannot see another's objects. The interface names a session
+by a key the core checks: a project must be one that is open, and a script
+one the person chose, so the interface cannot start R in a folder of its
+choosing.
 The app and ark talk over ports on the loopback interface only. Each session
 generates a new random key, written to a connection file readable only by
 your user account, and every message in both directions is signed with it.

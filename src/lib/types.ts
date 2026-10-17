@@ -97,7 +97,12 @@ export type DataPreview = { columns?: { name: string; type: string }[]; rows?: s
 export type PlotFormat = "png" | "pdf" | "svg";
 export type PlotExport = { format: PlotFormat; width: number; height: number; dpi: number; code?: string };
 
-export type SessionInfo = { generation: number; version: string; workingDir: string; logPath: string };
+/** A running R. `session` is its key: `project:` and the project folder,
+ * `file:` and a script that belongs to no project, or `scratch`. */
+export type SessionInfo = { session: string; generation: number; version: string; workingDir: string; logPath: string };
+
+/** Which R a script runs in, and its project when it belongs to one. */
+export type SessionContext = { key: string; project: ProjectInfo | null };
 
 export type REvent =
   | { kind: "busy"; busy: boolean }
