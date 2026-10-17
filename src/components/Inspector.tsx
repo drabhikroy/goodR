@@ -1,11 +1,15 @@
-// The right column, laid out as RStudio lays it out, because people moving
-// from RStudio find things where they expect them, and a familiar layout is
-// learned faster (Tuch et al. 2012). The top pane holds Environment and
-// History, the bottom pane Plots, Help, and Packages. The column's width
-// and the split between its panes can each be dragged, or moved with the
-// arrow keys, and both are remembered.
+// The inspector on the right: one view at a time, chosen from a labeled
+// rail along the window's edge. RStudio splits this column into two
+// stacked panes, which leaves each one half height, so a plot or a help
+// page is cramped and an empty environment holds space it does not use.
+// One full height view gives whatever is open all the room, and the rail
+// keeps every view one press away with its name always on show (labels,
+// not bare icons, are found faster and more surely: Wiedenbeck 1999).
+// The rail stays when the view is hidden, and carries small signs of
+// what changed: how many objects and plots there are, and whether a
+// report is rendering or an app is running.
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   clearWorkspace,
   helpBack,
@@ -18,164 +22,144 @@ import {
   refreshPackages,
   setPackageAttached,
   setPlotArea,
-  showBottomPane,
+  showPanel,
   showPlot,
-  showTopPane,
+  togglePane,
   updateSettings,
   viewData,
 } from "../lib/app";
 import { cleanHelp } from "../lib/helpHtml";
-import { useStore, type BottomPane, type TopPane } from "../lib/store";
+import { useStore, type Panel } from "../lib/store";
 import type { RObject } from "../lib/types";
-import { ArrowIcon, BroomIcon, FunctionIcon, ImportIcon, ModelIcon, PlusIcon, SaveIcon, SearchIcon, TableIcon, ValueIcon } from "./Icons";
+import { AppWindowIcon, ArrowIcon, BroomIcon, ChartIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
 import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
 
+type RailItem = { id: Panel; name: string; Icon: typeof TableIcon };
+
+// The views in the order people reach for them while working. Report and
+// App join the rail when there is something to show, and the assistant
+// sits apart at the bottom, since it is optional.
+const RAIL: RailItem[] = [
+  { id: "environment", name: "Environment", Icon: TableIcon },
+  { id: "plots", name: "Plots", Icon: ChartIcon },
+  { id: "help", name: "Help", Icon: HelpIcon },
+  { id: "history", name: "History", Icon: HistoryIcon },
+  { id: "packages", name: "Packages", Icon: PackageIcon },
+];
+const REPORT: RailItem = { id: "report", name: "Report", Icon: ReportIcon };
+const APP: RailItem = { id: "app", name: "App", Icon: AppWindowIcon };
+const ASSISTANT: RailItem = { id: "assistant", name: "Assistant", Icon: SparkIcon };
+
+/** The rail and, when it is open, the view beside it. */
 export function Inspector() {
+  const open = useStore((state) => state.ui.inspector);
   const width = useStore((state) => state.settings.inspectorWidth);
-  const split = useStore((state) => state.settings.paneSplit);
-  const column = useRef<HTMLElement>(null);
-  const [height, setHeight] = useState(800);
-
-  // The split is kept as a share of the column, so it holds when the
-  // window changes size.
-  useLayoutEffect(() => {
-    if (!column.current) return;
-    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
-    observer.observe(column.current);
-    return () => observer.disconnect();
-  }, []);
-
-  // A conversation needs room to read, so the Assistant tab takes at least
-  // three fifths of the column while it is open. The person's own split
-  // comes back with the other tabs.
-  // A report preview needs room too, so the Report tab gets at least three
-  // fifths from the other side, and so does a running app.
-  const topPane = useStore((state) => state.ui.topPane);
-  const bottomPane = useStore((state) => state.ui.bottomPane);
-  const share = topPane === "assistant" ? Math.max(split, 62) : bottomPane === "report" || bottomPane === "app" ? Math.min(split, 38) : split;
-  const top = Math.round((height * share) / 100);
-  const maxWidth = Math.max(300, Math.min(760, Math.round(window.innerWidth * 0.5)));
-
-  return (
-    <aside className="inspector" id="inspector" tabIndex={-1} aria-label="Environment, history, plots, help, and packages" ref={column} style={{ width }}>
-      <Splitter
-        className="column-edge"
-        label="Right column width"
-        axis="column"
-        value={width}
-        min={280}
-        max={maxWidth}
-        onChange={(value) => updateSettings({ inspectorWidth: value })}
-      />
-      <div className="pane pane-top" style={{ height: top }}>
-        <TopPanes />
-      </div>
-      <Splitter
-        className="pane-edge"
-        label="Top pane height"
-        axis="row"
-        grows={false}
-        value={top}
-        min={120}
-        max={Math.max(140, height - 160)}
-        onChange={(value) => updateSettings({ paneSplit: Math.round((value / Math.max(1, height)) * 100) })}
-      />
-      <div className="pane pane-bottom">
-        <BottomPanes />
-      </div>
-    </aside>
-  );
-}
-
-/** A row of tabs with arrow key movement between them, as the WAI-ARIA
- * tabs pattern describes. */
-function PaneTabs<T extends string>({ label, tabs, current, onPick, children }: { label: string; tabs: { id: T; name: string }[]; current: T; onPick: (id: T) => void; children: ReactNode }) {
-  const list = useRef<HTMLDivElement>(null);
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const index = tabs.findIndex((tab) => tab.id === current);
-    let next = index;
-    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
-    else return;
-    event.preventDefault();
-    onPick(tabs[next].id);
-    setTimeout(() => list.current?.querySelector<HTMLButtonElement>(`[data-tab="${tabs[next].id}"]`)?.focus(), 0);
-  }
+  const chosen = useStore((state) => state.ui.panel);
+  const hasReport = useStore((state) => state.report !== null);
+  const hasApp = useStore((state) => state.shinyApp !== null);
+  const items = [...RAIL, ...(hasReport ? [REPORT] : []), ...(hasApp ? [APP] : [])];
+  const all = [...items, ASSISTANT];
+  // A view that has nothing to show yet falls back to the environment.
+  const current = all.some((item) => item.id === chosen) ? chosen : "environment";
+  const maxWidth = Math.max(320, Math.min(820, Math.round(window.innerWidth * 0.55)));
+  // A report or an app needs room to read, so it opens wider than the
+  // person's usual width, and the usual width comes back with other views.
+  const wide = current === "report" || current === "app";
+  const shown = wide ? Math.max(width, Math.min(maxWidth, 560)) : width;
   return (
     <>
-      <div className="pane-tabs" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            data-tab={tab.id}
-            id={`pane-tab-${tab.id}`}
-            aria-selected={tab.id === current}
-            aria-controls={`pane-panel-${tab.id}`}
-            tabIndex={tab.id === current ? 0 : -1}
-            className={`pane-tab ${tab.id === current ? "is-active" : ""}`}
-            onClick={() => onPick(tab.id)}
-          >
-            {tab.name}
-          </button>
-        ))}
-      </div>
-      <div className="pane-body" role="tabpanel" id={`pane-panel-${current}`} aria-labelledby={`pane-tab-${current}`}>
-        {children}
-      </div>
+      {open && (
+        <aside className="inspector" id="inspector" tabIndex={-1} aria-label={all.find((item) => item.id === current)?.name} style={{ width: shown }}>
+          <Splitter className="column-edge" label="Inspector width" axis="column" value={shown} min={300} max={maxWidth} onChange={(value) => updateSettings({ inspectorWidth: value })} />
+          <div className="inspector-body" role="tabpanel" id={`pane-panel-${current}`} aria-labelledby={`pane-tab-${current}`}>
+            {current === "environment" && <EnvironmentPane />}
+            {current === "plots" && <PlotPanel />}
+            {current === "help" && <HelpPane />}
+            {current === "history" && <HistoryPane />}
+            {current === "packages" && <PackagesPane />}
+            {current === "report" && <ReportPane />}
+            {current === "app" && <AppPane />}
+            {current === "assistant" && <AssistantPane />}
+          </div>
+        </aside>
+      )}
+      <Rail items={items} current={current} open={open} />
     </>
   );
 }
 
-const TOP_TABS: { id: TopPane; name: string }[] = [
-  { id: "environment", name: "Environment" },
-  { id: "history", name: "History" },
-  { id: "assistant", name: "Assistant" },
-];
-
-const BOTTOM_TABS: { id: BottomPane; name: string }[] = [
-  { id: "plots", name: "Plots" },
-  { id: "help", name: "Help" },
-  { id: "packages", name: "Packages" },
-];
-
-function TopPanes() {
-  const pane = useStore((state) => state.ui.topPane);
+/**
+ * The rail: a vertical list of tabs, moved through with the up and down
+ * arrows as the WAI-ARIA tabs pattern describes. Pressing the view that
+ * is open hides it, giving the script the room, and pressing any view
+ * brings the inspector back.
+ */
+function Rail({ items, current, open }: { items: RailItem[]; current: Panel; open: boolean }) {
+  const list = useRef<HTMLDivElement>(null);
+  const all = [...items, ASSISTANT];
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = all.findIndex((item) => item.id === current);
+    let next = index;
+    if (event.key === "ArrowDown") next = (index + 1) % all.length;
+    else if (event.key === "ArrowUp") next = (index - 1 + all.length) % all.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = all.length - 1;
+    else return;
+    event.preventDefault();
+    showPanel(all[next].id);
+    setTimeout(() => list.current?.querySelector<HTMLButtonElement>(`[data-tab="${all[next].id}"]`)?.focus(), 0);
+  }
+  const button = (item: RailItem) => (
+    <RailButton key={item.id} item={item} selected={item.id === current} open={open} />
+  );
   return (
-    <PaneTabs label="Environment, history, and assistant" tabs={TOP_TABS} current={pane} onPick={showTopPane}>
-      {pane === "environment" && <EnvironmentPane />}
-      {pane === "history" && <HistoryPane />}
-      {pane === "assistant" && <AssistantPane />}
-    </PaneTabs>
+    <nav className="rail" aria-label="Inspector">
+      <div className="rail-list" role="tablist" aria-label="Inspector views" aria-orientation="vertical" ref={list} onKeyDown={onKeyDown}>
+        {items.map(button)}
+        <span className="rail-gap" aria-hidden="true" />
+        {button(ASSISTANT)}
+      </div>
+    </nav>
   );
 }
 
-function BottomPanes() {
-  const pane = useStore((state) => state.ui.bottomPane);
-  // The Report tab appears with the first render, so it never sits empty.
-  // The App tab likewise appears with the first app run.
-  const hasReport = useStore((state) => state.report !== null);
-  const hasApp = useStore((state) => state.shinyApp !== null);
-  const tabs: { id: BottomPane; name: string }[] = [...BOTTOM_TABS];
-  if (hasReport) tabs.push({ id: "report", name: "Report" });
-  if (hasApp) tabs.push({ id: "app", name: "App" });
-  const current = (pane === "report" && !hasReport) || (pane === "app" && !hasApp) ? "plots" : pane;
-  const names = ["plots", "help", "packages", ...(hasReport ? ["report"] : []), ...(hasApp ? ["app"] : [])];
-  const label = `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+/** One view on the rail, with its sign of activity when it has one. */
+function RailButton({ item, selected, open }: { item: RailItem; selected: boolean; open: boolean }) {
+  const objects = useStore((state) => state.objects.length);
+  const plots = useStore((state) => state.plots.length);
+  const report = useStore((state) => state.report?.status);
+  const app = useStore((state) => state.shinyApp?.status);
+  // A count for lists, a dot while work runs, and a mark when it failed.
+  let sign: { text: string; tone: string; words: string } | null = null;
+  if (item.id === "environment" && objects) sign = { text: String(objects), tone: "count", words: `${objects} ${objects === 1 ? "object" : "objects"}` };
+  if (item.id === "plots" && plots) sign = { text: String(plots), tone: "count", words: `${plots} ${plots === 1 ? "plot" : "plots"}` };
+  if (item.id === "report" && report === "running") sign = { text: "", tone: "busy", words: "rendering" };
+  if (item.id === "report" && report === "failed") sign = { text: "", tone: "danger", words: "did not render" };
+  if (item.id === "app" && (app === "running" || app === "starting")) sign = { text: "", tone: "ok", words: app === "running" ? "running" : "starting" };
+  const Icon = item.Icon;
   return (
-    <PaneTabs label={label.charAt(0).toUpperCase() + label.slice(1)} tabs={tabs} current={current} onPick={showBottomPane}>
-      {current === "plots" && <PlotPanel />}
-      {current === "help" && <HelpPane />}
-      {current === "packages" && <PackagesPane />}
-      {current === "report" && <ReportPane />}
-      {current === "app" && <AppPane />}
-    </PaneTabs>
+    <button
+      type="button"
+      role="tab"
+      data-tab={item.id}
+      id={`pane-tab-${item.id}`}
+      aria-selected={selected}
+      aria-controls={selected && open ? `pane-panel-${item.id}` : undefined}
+      aria-description={sign ? sign.words : undefined}
+      tabIndex={selected ? 0 : -1}
+      className={`rail-tab ${selected && open ? "is-active" : ""}`}
+      title={selected && open ? `Hide ${item.name}` : `Show ${item.name}`}
+      onClick={() => (selected && open ? togglePane("inspector") : showPanel(item.id))}
+    >
+      <span className="rail-icon">
+        <Icon size={19} />
+        {sign && <span className={`rail-sign tone-${sign.tone}`}>{sign.text}</span>}
+      </span>
+      <span className="rail-name">{item.name}</span>
+    </button>
   );
 }
 

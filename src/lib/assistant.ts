@@ -15,7 +15,7 @@ import { statementAt, statementRanges } from "./statements";
 export { codeBlocks, isOneOffStep, likeness } from "./suggestions";
 import { getState, setState, type AssistantState, type AssistantTurn } from "./store";
 import type { AnswerEvent, AssistantContext, AssistantTask, MachineSpecs, ModelCatalog, SetupEvent } from "./types";
-import { historyToConsole, notify, openDialog, showTopPane, updateSettings } from "./app";
+import { historyToConsole, notify, openDialog, showPanel, updateSettings } from "./app";
 
 let api: Backend;
 
@@ -180,7 +180,7 @@ export async function askAssistant(task: AssistantTask, label: string, replace: 
     notify("The assistant is still answering. Stop it first, or wait for it to finish.");
     return;
   }
-  showTopPane("assistant");
+  showPanel("assistant");
   const id = crypto.randomUUID();
   // Earlier turns give a follow up question its background. Failed or
   // stopped answers are left out, since they would only confuse the model.

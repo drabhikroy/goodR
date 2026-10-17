@@ -1,8 +1,12 @@
-// The workspace: the project sidebar when a project is open, one title
-// bar holding the open tabs and the few controls used all the time, the
-// document with its cells, the console, and the inspector. Everything else
-// lives in the menu bar and the command palette, so the window shows the
-// work rather than the tools.
+// The workspace: the project sidebar when a project is open, a title bar
+// holding the open tabs and the session they run in, the document under
+// its own bar of actions, the console, and the inspector with its rail.
+// Window controls and document controls are kept apart: the title bar is
+// about the window and the R behind it, and the document bar holds what
+// acts on the file in front, right above it, since controls placed next to
+// what they act on read as belonging to it (Palmer 1992). Everything
+// else lives in the menu bar
+// and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, stop, toggleLive, updateSettings } from "../lib/app";
@@ -20,7 +24,6 @@ import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 
 export function Workspace() {
-  const inspector = useStore((state) => state.ui.inspector);
   const sidebar = useStore((state) => state.ui.sidebar && state.project !== null);
   const active = useStore((state) => state.active);
   const viewingData = Boolean(active?.startsWith("data:"));
@@ -31,16 +34,46 @@ export function Workspace() {
         <TitleBar besideSidebar={sidebar} />
         <div className="workspace-body">
           <div className="center">
-            {/* The editor stays mounted while a data tab is shown, so each
-                script keeps its scroll position and undo history. */}
-            <div className={`center-swap ${viewingData ? "is-data" : ""}`}>
-              <EditorPane />
-              {viewingData && active && <DataViewer key={active} name={active.slice(5)} />}
+            <div className="sheet">
+              {active && !viewingData && <DocumentBar />}
+              {/* The editor stays mounted while a data tab is shown, so each
+                  script keeps its scroll position and undo history. */}
+              <div className={`center-swap ${viewingData ? "is-data" : ""}`}>
+                <EditorPane />
+                {viewingData && active && <DataViewer key={active} name={active.slice(5)} />}
+              </div>
             </div>
             <Console />
           </div>
-          {inspector && <Inspector />}
+          <Inspector />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The bar across the top of the document: where the file is and which
+ * section the cursor is in, on the left, and what acts on this file on
+ * the right, ending with Run. Render and Run app appear only for files
+ * they apply to, so the bar never offers what cannot be done.
+ */
+function DocumentBar() {
+  const active = useStore((state) => state.active);
+  const untitled = Boolean(active?.startsWith("untitled:"));
+  return (
+    <div className="doc-bar">
+      <div className="doc-where">
+        <span className="doc-folder truncate" title={active && !untitled ? shortPath(active) : "Not saved yet"}>
+          {active && !untitled ? shortPath(folderOf(active)) : "Not saved yet"}
+        </span>
+        <SectionBar />
+      </div>
+      <div className="doc-actions">
+        <ResultsMenu />
+        <RenderButton />
+        <RunAppButton />
+        <RunButton />
       </div>
     </div>
   );
@@ -54,14 +87,9 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
     // the window buttons sit in the sidebar instead.
     <header className={`title-bar ${platform === "macos" && !besideSidebar ? "has-traffic-lights" : ""}`} data-tauri-drag-region>
       <Tabs />
-      <SectionBar />
       <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">
         <RStatus />
-        <ResultsMenu />
-        <RenderButton />
-        <RunAppButton />
-        <RunButton />
       </div>
     </header>
   );
@@ -92,7 +120,11 @@ function Tabs() {
               {tab.kind === "data" && <TableIcon size={14} />}
               <span className="tab-name">{tab.name}</span>
               {shared.has(tab.name) && !tab.untitled && <span className="tab-folder">{baseName(folderOf(tab.path))}</span>}
-              {tab.dirty && <span className="tab-dirty">edited</span>}
+              {tab.dirty && (
+                <span className="tab-dirty" title="Edited, not saved yet">
+                  <span className="visually-hidden">edited</span>
+                </span>
+              )}
             </button>
             <button type="button" className="tab-close" tabIndex={-1} aria-hidden="true" title={`Close ${tab.name}`} onClick={() => closeTab(tab.path)}>
               <CloseIcon size={11} />

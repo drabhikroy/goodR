@@ -38,9 +38,9 @@ export function EditorPane() {
 
 /**
  * Where the cursor is in a long script, and a way to jump elsewhere. It
- * sits in the title bar beside the tabs, reading as the next step of a
- * path: script, then section. It appears only when the script has
- * sections, so short scripts stay bare.
+ * sits in the document bar after the file's folder, reading as the next
+ * step of a path: folder, then section. It appears only when the script
+ * has sections, so short scripts stay bare.
  */
 export function SectionBar() {
   const outline = useStore((state) => state.outline);

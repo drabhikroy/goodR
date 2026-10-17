@@ -23,7 +23,7 @@ import { keyLabel } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { useStore } from "../lib/store";
 import type { RecentFile } from "../lib/types";
-import { CloseIcon, FileIcon, FolderIcon, PlusIcon } from "./Icons";
+import { CloseIcon, FileIcon, FolderIcon, PlusIcon, ReportIcon } from "./Icons";
 
 function group(recents: RecentFile[]) {
   const startOfToday = new Date();
@@ -77,18 +77,24 @@ export function OpeningScreen() {
               <span>New project</span>
               <kbd className="on-accent">{keyLabel("⇧⌘N")}</kbd>
             </button>
+            {/* Opening comes before starting in each pair, and projects before
+                files, the order people most often take on a return visit. */}
             <div className="start-row">
               <button type="button" className="start small" onClick={chooseAndOpenProject}>
                 <FolderIcon size={16} />
                 <span>Open project</span>
               </button>
+              <button type="button" className="start small" onClick={chooseAndOpen}>
+                <FileIcon size={16} />
+                <span>Open script</span>
+              </button>
               <button type="button" className="start small" onClick={newFile}>
                 <PlusIcon size={16} />
                 <span>New script</span>
               </button>
-              <button type="button" className="start small" onClick={chooseAndOpen}>
-                <FileIcon size={16} />
-                <span>Open script</span>
+              <button type="button" className="start small" onClick={() => openDialog("newDocument")}>
+                <ReportIcon size={16} />
+                <span>New document</span>
               </button>
             </div>
           </div>

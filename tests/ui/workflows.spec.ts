@@ -355,6 +355,8 @@ test("a plot exports at a chosen size and format, redrawn by R", async ({ page }
   await openExample(page);
   await newFileWith(page, "plot(1:10, main = 'Mass')\n");
   await page.keyboard.press("Shift+Control+Enter");
+  // The plot's card opens it in the Plots view, where Export is.
+  await page.locator(".output-plot").click();
   await page.getByRole("button", { name: "Export" }).click();
   const dialog = page.getByRole("dialog", { name: "Export plot" });
   // A journal preset fills in its size and switches to a format that stays
@@ -378,7 +380,7 @@ test("exporting a plot made with random numbers says the sample will differ", as
   await openExample(page);
   await newFileWith(page, "hist(rnorm(100))\n");
   await page.keyboard.press("Shift+Control+Enter");
-  await expect(page.getByText("Plot 1 of 1")).toBeVisible();
+  await expect(page.locator(".output-plot")).toBeVisible();
   await page.keyboard.press("Shift+Control+E");
   const dialog = page.getByRole("dialog", { name: "Export plot" });
   await expect(dialog.getByRole("note")).toContainText("does not call set.seed()");

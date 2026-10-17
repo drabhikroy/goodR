@@ -14,7 +14,7 @@
 import { explainApp as explainWith, explainProblem, type AppAction, type AppExplained } from "./appErrors";
 import type { Backend } from "./backend";
 import * as editor from "./editor";
-import { announce, baseName, folderOf, installPackages, notify, openDialog, openFile, saveFile, showBottomPane, togglePane } from "./app";
+import { announce, baseName, folderOf, installPackages, notify, openDialog, openFile, saveFile, showPanel, togglePane } from "./app";
 import { getState, setState, type ShinyAppState } from "./store";
 import type { AppEvent, AppFailure } from "./types";
 
@@ -115,7 +115,7 @@ export async function runApp(file: string | null = getState().active) {
   const id = crypto.randomUUID();
   setState({ shinyApp: { id, file, status: "starting", url: null, log: [], problems: [], failure: null, reloads: 0 } });
   if (!getState().ui.inspector) togglePane("inspector");
-  showBottomPane("app");
+  showPanel("app");
   announce(`Starting ${baseName(file)}.`);
   try {
     await api.appStart(id, file);

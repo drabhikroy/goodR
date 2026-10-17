@@ -69,9 +69,9 @@ export type Plot = { png: string; label: string; code: string; displayId?: strin
 export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "exportPlot" | "importData" | "assistantSetup";
 export type OutlineItem = { label: string; line: number; level: number };
 
-/** The tabs of the right column's two panes, as in RStudio. */
-export type TopPane = "environment" | "history" | "assistant";
-export type BottomPane = "plots" | "help" | "packages" | "report" | "app";
+/** The views of the inspector on the right, one at a time, each chosen
+ * from the rail beside it. */
+export type Panel = "environment" | "plots" | "help" | "history" | "packages" | "report" | "app" | "assistant";
 
 /** The latest report render: which file, how far it got, the lines it
  * printed, and what it made or why it stopped. `finished` is zero while it
@@ -163,7 +163,7 @@ export type State = {
   /** Code placed in the console input for the person to check and run,
    * such as the line that loads a data file. The id changes each time. */
   consoleDraft: { id: number; text: string } | null;
-  ui: { inspector: boolean; sidebar: boolean; consoleOpen: boolean; palette: boolean; dialog: Dialog; paletteQuery: string; topPane: TopPane; bottomPane: BottomPane };
+  ui: { inspector: boolean; sidebar: boolean; consoleOpen: boolean; palette: boolean; dialog: Dialog; paletteQuery: string; panel: Panel };
   /** The help page on show, with the pages before and after it. */
   help: { page: HelpView | null; back: HelpRef[]; forward: HelpRef[]; query: string; loading: boolean; missing: string };
   /** The file the Import Data dialog opened with, if one was given. */
@@ -202,8 +202,8 @@ export const defaultSettings: Settings = {
   sessionActive: "",
   recentProjects: [],
   sessionProject: "",
-  consoleHeight: 260,
-  consoleInputHeight: 96,
+  consoleHeight: 230,
+  consoleInputHeight: 56,
   inspectorWidth: 360,
   paneSplit: 45,
   appearance: "system",
@@ -253,7 +253,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", topPane: "environment", bottomPane: "plots" },
+  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", panel: "environment" },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

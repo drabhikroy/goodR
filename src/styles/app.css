@@ -289,7 +289,7 @@ kbd.on-accent {
 
 .start-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
 }
 
@@ -327,14 +327,13 @@ kbd.on-accent {
   background: var(--accent-hover);
 }
 
+/* The four smaller starts sit two by two, each an icon and a name on one
+   line, so the eye reads them as a list of choices below the main one. */
 .start.small {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 4.4rem;
-  padding: 0.6rem 0.9rem;
-  font-size: 0.95rem;
+  gap: 0.65rem;
+  min-height: 3.3rem;
+  padding: 0 1rem;
+  font-size: 0.97rem;
 }
 
 .start.small svg {
@@ -534,7 +533,7 @@ kbd.on-accent {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 0 0.6rem 0.6rem;
+  padding: 0 0 0.6rem 0.6rem;
 }
 
 .center {
@@ -766,10 +765,15 @@ kbd.on-accent {
   color: var(--text-muted);
 }
 
+/* Unsaved changes show as a dot after the name, as Mac apps mark an
+   edited document. The word stays for screen readers. */
 .tab-dirty {
-  font-size: 0.86rem;
-  font-weight: 500;
-  color: var(--warn);
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--signal);
 }
 
 .tab-close {
@@ -938,6 +942,22 @@ kbd.on-accent {
   flex: 0 1 auto;
 }
 
+.doc-where .section-bar {
+  min-width: 0;
+}
+
+/* In a narrow sheet, as beside a report preview, the folder gives its
+   place to the section and the actions. */
+.sheet {
+  container-type: inline-size;
+}
+
+@container (max-width: 44rem) {
+  .doc-folder {
+    display: none;
+  }
+}
+
 .section-button {
   display: inline-flex;
   align-items: center;
@@ -984,7 +1004,9 @@ kbd.on-accent {
 /* The document. Code sits on a sheet centered on the desk, at a width
    that keeps lines readable however wide the window is. */
 
-.editor-pane {
+/* The sheet: the document and its bar as one raised panel, the one place
+   in the window that carries a shadow, since it is where the work is. */
+.sheet {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -996,14 +1018,55 @@ kbd.on-accent {
   overflow: hidden;
 }
 
-[data-mode="dark"] .editor-pane {
+[data-mode="dark"] .sheet {
   box-shadow: 0 0 0 1px var(--panel-edge), 0 10px 28px rgba(0, 0, 0, 0.38);
 }
 
-/* The data viewer takes the script's place, so it takes its shape too. */
-.center-swap > .data-viewer {
-  border-radius: 14px;
-  box-shadow: 0 0 0 1px var(--panel-edge);
+.editor-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--code-bg);
+}
+
+/* The document bar: where the file is on the left, what acts on it on the
+   right. A hairline below it separates the bar from the code without a
+   change of surface. */
+.doc-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.4rem;
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-where {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  overflow: hidden;
+}
+
+/* The folder gives way before the section, which changes as the cursor
+   moves and so is the part worth reading. */
+.doc-folder {
+  flex: 0 100 auto;
+  min-width: 2.5rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.doc-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .banner {
@@ -1586,7 +1649,7 @@ kbd.on-accent {
   flex: none;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--console-bg);
   box-shadow: 0 0 0 1px var(--panel-edge);
   overflow: hidden;
@@ -1854,8 +1917,8 @@ body.is-resizing-columns * {
   font-size: 0.95rem;
 }
 
-/* The right column: two tabbed panes, as in RStudio. */
-
+/* The inspector: one full height view beside the rail. It is a panel on
+   the backdrop like the script, with the same corners and edge. */
 .inspector {
   position: relative;
   flex: none;
@@ -1863,72 +1926,23 @@ body.is-resizing-columns * {
   flex-direction: column;
   min-width: 0;
   margin-left: 0.6rem;
-}
-
-/* The column's left edge, to drag its width. It overlaps the border so
-   the grab area sits across the line. */
-.splitter.column-edge {
-  position: absolute;
-  left: -0.6rem;
-  top: 0;
-  bottom: 0;
-}
-
-.pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--panel);
   box-shadow: 0 0 0 1px var(--panel-edge);
+  overflow: hidden;
 }
 
-.pane-bottom {
-  flex: 1;
+/* The view's left edge, to drag its width. It sits in the gap beside the
+   script, so the grab area never covers either panel's content. */
+.splitter.column-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
 }
 
-/* Each panel's tabs are a segmented control: a recessed track with the
-   chosen tab raised out of it, so which one is showing reads at a glance. */
-.pane-tabs {
-  flex: none;
-  display: flex;
-  gap: 0.15rem;
-  margin: 0.5rem 0.5rem 0.25rem;
-  padding: 0.2rem;
-  border-radius: 10px;
-  background: var(--sunken);
-  box-shadow: inset 0 0 0 1px var(--panel-edge);
-}
-
-.pane-tab {
-  flex: 1;
-  min-height: var(--target);
-  padding: 0 0.7rem;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.93rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pane-tab:hover {
-  color: var(--text);
-}
-
-/* The ring is the strong border color, so the chosen tab stands out by its
-   edge as well as its fill. */
-.pane-tab.is-active {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgba(21, 32, 42, 0.1);
-}
-
-.pane-body {
+.inspector-body {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -1936,12 +1950,134 @@ body.is-resizing-columns * {
   overflow-y: auto;
 }
 
-.pane-body > section {
+.inspector-body > section {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0.5rem 0.75rem 0.75rem;
+  padding: 0.85rem 0.95rem 0.95rem;
+}
+
+/* The rail: labeled views down the window's right edge, on the backdrop
+   with the title bar and the sidebar, so it reads as navigation rather
+   than content. */
+.rail {
+  flex: none;
+  width: 5.4rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0.15rem 0 0.35rem;
+}
+
+.rail-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rail-gap {
+  flex: 1;
+}
+
+.rail-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: var(--target);
+  padding: 0.35rem 0.1rem 0.4rem;
+  border: none;
+  border-radius: 0.7rem;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.rail-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  transition: background-color 120ms ease;
+}
+
+.rail-name {
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.005em;
+}
+
+.rail-tab:hover {
+  color: var(--text);
+}
+
+.rail-tab:hover .rail-icon {
+  background: var(--hover);
+}
+
+/* The open view: its icon sits on a soft accent tile and its name turns
+   to full strength, so the choice reads by shape, fill, and weight. */
+.rail-tab.is-active {
+  color: var(--text);
+}
+
+.rail-tab.is-active .rail-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.rail-tab.is-active .rail-name {
+  font-weight: 700;
+}
+
+/* A count or a status dot on a view's icon. */
+.rail-sign {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.35rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.rail-sign.tone-busy,
+.rail-sign.tone-ok,
+.rail-sign.tone-danger {
+  min-width: 0;
+  width: 0.65rem;
+  height: 0.65rem;
+  top: 0;
+  right: -0.1rem;
+  padding: 0;
+  box-shadow: 0 0 0 2px var(--backdrop);
+}
+
+.rail-sign.tone-busy {
+  background: var(--signal);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.rail-sign.tone-ok {
+  background: var(--ok);
+}
+
+.rail-sign.tone-danger {
+  background: var(--danger);
+  border-radius: 1px;
+  transform: rotate(45deg);
 }
 
 .pane-toolbar {
@@ -4080,6 +4216,14 @@ legend {
 .r-status-group {
   display: inline-flex;
   align-items: center;
+  padding-right: 0.15rem;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--panel-edge);
+}
+
+.r-status-group .r-status {
+  border-radius: 999px;
 }
 
 .session-name {

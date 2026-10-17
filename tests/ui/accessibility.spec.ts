@@ -42,6 +42,8 @@ for (const appearance of ["Light", "Dark"]) {
     await page.keyboard.press("Escape");
     await newFileWith(page, "plot(1:10)\n");
     await page.keyboard.press("Shift+Control+Enter");
+    // A plot shows in its card, and the Plots view opens from the rail.
+    await page.getByRole("tab", { name: "Plots" }).click();
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
     await page.keyboard.press("Control+Shift+e");
     await expect(page.getByRole("dialog", { name: "Export plot" })).toBeVisible();
@@ -125,12 +127,13 @@ test("every pointer target is at least 44 pixels tall", async ({ page }) => {
   await page.keyboard.press("Escape");
   await newFileWith(page, "plot(1:10)\n");
   await page.keyboard.press("Shift+Control+Enter");
+  await page.getByRole("tab", { name: "Plots" }).click();
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   await page.keyboard.press("Control+Shift+e");
   await expect(page.getByRole("dialog", { name: "Export plot" })).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
   await page.keyboard.press("Escape");
-  for (const tab of ["Help", "Packages", "History", "Environment"]) {
+  for (const tab of ["Plots", "Help", "Packages", "History", "Assistant", "Environment"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await smallTargets(page)).toEqual([]);
   }

@@ -12,7 +12,7 @@
 // code and a link back to it.
 
 import { useLayoutEffect, useState } from "react";
-import { applyFix, copyResult, installPackages, runBlockAgain, showPlot, toggleResult } from "../lib/app";
+import { applyFix, copyResult, installPackages, runBlockAgain, showPanel, showPlot, toggleResult } from "../lib/app";
 import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
@@ -152,21 +152,23 @@ function ResultActions({ blockId, block }: { blockId: string; block: Block }) {
 }
 
 function Item({ item, blockId }: { item: OutputItem; blockId: string }) {
-  const inspector = useStore((state) => state.ui.inspector);
+  const inspector = useStore((state) => state.ui.inspector && state.ui.panel === "plots");
   switch (item.type) {
     case "stream":
       return <pre className={`output-text stream-${item.name}`}>{item.text.replace(/\n$/, "")}</pre>;
     case "value":
       return <pre className="output-text">{item.text}</pre>;
     case "plot":
-      // With the Plots pane open, the full picture is already on screen
+      // With the Plots view open, the full picture is already on screen
       // there, so the result shows a small copy that leads to it. Showing
       // the same large plot twice doubles what the eye has to scan.
+      // Otherwise the card shows the plot at full size, and pressing it
+      // opens it in the Plots view.
       return (
         <button
           type="button"
           className={`output-plot ${inspector ? "is-thumb" : ""}`}
-          onClick={() => showPlot(item.plot)}
+          onClick={() => (showPlot(item.plot), showPanel("plots"))}
           aria-label={`Plot ${item.plot + 1}, show in the Plots pane`}
         >
           <img src={`data:image/png;base64,${item.png}`} alt="" />

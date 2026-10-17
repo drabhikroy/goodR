@@ -15,7 +15,7 @@ import { referencedPackages } from "./packages";
 import { isSupportedR, OLDEST_R } from "./rversion";
 import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, isDocument, newDocumentText, sectionAt, type DocumentFormat, type DocumentKind } from "./chunks";
 import { statementAt, statementRanges } from "./statements";
-import { defaultSettings, dropSession, getState, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type BottomPane, type TopPane, type ConsoleEntry, type OutputItem, type Tab } from "./store";
+import { defaultSettings, dropSession, getState, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type Panel, type ConsoleEntry, type OutputItem, type Tab } from "./store";
 import { setCompleter } from "./completion";
 import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, RunScope, Settings } from "./types";
 import { applyTheme, plotColors, watchSystemAppearance } from "../theme/theme";
@@ -622,15 +622,10 @@ export function runImport(code: string, name: string, addToScript: boolean, view
 
 // The right column's panes.
 
-/** Shows a tab in the right column's top pane. */
-export function showTopPane(pane: TopPane) {
-  setState((state) => ({ ui: { ...state.ui, inspector: true, topPane: pane } }));
-}
-
-/** Shows a tab in the right column's bottom pane. */
-export function showBottomPane(pane: BottomPane) {
-  setState((state) => ({ ui: { ...state.ui, inspector: true, bottomPane: pane } }));
-  if (pane === "packages") refreshPackages();
+/** Shows a view in the inspector, opening it when it is hidden. */
+export function showPanel(panel: Panel) {
+  setState((state) => ({ ui: { ...state.ui, inspector: true, panel } }));
+  if (panel === "packages") refreshPackages();
 }
 
 // Help, from R's own documentation, shown in the Help pane.
@@ -640,7 +635,7 @@ export function showBottomPane(pane: BottomPane) {
 export async function openHelp(topic: string, packageName = "", file = "", keepForward = false) {
   const name = topic.trim().replace(/^`|`$/g, "");
   if (!name && !file) return;
-  showBottomPane("help");
+  showPanel("help");
   if (!requireR()) return;
   setState((state) => ({ help: { ...state.help, loading: true, missing: "" } }));
   try {
@@ -1313,8 +1308,11 @@ function handleEvent(session: string, generation: number, event: REvent) {
           index = plots.length;
           patchSession(session, (state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length }));
         }
-        // The Plots pane comes forward only for the session on show.
-        if (shown) setState((state) => ({ ui: { ...state.ui, bottomPane: "plots" } }));
+        // A plot from a script shows in its card under the code, so the
+        // inspector keeps the view the person chose and the count on the
+        // Plots rail tab goes up. A plot with no card, from the console or
+        // with results sent there, brings Plots forward so it is seen.
+        if (shown && (!blockId || inConsole())) setState((state) => ({ ui: { ...state.ui, panel: "plots" } }));
         if (blockId) addItem(blockId, { type: "plot", png, plot: index });
         if (!blockId || inConsole()) appendConsole(session, { kind: "plot", text: existing >= 0 ? `Plot ${index + 1} was updated in the Plots pane` : `Plot ${index + 1} is in the Plots pane` });
       } else if (event.text !== null) {
@@ -1477,7 +1475,7 @@ function refreshObjects(session: string) {
       // Code can attach or install packages, so an open Packages pane is
       // brought up to date along with the objects.
       const { ui } = getState();
-      if (session === activeKey() && ui.inspector && ui.bottomPane === "packages") refreshPackages();
+      if (session === activeKey() && ui.inspector && ui.panel === "packages") refreshPackages();
     }, 150),
   );
 }
@@ -2010,11 +2008,11 @@ export function runCommand(id: string) {
     "packages.auto": () => updateSettings({ missingPackages: getState().settings.missingPackages === "auto" ? "ask" : "auto" }),
     "focus.editor": editor.focusEditor,
     "focus.console": focusConsole,
-    "focus.help": () => focusPane(() => showBottomPane("help"), "help"),
-    "focus.history": () => focusPane(() => showTopPane("history"), "history"),
-    "focus.plots": () => focusPane(() => showBottomPane("plots"), "plots"),
-    "focus.packages": () => focusPane(() => showBottomPane("packages"), "packages"),
-    "focus.environment": () => focusPane(() => showTopPane("environment"), "environment"),
+    "focus.help": () => focusPane(() => showPanel("help"), "help"),
+    "focus.history": () => focusPane(() => showPanel("history"), "history"),
+    "focus.plots": () => focusPane(() => showPanel("plots"), "plots"),
+    "focus.packages": () => focusPane(() => showPanel("packages"), "packages"),
+    "focus.environment": () => focusPane(() => showPanel("environment"), "environment"),
     "edit.pipe": () => editor.insertWhereFocused(" |> "),
     "edit.assign": () => editor.insertWhereFocused(" <- "),
     "edit.section": insertSection,
@@ -2025,11 +2023,11 @@ export function runCommand(id: string) {
     "help.license": () => openDialog("about"),
     "help.report": () => openUrl("issues"),
     "assistant.setup": openAssistantSetup,
-    "assistant.show": () => focusPane(() => showTopPane("assistant"), "assistant"),
+    "assistant.show": () => focusPane(() => showPanel("assistant"), "assistant"),
     "assistant.explain": () => assistOnCode("explainCode"),
     "assistant.comment": () => assistOnCode("comment"),
     "assistant.improve": () => assistOnCode("improve"),
-    "assistant.write": () => focusPane(() => showTopPane("assistant"), "assistant"),
+    "assistant.write": () => focusPane(() => showPanel("assistant"), "assistant"),
     "render.report": () => renderReport(),
     "render.html": () => renderReport("html"),
     "render.word": () => renderReport("word"),

@@ -14,7 +14,7 @@
 import type { Backend } from "./backend";
 import * as editor from "./editor";
 import { explainRender as explainWith, type RenderAction, type RenderExplained } from "./renderErrors";
-import { announce, baseName, installPackages, notify, openDialog, saveFile, showBottomPane, togglePane } from "./app";
+import { announce, baseName, installPackages, notify, openDialog, saveFile, showPanel, togglePane } from "./app";
 import { getState, setState, type ReportState } from "./store";
 import type { RenderEvent, RenderFailure, RenderTarget } from "./types";
 
@@ -87,7 +87,7 @@ export async function renderReport(target: RenderTarget = "asWritten", file: str
   const id = crypto.randomUUID();
   setState({ report: { id, file: active, target, status: "running", progress: null, log: [], outputs: [], failure: null, started: Date.now(), finished: 0 } });
   if (!getState().ui.inspector) togglePane("inspector");
-  showBottomPane("report");
+  showPanel("report");
   announce(`Rendering ${baseName(active)}${TARGET_WORDS[target]}.`);
   try {
     const result = await api.renderStart(id, active, target);

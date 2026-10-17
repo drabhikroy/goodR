@@ -18,10 +18,10 @@ analysis, write the report, and build the Shiny app in one place.
 
 ![The opening screen in dark mode. The app icon, a white R and two orange
 dots on a dark blue tile, sits above the name and the tagline. Below are a
-large New project button, smaller buttons to open a project, start a
-script, or open one, and a line confirming that R is ready. On the right
-are recent projects and recent scripts grouped by
-day.](docs/images/opening-dark.png)
+large New project button and, two by two, buttons to open a project, open
+a script, start a script, or start a Quarto or R Markdown document, and a
+line confirming that R is ready. On the right are recent projects and
+recent scripts grouped by day](docs/images/opening-dark.png)
 
 Your code and data stay on your computer. The app has no accounts and no
 telemetry. It reaches the network only when R itself does, such as when
@@ -59,12 +59,20 @@ to download Ollama and the models you choose.
   number of lines and results, and the copy holds the code and each result
   in order, as it would read in a console. Settings can limit copies to the
   code alone
-- **Four familiar areas, on a calm workbench.** The script sits above the
-  console, Environment and History are at the top right, and Plots, Help,
-  and Packages at the bottom right, each a rounded panel with room around
-  it and one toolbar across the top. Every edge can be dragged, and
-  RStudio's shortcuts work, from Control and a number to move between
-  panes to Shift Command M for a pipe
+- **One view at a time, at full height.** The right side is an inspector
+  showing one view, Environment, Plots, Help, History, Packages, a
+  rendered report, a running app, or the assistant, chosen from a labeled
+  rail along the window's edge. Whatever is open gets the whole height,
+  so a plot or a help page is never squeezed into half a column. The rail
+  stays when the view is hidden, and shows how many objects and plots
+  there are, and a dot while a report renders or an app runs. Press the
+  open view again to give the script the room
+- **Actions beside the document.** The title bar holds the open tabs and
+  the R session they run in. A bar across the top of the document holds
+  what acts on it: where it is, the section the cursor is in, where
+  results go, Render for reports, Run app for Shiny apps, and Run. Every
+  edge can be dragged, and RStudio's shortcuts work, from Control and a
+  number to move between views to Shift Command M for a pipe
 - **Text you can read, set your way.** The interface text is larger by
   default and scales from 90 to 150 percent. Code has its own settings:
   six typefaces, each shown in a live sample, a size from 11 to 24 points,
@@ -166,16 +174,17 @@ to download Ollama and the models you choose.
 - **Every R on the machine.** The app looks in the standard install folders
   for every R version, lists the newest first, and lets you switch
 
-![The workspace in dark mode with a project open. The script, the console,
-and the two right hand areas are rounded panels on a darker backdrop, with
-one toolbar across the top. The sidebar on the left lists the project's
-scripts and data. In the editor, lines that printed
-something are lightly tinted, with the result in a well below them: a
-table, then a bar chart shown small with a link to the Plots pane. The last
-line failed, and its result says in a headline that the package gt is not
-installed yet, explains what a package is, and offers Install gt. On the
-right, Environment lists three objects as plain rows, and the Plots pane
-below shows the bar chart.](docs/images/workspace-dark.png)
+![The workspace in dark mode with the penguins project open. The project's
+scripts and data are listed in the sidebar on the left. The document sits
+on one raised panel under a bar holding its folder, the section menu,
+Results, and a Run line split button. In the script, a bar chart shows
+full size under the code that drew it, and the last line failed: its
+result says in a headline that the package gt is not installed yet,
+explains what a package is, and offers Install gt. The console is a drawer
+below. On the right, the Environment view lists three objects at full
+height, and a rail of labeled views runs down the window's edge, with
+counts on Environment and Plots. The R session's name, penguins, sits in a
+pill at the top right](docs/images/workspace-dark.png)
 
 ![The Code text section of Settings. A sample of R at the top shows the
 chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,
@@ -184,11 +193,12 @@ option to join symbols such as the assignment arrow into single
 shapes.](docs/images/settings-code.png)
 
 ![A Quarto report in dark mode. The script, report.qmd, is in the editor,
-and the Report pane at the bottom right shows the rendered page beside it:
-the title, a heading, and the chunk's code with its output. Above the
-preview are the file name, the time the render took, Open in browser, and a
-button to show the file in Finder. Render and the arrow for other formats
-sit in the toolbar beside Run line.](docs/images/report-dark.png)
+its chunk on a tinted band with a Run chunk button on its header, under a
+bar with Render and Run chunk. The Report view on the right shows the
+rendered page, wider than the other views: the title, a heading, and the
+chunk's code with its output, with the time the render took, Open in
+browser, and a button to show the file in Finder above it. The rail on the
+right edge now includes Report](docs/images/report-dark.png)
 
 ![The Import Data dialog. A semicolon separated survey file is chosen. The
 options on the left show the guessed separator, semicolon, and decimal

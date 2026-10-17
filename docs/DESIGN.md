@@ -1,7 +1,7 @@
 # Design rationale
 
 This page records why the interface looks and behaves the way it does, and
-which evidence each decision rests on. It covers the sixth design. The
+which evidence each decision rests on. It covers the seventh design. The
 second replaced folder access with individual scripts and cleared the
 workspace of clutter; the third brought projects back without folder
 access, added the data viewer and plot export, and had R ready the moment
@@ -16,7 +16,11 @@ type and the editor, makes the result cards optional, lets a copy take in
 as many results as are selected, sets the four areas as panels on a
 workbench rather than a grid of boxes, renders Quarto and R Markdown
 reports with a preview beside the code, and runs Shiny apps beside the
-code in the same way.
+code in the same way. The seventh stops copying RStudio's layout where
+the layout was the problem: each project gets its own R, the right
+column becomes one full height view chosen from a labeled rail, the
+document gets its own bar of actions, and Run becomes a split button
+that knows chunks and sections.
 
 ## What changed and why
 
@@ -302,21 +306,45 @@ Live programming shortens the gap between editing and seeing the effect
 than the default, and anything that writes files, installs packages, or
 changes the session never runs that way.
 
-### Arranged as RStudio arranges it, on a workbench
+### Familiar where it helps, different where RStudio's layout hurts
 
 Most people who come to this app will have used RStudio, often for years.
 A layout close to the one people expect is judged more favorably at first
 sight (Tuch et al. 2012), and skill carries over to a new tool in
-proportion to what the two have in common (Singley and Anderson 1989). The
-window therefore follows RStudio's four areas: the script above the
-console on the left, Environment and History at the top right, and Plots,
-Help, and Packages at the bottom right. RStudio's shortcuts work as they do
-there: Control and a number moves to a pane, Shift Command M types a pipe,
-Option minus an assignment arrow, Shift Command R a new section, and F1
-opens help for the name at the cursor. The right column's width, the split
-between its panes, the console's height, and the height of its typing box
-can each be dragged or moved with the arrow keys, following the WAI-ARIA
-window splitter pattern, and each size is remembered.
+proportion to what the two have in common (Singley and Anderson 1989). So
+what people reach for by habit stays where they reach: the script above
+the console, the same pane names, and RStudio's shortcuts, Control and a
+number to move to a view, Shift Command M for a pipe, Option minus for an
+assignment arrow, Shift Command R for a section, and F1 for help at the
+cursor. The inspector's width, the console's height, and the height of its
+typing box can each be dragged or moved with the arrow keys, following
+the WAI-ARIA window splitter pattern, and each size is remembered.
+
+What the sixth design kept from RStudio and the seventh drops is the
+two stacked panes on the right. They cut every view to half the window's
+height, so a plot comes out small, a help page scrolls after a few lines,
+and an empty environment holds space it does not use, while two tab
+strips compete for the eye. The seventh shows one view at a time at full
+height, chosen from a rail of labeled icons along the window's edge.
+Labels beside icons are learned faster and remembered better than icons
+alone (Wiedenbeck 1999). The rail stays when the view is hidden and
+carries small signs of change, how many objects and plots exist, and a
+dot while a report renders or an app runs, so state elsewhere stays in
+view without a pane open to show it (Nielsen 1994, visibility of system
+status). A plot from a script now shows full size in its card under the
+code, and the Plots view does not jump forward over the view the person
+chose; it comes forward only for a plot that has no card, such as one
+made in the console.
+
+The title bar and the document were also pulled apart. The sixth design
+put the tabs, the section menu, R's status, the Results menu, Render, and
+Run in one row, all of equal weight. The seventh keeps the title bar for
+the window: the tabs, and the R session they run in, as one pill. What
+acts on the file in front moves to a bar across the top of the document
+itself, ending in Run, so each control sits next to what it acts on and
+reads as part of it (Palmer 1992). Render and Run app appear on that bar
+only for files they apply to. The document and its bar are one raised
+panel, the only one with a shadow, since it is where the work is.
 
 Where this app departs from RStudio, it does so on purpose. Results sit
 with their code rather than only in the console, and the project sidebar
@@ -612,6 +640,11 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
   the pane simple and leaves no app running unnoticed. People building two
   apps that talk to each other would need more, and how common that is
   among the people this app is for is not known.
+- Showing one inspector view at a time gives each view its full height
+  but means the environment and a plot are not on screen together, as
+  they are in RStudio. Plots from a script show in their cards, which
+  covers the common case, and the rail's counts show what changed, but
+  whether people who keep both in view miss them is open.
 - None of these decisions have been tested with people using this app.
   A short usability study with new and experienced R users, observed while
   they write and debug a script, is the next step.
