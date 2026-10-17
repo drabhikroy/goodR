@@ -29,6 +29,11 @@ export const COMMANDS: Command[] = [
   { id: "render.word", title: "Render report as Word", section: "Run", advanced: true },
   { id: "render.pdf", title: "Render report as PDF", section: "Run", advanced: true },
   { id: "render.stop", title: "Stop rendering", section: "Run" },
+  // Run app has no shortcut of its own. RStudio gives it Shift Command
+  // Return, which here always runs the whole file, wherever the file is.
+  { id: "app.run", title: "Run Shiny app", section: "Run" },
+  { id: "app.stop", title: "Stop Shiny app", section: "Run" },
+  { id: "app.open", title: "Open Shiny app in the browser", section: "Run", advanced: true },
   { id: "file.new", title: "New script", section: "File", keys: "⌘N", combo: "Mod+n" },
   { id: "file.open", title: "Open script", section: "File", keys: "⌘O", combo: "Mod+o" },
   { id: "project.new", title: "New project", section: "File", keys: "⇧⌘N", combo: "Shift+Mod+n" },

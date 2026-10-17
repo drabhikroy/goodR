@@ -7,6 +7,7 @@
 
 import { assistOnCode, initAssistant, openAssistantSetup } from "./assistant";
 import { initReports, renderReport, stopRender } from "./report";
+import { initApps, openAppInBrowser, runApp, stopApp } from "./shiny";
 import { backend, type Backend } from "./backend";
 import * as editor from "./editor";
 import { describeProblem, explainError, type Explained } from "./errors";
@@ -99,6 +100,7 @@ export async function init() {
   await syncMenu();
   await initAssistant(api);
   await initReports(api);
+  await initApps(api);
   // When only the window reloaded, R is still running with the person's
   // objects in it, so the interface reconnects rather than restarting it.
   // This comes first, before reopening files can start an R of its own.
@@ -1792,6 +1794,9 @@ export function runCommand(id: string) {
     "render.word": () => renderReport("word"),
     "render.pdf": () => renderReport("pdf"),
     "render.stop": stopRender,
+    "app.run": () => runApp(),
+    "app.stop": stopApp,
+    "app.open": openAppInBrowser,
   };
   // File, Open Recent items carry their place in the recent list.
   const recentProject = /^project\.recent\.(\d+)$/.exec(id);

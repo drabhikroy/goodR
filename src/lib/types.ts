@@ -171,5 +171,23 @@ export type RenderFailure =
 
 export type RenderResult = { status: "done" | "failed" | "stopped"; outputs: string[]; failure: RenderFailure | null };
 
+/** Why a Shiny app stopped running, from src-tauri's shiny module. A parse
+ * failure counts its line and column from one, as R's parser does, and
+ * names the file R read, which may be ui.R beside the app.R that was run. */
+export type AppFailure =
+  | { kind: "noR" }
+  | { kind: "noShiny" }
+  | { kind: "parse"; file: string; line: number; column: number; message: string }
+  | { kind: "ended"; message: string }
+  | { kind: "stopped" };
+
+/** What a running Shiny app is doing. An ending with no failure means the
+ * app closed itself, as with stopApp(). */
+export type AppEvent =
+  | { kind: "ready"; id: string; url: string }
+  | { kind: "problem"; id: string; message: string }
+  | { kind: "line"; id: string; text: string }
+  | { kind: "ended"; id: string; failure: AppFailure | null };
+
 /** Progress through a render's chunks, and each line it prints. */
 export type RenderEvent = { kind: "progress"; id: string; done: number; total: number; label: string | null } | { kind: "line"; id: string; text: string };

@@ -10,6 +10,7 @@ mod files;
 mod menu;
 mod render;
 mod settings;
+mod shiny;
 
 use rsession::{parse_helper_json, Event, RInstall, Session, SessionConfig};
 use serde::Serialize;
@@ -713,6 +714,7 @@ pub fn run() {
         })
         .manage(assistant::AssistantState::new())
         .manage(render::RenderState::default())
+        .manage(shiny::ShinyState::default())
         .setup(move |app| {
             let state = menu::MenuState {
                 layer: loaded.layer.clone(),
@@ -766,6 +768,8 @@ pub fn run() {
                 window.app_handle().state::<assistant::AssistantState>().shutdown();
                 // So does a report still rendering, with every R it started.
                 render::shutdown(window.app_handle());
+                // And a Shiny app still running.
+                shiny::shutdown(window.app_handle());
             }
             _ => {}
         })
@@ -826,6 +830,9 @@ pub fn run() {
             render::render_start,
             render::render_stop,
             render::render_open,
+            shiny::app_start,
+            shiny::app_stop,
+            shiny::app_open,
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start");

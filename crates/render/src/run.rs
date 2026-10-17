@@ -7,6 +7,7 @@
 
 use crate::parse::{self, Failure, Line, OUTPUT_MARKER};
 use crate::plan::Plan;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,6 +53,50 @@ impl Stopper {
 /// Runs `plan`, calling `on_line` for every line as it arrives, and returns
 /// once the program has ended or been stopped.
 pub async fn run(plan: &Plan, stopper: Arc<Stopper>, mut on_line: impl FnMut(&str, &Line) + Send) -> std::io::Result<Outcome> {
+    let mut made = Vec::new();
+    let mut marked = Vec::new();
+    let followed = follow(plan, stopper, |text| {
+        let line = parse::classify(text, &plan.dir);
+        if let Line::Made(path) = &line {
+            // R Markdown names each file twice, once relative and once in
+            // full after the marker. The full one is kept.
+            if text.trim_start().starts_with(OUTPUT_MARKER) { marked.push(path.clone()) } else { made.push(path.clone()) }
+        }
+        on_line(text, &line);
+    })
+    .await?;
+    let mut outputs = if marked.is_empty() { made } else { marked };
+    let mut seen = std::collections::HashSet::new();
+    outputs.retain(|path| seen.insert(path.clone()));
+    let lines: Vec<String> = followed.lines.into();
+    let finished = if followed.stopped {
+        Finished::Failed(Failure::Stopped)
+    } else if followed.status.success() {
+        Finished::Done
+    } else {
+        Finished::Failed(parse::diagnose(&lines))
+    };
+    Ok(Outcome { finished, outputs, lines })
+}
+
+/// How a program that was followed to its end finished.
+pub struct Followed {
+    pub status: std::process::ExitStatus,
+    /// Whether it ended because Stop was pressed.
+    pub stopped: bool,
+    /// The latest lines it printed, free of color codes.
+    pub lines: VecDeque<String>,
+}
+
+/// How many printed lines are kept for working out why a program failed.
+/// A Shiny app can run for hours, so the oldest lines are let go, and
+/// the reason for a failure is always near the end.
+const KEEP_LINES: usize = 5000;
+
+/// Starts the program in `plan` and calls `on_text` with every line it
+/// prints, until it ends or `stopper` is pressed. Reports and Shiny apps
+/// both run this way and differ only in how they read the lines.
+pub async fn follow(plan: &Plan, stopper: Arc<Stopper>, mut on_text: impl FnMut(&str) + Send) -> std::io::Result<Followed> {
     let mut command = tokio::process::Command::new(&plan.program);
     command
         .args(&plan.args)
@@ -76,9 +121,7 @@ pub async fn run(plan: &Plan, stopper: Arc<Stopper>, mut on_line: impl FnMut(&st
     }
     drop(tx);
 
-    let mut lines = Vec::new();
-    let mut made = Vec::new();
-    let mut marked = Vec::new();
+    let mut lines = VecDeque::new();
     let mut stopped = stopper.pressed();
     if stopped {
         stop_group(&mut child);
@@ -88,14 +131,11 @@ pub async fn run(plan: &Plan, stopper: Arc<Stopper>, mut on_line: impl FnMut(&st
             next = rx.recv() => {
                 let Some(raw) = next else { break };
                 let text = parse::strip_ansi(&raw);
-                let line = parse::classify(&text, &plan.dir);
-                if let Line::Made(path) = &line {
-                    // R Markdown names each file twice, once relative and
-                    // once in full after the marker. The full one is kept.
-                    if text.trim_start().starts_with(OUTPUT_MARKER) { marked.push(path.clone()) } else { made.push(path.clone()) }
+                on_text(&text);
+                if lines.len() == KEEP_LINES {
+                    lines.pop_front();
                 }
-                on_line(&text, &line);
-                lines.push(text);
+                lines.push_back(text);
             }
             _ = stopper.notify.notified(), if !stopped => {
                 stopped = true;
@@ -104,17 +144,7 @@ pub async fn run(plan: &Plan, stopper: Arc<Stopper>, mut on_line: impl FnMut(&st
         }
     }
     let status = wait_briefly(&mut child, stopped).await?;
-    let mut outputs = if marked.is_empty() { made } else { marked };
-    let mut seen = std::collections::HashSet::new();
-    outputs.retain(|path| seen.insert(path.clone()));
-    let finished = if stopped {
-        Finished::Failed(Failure::Stopped)
-    } else if status.success() {
-        Finished::Done
-    } else {
-        Finished::Failed(parse::diagnose(&lines))
-    };
-    Ok(Outcome { finished, outputs, lines })
+    Ok(Followed { status, stopped, lines })
 }
 
 /// Sends each line of a stream to the channel. Carriage returns, which

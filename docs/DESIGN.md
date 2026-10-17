@@ -14,8 +14,9 @@ and adds an optional assistant that runs a language model on the person's
 own computer. The sixth makes the text larger and adds settings for code
 type and the editor, makes the result cards optional, lets a copy take in
 as many results as are selected, sets the four areas as panels on a
-workbench rather than a grid of boxes, and renders Quarto and R Markdown
-reports with a preview beside the code.
+workbench rather than a grid of boxes, renders Quarto and R Markdown
+reports with a preview beside the code, and runs Shiny apps beside the
+code in the same way.
 
 ## What changed and why
 
@@ -439,6 +440,42 @@ the same everywhere. knitr names the lines of the chunk that stopped, the
 rules find the part of that chunk that failed, and the editor underlines
 it, so the person goes straight from the message to the line.
 
+### Shiny apps beside the code
+
+A Shiny app runs in its own R, as a report renders, for the same reason:
+an app is shared and run by other people, so it should work from its own
+code alone (Sandve et al. 2013). RStudio runs an app in the console's
+session, which locks the console until the app is stopped. Running it
+apart keeps the console free to try a line while the app is open, so the
+person never has to choose between the two. An app that needs an object
+made only in the console fails here, and the explanation says why, in the
+same words a report uses.
+
+The app appears in an App pane beside the code, with the same room a
+report preview gets, rather than in a separate window that covers the
+script. Shiny watches the app's folder and reloads the app when a file in
+it is saved, so the loop is: change a line, save, look, without pressing
+anything else. Running the app saves its files first, including ui.R and
+server.R beside the app.R that was run, since the app reads them from
+disk and a stale file would show old behavior with no sign of why.
+
+Run app appears only while a Shiny app is in the editor: a file Shiny
+treats as an app by its name, or a script that builds one with
+shinyApp(). A button that is always present but usually does nothing
+would add to the clutter the rest of the window removes (Rosenholtz, Li,
+and Nakano 2007), as the Render button for reports already does.
+
+Errors come in two kinds, and they are shown differently because they mean
+different things to the person. An app that will not start, because of a
+syntax error or a missing name, ends, and the pane explains why with the
+console's rules and marks the spot in the script, as for any other error
+(Marceau, Fisler, and Krishnamurthi 2011). An error inside a running app,
+such as a plot that fails for one slider value, does not stop it: Shiny
+shows an error in that output's place and carries on. The pane then lists
+the latest such error above the app, explained in plain words, and says
+that the app is still running, so the person knows the rest of it can
+still be tried.
+
 ### Text people can read
 
 The fifth design set the interface text at 14 pixels and several labels
@@ -503,6 +540,10 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
   expect console objects to be there. The failure message names the
   cause, but whether an option to render in the console's session would
   help newcomers more than it would hurt the reports they share is open.
+- Only one Shiny app runs at a time, as in RStudio's viewer, which keeps
+  the pane simple and leaves no app running unnoticed. People building two
+  apps that talk to each other would need more, and how common that is
+  among the people this app is for is not known.
 - None of these decisions have been tested with people using this app.
   A short usability study with new and experienced R users, observed while
   they write and debug a script, is the next step.

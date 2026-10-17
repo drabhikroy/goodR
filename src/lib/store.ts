@@ -6,7 +6,7 @@
 // objects change, not on every console line.
 
 import { useSyncExternalStore } from "react";
-import type { AppInfo, AssistantStatus, PackageInfo, ProjectInfo, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
+import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
  * after running, failed to start, or not installed at all. */
@@ -62,7 +62,7 @@ export type OutlineItem = { label: string; line: number; level: number };
 
 /** The tabs of the right column's two panes, as in RStudio. */
 export type TopPane = "environment" | "history" | "assistant";
-export type BottomPane = "plots" | "help" | "packages" | "report";
+export type BottomPane = "plots" | "help" | "packages" | "report" | "app";
 
 /** The latest report render: which file, how far it got, the lines it
  * printed, and what it made or why it stopped. `finished` is zero while it
@@ -78,6 +78,21 @@ export type ReportState = {
   failure: RenderFailure | null;
   started: number;
   finished: number;
+};
+
+/** The latest Shiny app run: which file, where it answers, what it printed,
+ * the errors inside it while it ran, and why it stopped. */
+export type ShinyAppState = {
+  id: string;
+  file: string;
+  status: "starting" | "running" | "ended";
+  url: string | null;
+  log: string[];
+  /** Errors inside the running app, newest last. The app keeps running. */
+  problems: string[];
+  failure: AppFailure | null;
+  /** Changes when the person asks for a fresh load of the page. */
+  reloads: number;
 };
 
 /** One turn of the assistant conversation. `label` says what was asked in a
@@ -151,6 +166,8 @@ export type State = {
   assistant: AssistantState;
   /** The latest render, or null before the first one. */
   report: ReportState | null;
+  /** The latest Shiny app, running or not, or null before the first. */
+  shinyApp: ShinyAppState | null;
 };
 
 /** Settings for a first launch. They match the Rust defaults in
@@ -220,6 +237,7 @@ const initial: State = {
   announce: "",
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
   report: null,
+  shinyApp: null,
 };
 
 // The single copy of state, and the components listening to it.

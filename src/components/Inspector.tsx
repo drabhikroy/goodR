@@ -29,6 +29,7 @@ import { useStore, type BottomPane, type TopPane } from "../lib/store";
 import type { RObject } from "../lib/types";
 import { ArrowIcon, BroomIcon, FunctionIcon, ImportIcon, ModelIcon, PlusIcon, SaveIcon, SearchIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
+import { AppPane } from "./AppPane";
 import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
 
@@ -51,10 +52,10 @@ export function Inspector() {
   // three fifths of the column while it is open. The person's own split
   // comes back with the other tabs.
   // A report preview needs room too, so the Report tab gets at least three
-  // fifths from the other side.
+  // fifths from the other side, and so does a running app.
   const topPane = useStore((state) => state.ui.topPane);
   const bottomPane = useStore((state) => state.ui.bottomPane);
-  const share = topPane === "assistant" ? Math.max(split, 62) : bottomPane === "report" ? Math.min(split, 38) : split;
+  const share = topPane === "assistant" ? Math.max(split, 62) : bottomPane === "report" || bottomPane === "app" ? Math.min(split, 38) : split;
   const top = Math.round((height * share) / 100);
   const maxWidth = Math.max(300, Math.min(760, Math.round(window.innerWidth * 0.5)));
 
@@ -158,15 +159,22 @@ function TopPanes() {
 function BottomPanes() {
   const pane = useStore((state) => state.ui.bottomPane);
   // The Report tab appears with the first render, so it never sits empty.
+  // The App tab likewise appears with the first app run.
   const hasReport = useStore((state) => state.report !== null);
-  const tabs = hasReport ? [...BOTTOM_TABS, { id: "report" as const, name: "Report" }] : BOTTOM_TABS;
-  const current = pane === "report" && !hasReport ? "plots" : pane;
+  const hasApp = useStore((state) => state.shinyApp !== null);
+  const tabs: { id: BottomPane; name: string }[] = [...BOTTOM_TABS];
+  if (hasReport) tabs.push({ id: "report", name: "Report" });
+  if (hasApp) tabs.push({ id: "app", name: "App" });
+  const current = (pane === "report" && !hasReport) || (pane === "app" && !hasApp) ? "plots" : pane;
+  const names = ["plots", "help", "packages", ...(hasReport ? ["report"] : []), ...(hasApp ? ["app"] : [])];
+  const label = `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
   return (
-    <PaneTabs label={hasReport ? "Plots, help, packages, and report" : "Plots, help, and packages"} tabs={tabs} current={current} onPick={showBottomPane}>
+    <PaneTabs label={label.charAt(0).toUpperCase() + label.slice(1)} tabs={tabs} current={current} onPick={showBottomPane}>
       {current === "plots" && <PlotPanel />}
       {current === "help" && <HelpPane />}
       {current === "packages" && <PackagesPane />}
       {current === "report" && <ReportPane />}
+      {current === "app" && <AppPane />}
     </PaneTabs>
   );
 }

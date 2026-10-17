@@ -1,5 +1,6 @@
 //! Rendering reports: Quarto documents (.qmd) and R Markdown documents
-//! (.Rmd) turned into HTML, Word, or PDF with the person's own R.
+//! (.Rmd) turned into HTML, Word, or PDF with the person's own R. Shiny
+//! apps run here too, since an app is followed and stopped the same way.
 //!
 //! The pieces follow one render from start to finish:
 //!
@@ -12,6 +13,8 @@
 //!   started.
 //! - `parse` reads those lines: progress through the chunks, the files
 //!   that were made, and, when a render fails, what went wrong and where.
+//! - `shiny` plans a Shiny app's R and reads what it prints: when it is
+//!   ready, errors inside the running app, and why it ended.
 //!
 //! Rendering runs in a separate R from the console's, as RStudio does when
 //! it knits. A report then shows exactly what its own code makes from a
@@ -21,6 +24,7 @@ pub mod find;
 pub mod parse;
 pub mod plan;
 pub mod run;
+pub mod shiny;
 
 pub use find::Tools;
 pub use parse::{Failure, Line};

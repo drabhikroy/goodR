@@ -1,0 +1,100 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectReady } from "./helpers";
+
+/** Opens the penguins project and its Shiny app. */
+async function openApp(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: /^penguins/ }).first().click();
+  await expectReady(page);
+  await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /app\.R/ }).click();
+  await expect(page.getByRole("tab", { name: /app\.R/ })).toHaveAttribute("aria-selected", "true");
+}
+
+/** Replaces the whole script in the editor with `text`. */
+async function replaceScript(page: Page, text: string) {
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText(text);
+}
+
+/** What Open in browser handed to the system in the stand-in. */
+function opened(page: Page) {
+  return page.evaluate(() => (globalThis as unknown as { goodforApps: { opened: string[] } }).goodforApps.opened);
+}
+
+test("Run app shows only for Shiny apps, and the app runs beside the code", async ({ page }) => {
+  await openApp(page);
+  // The App tab appears with the first run, not before.
+  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Run app" }).click();
+  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
+  const app = page.frameLocator('iframe[title="The running app, app.R"]');
+  await expect(app.getByRole("heading", { name: "Penguin explorer" })).toBeVisible();
+  // While it runs, the title bar offers Stop app, and Run line still works.
+  await expect(page.getByRole("button", { name: "Stop app" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run line" })).toBeEnabled();
+  const pane = page.getByRole("region", { name: "App" });
+  await pane.getByRole("button", { name: "Open in browser" }).click();
+  await expect.poll(async () => (await opened(page)).length).toBe(1);
+  await pane.getByRole("button", { name: "Show what the app printed" }).click();
+  await expect(page.locator('pre[aria-label="What the app printed"]')).toContainText("Listening on http://127.0.0.1:5123");
+
+  await pane.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(pane).toContainText("The app stopped");
+  await expect(page.getByRole("button", { name: "Run app" })).toBeVisible();
+
+  // Another script in the project is not an app, so it has no Run app.
+  await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /cleaning\.R/ }).click();
+  await expect(page.getByRole("button", { name: "Run app" })).toHaveCount(0);
+});
+
+test("a syntax error is explained and marked in the script", async ({ page }) => {
+  await openApp(page);
+  await replaceScript(page, 'library(shiny)\nui <- fluidPage(\n  titlePanel("Penguins")\nserver <- function(input, output) {}\nshinyApp(ui, server)\n');
+  await page.getByRole("button", { name: "Run app" }).click();
+  // The app reads its files from disk, so running saves them first.
+  await expect(page.getByRole("tab", { name: /app\.R/ })).not.toContainText("edited");
+  const pane = page.getByRole("region", { name: "App" });
+  await expect(pane).toContainText("app.R did not start");
+  await expect(pane).toContainText("The code stops before it is finished");
+  await expect(pane.getByRole("button", { name: "Run again" }).first()).toBeVisible();
+  await pane.getByRole("button", { name: "Show the R message" }).click();
+  await expect(pane.locator(".error-original")).toContainText("app.R:7:0: unexpected end of input");
+});
+
+test("an app missing a part says it starts clean", async ({ page }) => {
+  await openApp(page);
+  await replaceScript(page, 'library(shiny)\nui <- fluidPage(titlePanel("Penguins"))\nshinyApp(ui, server)\n');
+  await page.getByRole("button", { name: "Run app" }).click();
+  const pane = page.getByRole("region", { name: "App" });
+  await expect(pane).toContainText("R could not find “server”");
+  await expect(pane).toContainText("Apps run from a clean start");
+});
+
+test("an error inside the running app is shown without stopping it", async ({ page }) => {
+  await openApp(page);
+  await replaceScript(page, 'library(shiny)\nui <- fluidPage(titlePanel("Penguins"), plotOutput("p"))\nserver <- function(input, output) {\n  output$p <- renderPlot(stop("object \'bins\' not found"))\n}\nshinyApp(ui, server)\n');
+  await page.getByRole("button", { name: "Run app" }).click();
+  const problems = page.getByRole("group", { name: "Errors inside the app" });
+  await expect(problems).toContainText("R could not find “bins”");
+  await expect(problems).toContainText("The app is still running");
+  await expect(page.frameLocator('iframe[title="The running app, app.R"]').getByRole("heading", { name: "Penguins" })).toBeVisible();
+  await problems.getByRole("button", { name: "Dismiss" }).click();
+  await expect(problems).toHaveCount(0);
+});
+
+test("a script that ends with shinyApp() runs as an app too", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: /^penguins/ }).first().click();
+  await expectReady(page);
+  await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /cleaning\.R/ }).click();
+  await expect(page.getByRole("button", { name: "Run app" })).toHaveCount(0);
+  await replaceScript(page, 'library(shiny)\n# shinyApp( in a comment does not count\nui <- fluidPage(titlePanel("Cleaning"))\nserver <- function(input, output) {}\n');
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("button", { name: "Run app" })).toHaveCount(0);
+  await page.keyboard.insertText("shinyApp(ui, server)\n");
+  // The button appears after a short pause in typing.
+  await expect(page.getByRole("button", { name: "Run app" })).toBeVisible();
+});

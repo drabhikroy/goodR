@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -103,6 +103,14 @@ export interface Backend {
   /** The address the preview loads a rendered file from. */
   previewUrl(path: string): string;
   onRender(listener: (event: RenderEvent) => void): Promise<() => void>;
+  // Shiny apps, in src-tauri/src/shiny.rs.
+  /** Runs a Shiny app the person opened, in a separate R, and resolves as
+   * soon as it starts. What follows arrives through onApp. */
+  appStart(id: string, file: string): Promise<void>;
+  appStop(): Promise<void>;
+  /** Opens the running app in the system's browser. */
+  appOpen(): Promise<void>;
+  onApp(listener: (event: AppEvent) => void): Promise<() => void>;
 }
 
 /** The desktop backend. The Tauri modules load only inside the app, so
@@ -188,6 +196,10 @@ async function tauriBackend(): Promise<Backend> {
     // The asset protocol serves only folders a render was granted.
     previewUrl: (path) => convertFileSrc(path),
     onRender: (listener) => listen<RenderEvent>("render-event", (message) => listener(message.payload)),
+    appStart: (id, file) => invoke("app_start", { id, file }),
+    appStop: () => invoke("app_stop"),
+    appOpen: () => invoke("app_open"),
+    onApp: (listener) => listen<AppEvent>("app-event", (message) => listener(message.payload)),
   };
 }
 

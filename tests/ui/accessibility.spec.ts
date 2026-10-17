@@ -218,4 +218,37 @@ for (const appearance of ["Light", "Dark"]) {
     await audit(page);
     expect(await smallTargets(page)).toEqual([]);
   });
+
+  test(`the App pane passes while starting, running, with an error inside, and when it will not start, in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Use this R" }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: appearance, exact: true }).check();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^penguins/ }).first().click();
+    await expectReady(page);
+    await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /app\.R/ }).click();
+    await page.getByRole("button", { name: "Run app" }).click();
+    await expect(page.getByRole("progressbar", { name: "Starting app.R" })).toBeVisible();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    // Running, with an error inside the app listed above it.
+    await page.getByRole("button", { name: "Stop app" }).click();
+    await page.locator(".editor-host .cm-content").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText('library(shiny)\nui <- fluidPage(titlePanel("Penguins"))\nserver <- function(input, output) {\n  output$p <- renderPlot(stop("object \'bins\' not found"))\n}\nshinyApp(ui, server)\n');
+    await page.getByRole("button", { name: "Run app" }).click();
+    await expect(page.getByRole("group", { name: "Errors inside the app" })).toBeVisible();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    // An app that will not start.
+    await page.locator(".editor-host .cm-content").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText("library(shiny)\nui <- fluidPage(\n");
+    await page.getByRole("button", { name: "Stop app" }).click();
+    await page.getByRole("button", { name: "Run app" }).click();
+    await expect(page.getByRole("region", { name: "App" })).toContainText("did not start");
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+  });
 }

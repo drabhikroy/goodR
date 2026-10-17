@@ -4051,3 +4051,26 @@ legend {
 .report-actions {
   flex: none;
 }
+
+/* The App pane borrows the Report pane's layout. Errors inside the running
+   app sit above it and scroll on their own, so the app keeps its room. */
+.app-problems {
+  flex: none;
+  max-height: 40%;
+  overflow-y: auto;
+}
+
+.app-problems .error-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* An app may not set its own background, so it gets the white page a
+   browser would give it. */
+.app-frame {
+  background: #ffffff;
+}

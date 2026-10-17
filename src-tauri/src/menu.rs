@@ -147,6 +147,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("render.pdf", "Render as PDF", None, true),
         ("render.stop", "Stop Rendering", None, false),
         ("", "", None, false),
+        ("app.run", "Run Shiny App", None, false),
+        ("app.stop", "Stop Shiny App", None, false),
+        ("app.open", "Open Shiny App in Browser", None, true),
+        ("", "", None, false),
         ("run.clearOutput", "Clear Output", None, false),
         ("run.clearConsole", "Clear Console", Some("CmdOrCtrl+L"), false),
     ])?;

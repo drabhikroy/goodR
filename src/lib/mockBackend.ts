@@ -7,7 +7,7 @@
 // never part of the desktop app, which talks to real R.
 
 import type { Backend } from "./backend";
-import type { AnswerEvent, AssistantTask, DataMeta, DataRow, MachineSpecs, ModelCatalog, ModelFit, ProjectInfo, REvent, RenderEvent, RenderResult, RenderTarget, RObject, SetupEvent, Settings } from "./types";
+import type { AnswerEvent, AppEvent, AssistantTask, DataMeta, DataRow, MachineSpecs, ModelCatalog, ModelFit, ProjectInfo, REvent, RenderEvent, RenderResult, RenderTarget, RObject, SetupEvent, Settings } from "./types";
 
 // Where the example scripts appear to live.
 const ROOT = "/Users/demo/Documents/penguins";
@@ -40,6 +40,22 @@ const FILES: Record<string, string> = {
   [`${ROOT}/cleaning.R`]: "# Cleaning steps\npenguins_clean <- na.omit(penguins)\nnrow(penguins_clean)\n",
   // A script in another folder, for checking that R follows the script.
   "/Users/demo/Desktop/quick.R": "1 + 2\n",
+  // A Shiny app, for the App pane.
+  [`${ROOT}/app.R`]: [
+    "library(shiny)",
+    "",
+    "ui <- fluidPage(",
+    "  titlePanel(\"Penguin explorer\"),",
+    "  plotOutput(\"mass\")",
+    ")",
+    "",
+    "server <- function(input, output) {",
+    "  output$mass <- renderPlot(hist(penguins$body_mass))",
+    "}",
+    "",
+    "shinyApp(ui, server)",
+    "",
+  ].join("\n"),
   [`${ROOT}/report.qmd`]: "---\ntitle: \"Penguin measurements\"\nformat: html\n---\n\n## Body mass by species\n\n```{r}\naggregate(body_mass ~ species, data = penguins, FUN = mean)\n```\n",
 };
 
@@ -753,7 +769,77 @@ export function createMockBackend(): Backend {
       renderListeners.add(listener);
       return () => renderListeners.delete(listener);
     },
+    // Starting resolves at once, as the real command does, and the rest
+    // arrives as events.
+    appStart: async (id, file) => {
+      check(file);
+      mockApp(id, file, FILES[file] ?? "");
+    },
+    appStop: async () => {
+      if (apps.running) endApp(apps.running, { kind: "stopped" });
+    },
+    appOpen: async () => {
+      if (!apps.running || !apps.url) throw new Error("No app is running.");
+      apps.opened.push(apps.url);
+    },
+    onApp: async (listener) => {
+      appListeners.add(listener);
+      return () => appListeners.delete(listener);
+    },
   };
+}
+
+// The stand-in Shiny runner's state. `opened` lets tests see what Open in
+// browser handed to the system.
+const apps = { running: "", url: "", opened: [] as string[] };
+const appListeners = new Set<(event: AppEvent) => void>();
+(globalThis as unknown as { goodforApps: typeof apps }).goodforApps = apps;
+
+/** Hands an event to every listener, as Tauri's event system would. */
+function sendApp(event: AppEvent) {
+  appListeners.forEach((listener) => listener(event));
+}
+
+/** Ends the app with `id`, forgetting its address if it is the one running. */
+function endApp(id: string, failure: Extract<AppEvent, { kind: "ended" }>["failure"]) {
+  if (apps.running === id) {
+    apps.running = "";
+    apps.url = "";
+  }
+  sendApp({ kind: "ended", id, failure });
+}
+
+/**
+ * Imitates running a Shiny app. An app whose brackets do not close fails
+ * to parse, one with no server fails as R would, and a stop() inside a
+ * render function is reported as an error inside the running app, which
+ * keeps running. The page shown is a small one made from titlePanel().
+ */
+function mockApp(id: string, file: string, text: string) {
+  if (apps.running) endApp(apps.running, { kind: "stopped" });
+  apps.running = id;
+  setTimeout(() => {
+    if (apps.running !== id) return;
+    sendApp({ kind: "line", id, text: "Loading required package: shiny" });
+    const lines = text.split("\n");
+    const opened = (text.match(/\(/g) ?? []).length;
+    const closed = (text.match(/\)/g) ?? []).length;
+    if (opened !== closed) {
+      endApp(id, { kind: "parse", file, line: lines.length + 1, column: 0, message: "unexpected end of input" });
+      return;
+    }
+    if (!/^server\s*<-/m.test(text)) {
+      endApp(id, { kind: "ended", message: "object 'server' not found" });
+      return;
+    }
+    const port = 5123;
+    sendApp({ kind: "line", id, text: `Listening on http://127.0.0.1:${port}` });
+    const title = /titlePanel\("([^"]*)"\)/.exec(text)?.[1] ?? "Shiny app";
+    apps.url = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><title>${title}</title></head><body style="font:16px system-ui;margin:1rem"><h2>${title}</h2><p>A stand-in for the running app.</p></body></html>`)}`;
+    sendApp({ kind: "ready", id, url: apps.url });
+    const failing = /stop\("([^"]*)"\)/.exec(text);
+    if (failing) setTimeout(() => apps.running === id && sendApp({ kind: "problem", id, message: failing[1] }), 150);
+  }, 300);
 }
 
 // The stand-in renderer's state. `made` maps each file it pretends to have

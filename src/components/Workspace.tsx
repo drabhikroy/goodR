@@ -7,13 +7,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { activateTab, baseName, closeTab, folderOf, newFile, openDialog, restartR, runLine, setOutputLayout, shortPath, stop, toggleLive, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
+import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
+import { isShinyApp, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
 import type { OutputLayout, ResultStyle } from "../lib/types";
 import { Console } from "./Console";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { ChevronIcon, CloseIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
+import { AppWindowIcon, ChevronIcon, CloseIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
 import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 
@@ -58,6 +60,7 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
         <RStatus />
         <ResultsMenu />
         <RenderButton />
+        <RunAppButton />
         <RunButton />
       </div>
     </header>
@@ -330,6 +333,32 @@ function RenderButton() {
         </Popover>
       )}
     </div>
+  );
+}
+
+/**
+ * Run app, shown only while a Shiny app is in the editor, as RStudio
+ * shows it. While that app runs, it becomes Stop app. The app runs in its
+ * own R, so Run line beside it keeps working on the console.
+ */
+function RunAppButton() {
+  const active = useStore((state) => state.active);
+  const running = useStore((state) => (state.shinyApp && state.shinyApp.status !== "ended" ? state.shinyApp.file : null));
+  // The outline is rebuilt after each pause in typing, so reading it here
+  // shows the button soon after a script gains a shinyApp() call.
+  useStore((state) => state.outline);
+  if (!active || !isShinyApp(active, editor.getText(active))) return null;
+  if (running === active) {
+    return (
+      <button type="button" className="button quiet" onClick={stopApp}>
+        <StopIcon size={12} /> Stop app
+      </button>
+    );
+  }
+  return (
+    <button type="button" className="button" onClick={() => runApp(active)} title="Run the app in the App pane">
+      <AppWindowIcon size={14} /> Run app
+    </button>
   );
 }
 

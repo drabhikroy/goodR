@@ -139,7 +139,7 @@ fn quitting(line: &str) -> Option<(u32, u32, String)> {
 
 /// R's error message, without the "Error in" header, the backtrace, or
 /// the "Execution halted" that follows every failed script.
-fn error_message(lines: &[String]) -> Option<String> {
+pub(crate) fn error_message(lines: &[String]) -> Option<String> {
     let start = lines.iter().position(|line| {
         let line = line.trim_start();
         line.starts_with("Error") || line.starts_with("ERROR:")

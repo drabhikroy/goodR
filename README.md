@@ -79,6 +79,15 @@ to download Ollama and the models you choose.
   PDF is made with Typst, which comes with Quarto, so no LaTeX install is
   needed. When a chunk fails, the report says why in the same plain words
   as the console and underlines the failing line in your script
+- **Shiny apps beside the code.** A Shiny app, whether app.R, ui.R and
+  server.R, or any script that ends with `shinyApp()`, gets a Run app
+  button. The app runs in its own R, so the console stays free while it is
+  open, and appears in the App pane beside the code. Save any file of the
+  app and it reloads there by itself. An app that will not start is
+  explained in the same plain words as the console, with the failing line
+  marked in your script. An error inside a running app, such as a plot
+  that fails, is explained above the app without stopping it. Open in
+  browser gives the app a full window
 - **Results as you type.** An optional mode that reruns the statement you
   are editing after a short pause. Anything that writes files, installs
   packages, or changes the session is left alone until you run it yourself
@@ -191,8 +200,8 @@ sort buttons.](docs/images/data-viewer.png)
 
 These are designed and will arrive in later releases, in roughly this order.
 
-- Running Shiny apps in the workspace, and packaging a Shiny app so it can
-  be shared and run on another computer without setup
+- Packaging a Shiny app so it can be shared and run on another computer
+  without setup
 - A Git panel for history, committing, and pushing
 - Background jobs, with progress, for long scripts
 - Results in a separate window, for a second display
@@ -218,6 +227,9 @@ when you first render:
 - [Quarto](https://quarto.org/docs/get-started/), for Quarto documents and
   for PDFs. R Markdown documents render to HTML and Word without it, as
   long as Pandoc is installed, and Quarto brings its own Pandoc
+
+Running Shiny apps needs the shiny package in your R. The App pane offers
+to install it the first time an app runs without it.
 
 ## Install
 
@@ -257,6 +269,7 @@ for R, R Markdown, and Quarto files without taking over as their default.
 | Run the line or selection | ⌘↩ |
 | Run the whole file | ⇧⌘↩ |
 | Render the report | ⇧⌘K |
+| Run a Shiny app | Run app in the title bar, or Run, Run Shiny App |
 | Stop | ⌘. |
 | Restart R | ⇧⌘0 |
 | Export the plot on show | ⇧⌘E |
@@ -441,6 +454,16 @@ interface can find the exact line within it. The preview loads the report
 through Tauri's asset protocol, which is opened only for the folder of a
 report the app has just rendered, inside a sandboxed frame.
 
+Shiny apps run in the same crate, from its `shiny` module, which follows
+the app's R the way a render is followed and stops it the same way. The
+app runs `shiny::runApp()` in a new Rscript in the app's own folder, on a
+loopback port the system picks as free, with Shiny's own reloading turned
+on, so saving a file of the app reloads it. Shiny names its address a
+moment before it answers there, so the pane waits until the port accepts
+a connection before showing the app. Errors inside the running app reach
+the pane as Shiny prints them, as warnings that leave the app running,
+and a syntax error that stops it names the file, line, and column.
+
 The assistant lives in its own crate, `crates/assistant`. It finds Ollama,
 downloads and checks the private copy with the macOS tools `curl` and
 `tar`, lists and downloads models, and streams answers over Ollama's local
@@ -461,8 +484,10 @@ crates/assistant/    The optional assistant: finding or installing
                      Mac's specs, and the prompts for each kind of help.
 crates/render/       Rendering reports: finding Quarto, choosing the
                      program for each format, following its progress,
-                     stopping it, and reading why it failed.
-  tests/             Renders real reports with Quarto and R.
+                     stopping it, and reading why it failed. Running
+                     Shiny apps the same way.
+  tests/             Renders real reports with Quarto and R, and runs
+                     real Shiny apps.
 src-tauri/           The desktop app. Commands, menus, settings, project
                      templates, and file access limited to the scripts
                      you open.
@@ -535,12 +560,16 @@ assistant's tests check the fit rules, the prompts, reading streamed
 answers and download progress from a stand-in server, and installing the
 private copy from a checked archive, including refusing one whose checksum
 differs. They fail rather than skip when R or ark is
+missing. The Shiny tests run real apps, from an app.R folder and from a
+single script, check that saving reloads the app and that Stop frees its
+port, and check that a syntax error is named with its file and line. They
+need the shiny package, and say so and pass without running when it is
 missing. The render tests render real Quarto and R Markdown documents to
 HTML, Word, and PDF, check that a failing chunk is named with its lines,
 and stop a long render and confirm its R is gone. They need Quarto and the
 rmarkdown and knitr packages, and say so and pass without rendering on a
-machine that lacks them. The continuous integration machines have all
-three.
+machine that lacks them. The continuous integration machines have all of
+them, and shiny too.
 
 `npm run test:ui` runs the interface tests in Chromium, including axe
 accessibility checks in both appearances and the 44 pixel target check on

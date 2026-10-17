@@ -59,6 +59,28 @@ Policy allows frames from that protocol and nowhere else. Opening a
 rendered file in its own app, or showing it in Finder, works only for
 files a render in this session made.
 
+## Shiny apps
+
+Running a Shiny app starts it with `shiny::runApp()` in a new Rscript, on
+a script the person opened, with the R they chose. As with reports, the
+file must be one of the chosen files, and its name and port reach R as
+command line arguments, never inside the R code. The app listens on the
+loopback address, 127.0.0.1, on a port the system picks as free, so it
+cannot be reached from another computer. The App pane is shown the app
+only once that loopback address answers, and only an address on
+127.0.0.1 is accepted from what R prints, so a line printed by the app's
+own code cannot point the pane somewhere else.
+
+The app is shown in a sandboxed frame. It has its own origin, the
+loopback address, so its scripts, forms, and connection back to its R
+work, but it cannot reach the app around it or its commands. The app's
+Content Security Policy allows frames from the loopback address for this.
+Open in browser hands the system's browser the running app's address,
+which the Rust side holds; the interface cannot pass it another one. One
+app runs at a time, and it is stopped, with every process it started,
+when it is stopped from the pane, when another app runs, and when the
+window closes.
+
 ## What the code does about R
 
 R runs as a separate process, ark, started by the app and stopped with it.
