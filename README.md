@@ -109,6 +109,14 @@ to download Ollama and the models you choose.
   marked in your script. An error inside a running app, such as a plot
   that fails, is explained above the app without stopping it. Open in
   browser gives the app a full window
+- **Share an app as a web page.** Share as a web page, from the arrow
+  beside Run app, makes a folder holding a page that runs the app in any
+  browser, R included, so whoever opens it needs nothing installed. It is
+  made with shinylive. Before anything is made, the dialog lists every
+  file the page will hold and points out data among them, since anyone
+  with the address can download what is in it. Preview the page in the
+  App pane as others will see it, then put the folder on any web host,
+  such as GitHub Pages or Netlify. Nothing is uploaded by the app
 - **Results as you type.** An optional mode that reruns the statement you
   are editing after a short pause. Anything that writes files, installs
   packages, or changes the session is left alone until you run it yourself
@@ -229,8 +237,8 @@ sort buttons.](docs/images/data-viewer.png)
 
 These are designed and will arrive in later releases, in roughly this order.
 
-- Packaging a Shiny app so it can be shared and run on another computer
-  without setup
+- Publishing a shared app's web page in one step, to a host the person
+  chooses
 - A Git panel for history, committing, and pushing
 - Background jobs, with progress, for long scripts
 - Results in a separate window, for a second display
@@ -258,7 +266,10 @@ when you first render:
   long as Pandoc is installed, and Quarto brings its own Pandoc
 
 Running Shiny apps needs the shiny package in your R. The App pane offers
-to install it the first time an app runs without it.
+to install it the first time an app runs without it. Sharing an app as a
+web page needs the shinylive package, which the Share dialog offers to
+install, and the internet the first time, when shinylive downloads its own
+web files.
 
 ## Install
 
@@ -493,6 +504,15 @@ interface can find the exact line within it. The preview loads the report
 through Tauri's asset protocol, which is opened only for the folder of a
 report the app has just rendered, inside a sandboxed frame.
 
+Sharing an app runs `shinylive::export()` in a new Rscript, into a new
+folder named after the app inside the folder chosen in the system dialog,
+so it never writes into a folder that already holds something. A single
+file app is copied alone into a folder of its own first, so nothing beside
+it is bundled. The preview serves that folder from the Rust core on a
+loopback port, with `.wasm` files served as WebAssembly, since browsers run
+the page only from a web address. Only folders an export made in this
+session can be served or shown in Finder.
+
 Shiny apps run in the same crate, from its `shiny` module, which follows
 the app's R the way a render is followed and stops it the same way. The
 app runs `shiny::runApp()` in a new Rscript in the app's own folder, on a
@@ -601,9 +621,12 @@ private copy from a checked archive, including refusing one whose checksum
 differs. They fail rather than skip when R or ark is
 missing. The Shiny tests run real apps, from an app.R folder and from a
 single script, check that saving reloads the app and that Stop frees its
-port, and check that a syntax error is named with its file and line. They
-need the shiny package, and say so and pass without running when it is
-missing. The render tests render real Quarto and R Markdown documents to
+port, and check that a syntax error is named with its file and line. A
+further test exports a real app with shinylive and serves the page; it
+needs the shinylive package and the internet. The tests need the packages
+they use, and say so and pass without running when one is missing. The
+preview server's own tests check content types and that requests cannot
+reach outside the exported folder. The render tests render real Quarto and R Markdown documents to
 HTML, Word, and PDF, check that a failing chunk is named with its lines,
 and stop a long render and confirm its R is gone. They need Quarto and the
 rmarkdown and knitr packages, and say so and pass without rendering on a

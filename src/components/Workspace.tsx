@@ -13,7 +13,7 @@ import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDial
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
-import { isShinyApp, runApp, stopApp } from "../lib/shiny";
+import { isShinyApp, openShare, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
 import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
 import { Console } from "./Console";
@@ -401,6 +401,7 @@ function RunAppButton() {
   // The outline is rebuilt after each pause in typing, so reading it here
   // shows the button soon after a script gains a shinyApp() call.
   useStore((state) => state.outline);
+  const { open, setOpen, box } = usePopover();
   if (!active || !isShinyApp(active, editor.getText(active))) return null;
   if (running === active) {
     return (
@@ -410,9 +411,25 @@ function RunAppButton() {
     );
   }
   return (
-    <button type="button" className="button" onClick={() => runApp(active)} title="Run the app in the App pane">
-      <AppWindowIcon size={14} /> Run app
-    </button>
+    <div className="popover-anchor split-button" ref={box}>
+      <button type="button" className="button" onClick={() => runApp(active)} title="Run the app in the App pane">
+        <AppWindowIcon size={14} /> Run app
+      </button>
+      <button type="button" className="button split-arrow" aria-label="More for this app" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronIcon size={12} open />
+      </button>
+      {open && (
+        <Popover label="More for this app">
+          <button type="button" role="menuitem" autoFocus onClick={() => (setOpen(false), openShare(active))}>
+            <span className="menu-check" aria-hidden="true" />
+            <span>
+              Share as a web page
+              <span className="menu-hint">Runs in any browser, with nothing to install</span>
+            </span>
+          </button>
+        </Popover>
+      )}
+    </div>
   );
 }
 

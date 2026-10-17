@@ -50,3 +50,11 @@ describe("explainProblem", () => {
     expect(explained.action).toBeUndefined();
   });
 });
+
+describe("sharing an app", () => {
+  it("offers to install shinylive when it is missing", () => {
+    const explained = explainApp({ kind: "noShinylive" }, () => "");
+    expect(explained.title).toBe("The shinylive package is not installed yet");
+    expect(explained.action).toEqual({ label: "Install shinylive", kind: "install", name: "shinylive" });
+  });
+});

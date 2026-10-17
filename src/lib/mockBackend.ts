@@ -7,7 +7,7 @@
 // never part of the desktop app, which talks to real R.
 
 import type { Backend } from "./backend";
-import type { AnswerEvent, AppEvent, AssistantTask, DataMeta, DataRow, MachineSpecs, ModelCatalog, ModelFit, ProjectInfo, REvent, RenderEvent, RenderResult, RenderTarget, RObject, SetupEvent, Settings } from "./types";
+import type { AnswerEvent, AppEvent, ExportEvent, AssistantTask, DataMeta, DataRow, MachineSpecs, ModelCatalog, ModelFit, ProjectInfo, REvent, RenderEvent, RenderResult, RenderTarget, RObject, SetupEvent, Settings } from "./types";
 
 // Where the example scripts appear to live.
 const ROOT = "/Users/demo/Documents/penguins";
@@ -830,12 +830,52 @@ export function createMockBackend(): Backend {
       appListeners.add(listener);
       return () => appListeners.delete(listener);
     },
+    // The example app's folder holds the app and the project's data, so the
+    // Share dialog has more than one file to list.
+    appBundleFiles: async (file) => {
+      check(file);
+      return file.endsWith("/app.R") ? { files: ["analysis.R", "app.R", "cleaning.R", "data/penguins.csv", "report.qmd"], more: false } : { files: [file.split("/").pop() ?? file], more: false };
+    },
+    // An export prints a few lines and makes a folder beside the app's. A
+    // test can say shinylive is missing with window.goodforNoShinylive.
+    appExport: async (id, file) => {
+      check(file);
+      const send = (text: string) => exportListeners.forEach((listener) => listener({ id, text }));
+      if ((window as unknown as { goodforNoShinylive?: boolean }).goodforNoShinylive) {
+        send("@@goodr-no-shinylive@@");
+        return { status: "failed", folder: null, failure: { kind: "noShinylive" } };
+      }
+      for (const text of ["Copying base Shiny app files", "Writing app metadata to app.json", "Downloading WebAssembly R package binaries"]) {
+        await delay(60);
+        send(text);
+      }
+      const folder = `${file.slice(0, file.lastIndexOf("/"))}-web`;
+      apps.exported.add(folder);
+      return { status: "done", folder, failure: null };
+    },
+    appExportStop: async () => {},
+    appPreview: async (id, folder) => {
+      if (!apps.exported.has(folder)) throw new Error("Only a web version this app made can be previewed here.");
+      if (apps.running) endApp(apps.running, { kind: "stopped" });
+      apps.running = id;
+      apps.url = `data:text/html;charset=utf-8,${encodeURIComponent("<!doctype html><title>Web version</title><h2>Penguin explorer, in the browser</h2>")}`;
+      sendApp({ kind: "ready", id, url: apps.url });
+    },
+    appReveal: async (folder) => {
+      apps.revealed.push(folder);
+    },
+    onExport: async (listener) => {
+      exportListeners.add(listener);
+      return () => exportListeners.delete(listener);
+    },
   };
 }
 
+const exportListeners = new Set<(event: ExportEvent) => void>();
+
 // The stand-in Shiny runner's state. `opened` lets tests see what Open in
 // browser handed to the system.
-const apps = { running: "", url: "", opened: [] as string[] };
+const apps = { running: "", url: "", opened: [] as string[], exported: new Set<string>(), revealed: [] as string[] };
 const appListeners = new Set<(event: AppEvent) => void>();
 (globalThis as unknown as { goodforApps: typeof apps }).goodforApps = apps;
 

@@ -153,6 +153,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("app.run", "Run Shiny App", None, false),
         ("app.stop", "Stop Shiny App", None, false),
         ("app.open", "Open Shiny App in Browser", None, true),
+        ("app.share", "Share Shiny App as a Web Page", None, false),
         ("", "", None, false),
         ("run.clearOutput", "Clear Output", None, false),
         ("run.clearConsole", "Clear Console", Some("CmdOrCtrl+L"), false),

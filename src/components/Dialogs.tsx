@@ -3,8 +3,9 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings } from "../lib/app";
+import { chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName } from "../lib/app";
 import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
+import { explainApp, exportApp, previewExport, revealExport, stopExport } from "../lib/shiny";
 import { keyLabel, searchCommands, visibleCommands } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, useStore } from "../lib/store";
@@ -13,7 +14,7 @@ import type { Appearance, CodeFont, DataPreview, LineSpacing, OutputLayout, Pale
 import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
-import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon } from "./Icons";
+import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, WarnIcon } from "./Icons";
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
@@ -78,6 +79,7 @@ export function Dialogs() {
       {dialog === "install" && <InstallDialog />}
       {dialog === "newProject" && <NewProjectDialog />}
       {dialog === "newDocument" && <NewDocumentDialog />}
+      {dialog === "shareApp" && <ShareAppDialog />}
       {dialog === "exportPlot" && <ExportPlotDialog />}
       {dialog === "importData" && <ImportDataDialog />}
       {dialog === "assistantSetup" && <AssistantSetupDialog />}
@@ -637,6 +639,157 @@ function NewDocumentDialog() {
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+// Files that are code or page parts rather than data. Anything else in an
+// app's folder is likely data, which the dialog points out before sharing.
+const CODE_FILE = /\.(R|r|js|css|html|md|qmd|Rmd|svg|png|jpg|jpeg|gif|ico|woff2?|ttf)$/;
+
+/**
+ * Sharing an app as a web page that runs R in the browser, made with
+ * shinylive, so whoever opens it needs nothing installed. Before anything
+ * is made, the dialog lists every file the page will hold and points out
+ * data among them, since anyone with the page's address can download
+ * what is in it. Nothing is uploaded: the person puts the folder on a web
+ * host of their choosing.
+ */
+function ShareAppDialog() {
+  const share = useStore((state) => state.share);
+  const platform = useStore((state) => state.info?.platform);
+  const [showLog, setShowLog] = useState(false);
+  if (!share) return null;
+  const name = baseName(share.file);
+  const files = share.bundle?.files ?? [];
+  const data = files.filter((file) => !CODE_FILE.test(file));
+  const reveal = platform === "macos" ? "Show in Finder" : "Show in folder";
+  const explained = share.failure ? explainApp(share.failure) : null;
+  // A missing package is installed in the console, where its progress
+  // shows, and the dialog closes to make room for it.
+  const install = share.status === "failed" && explained?.action?.kind === "install" ? explained.action : null;
+  return (
+    <Modal title="Share as a web page" onClose={close} wide>
+      <div className="dialog-body share-app">
+        {share.status === "ready" && (
+          <>
+            <p>
+              Makes a web page that runs <strong>{name}</strong> entirely in the browser, R included, so whoever opens it needs nothing installed. Put the folder it makes on any web host, such as GitHub Pages, Netlify, or your institution's web space, and share the address.
+            </p>
+            <section className="share-files" aria-labelledby="share-files-heading">
+              <h3 id="share-files-heading">What goes in the page</h3>
+              {share.bundle === null ? (
+                <p className="muted">Listing the app's files</p>
+              ) : (
+                <ul className="share-file-list">
+                  {files.map((file) => (
+                    <li key={file}>
+                      <code>{file}</code>
+                      {data.includes(file) && <span className="share-data">data</span>}
+                    </li>
+                  ))}
+                  {share.bundle.more && <li className="muted">and more</li>}
+                </ul>
+              )}
+              {data.length > 0 && (
+                <p className="share-warning" role="note">
+                  <WarnIcon size={15} />
+                  <span>
+                    Everything in the app's folder goes in, including {data.length === 1 ? "this data file" : `these ${data.length} data files`}. Anyone with the address can download {data.length === 1 ? "it" : "them"}. Move anything private out of the folder first, or keep the app in a folder of its own.
+                  </span>
+                </p>
+              )}
+            </section>
+            <p className="hint">Most CRAN packages work in the browser. A few that need programs outside R do not, and the page says which when it loads. The first web version downloads shinylive's own web files once, so it needs the internet.</p>
+          </>
+        )}
+        {share.status === "exporting" && (
+          <div className="report-progress">
+            <p role="status">Making the web version of {name}</p>
+            <progress aria-label={`Making the web version of ${name}`} />
+            {share.log.length > 0 && <p className="muted truncate">{share.log[share.log.length - 1]}</p>}
+          </div>
+        )}
+        {share.status === "done" && share.folder && (
+          <>
+            <p role="status">
+              <strong>The web version is ready</strong> in <code>{shortPath(share.folder)}</code>.
+            </p>
+            <p>Preview it here to see it as others will. To share it, upload the whole folder to a web host and send the address.</p>
+            <p className="hint">Opening its index.html by double clicking does not work, because browsers run R only from a web address. The preview here serves it the way a host would.</p>
+          </>
+        )}
+        {(share.status === "failed" || share.status === "stopped") && explained && (
+          <div className="output-error report-problem">
+            <p className="error-title">{share.status === "stopped" ? "Making the web version stopped" : explained.title}</p>
+            <p>{share.status === "stopped" ? "Nothing was shared. Make it again when you are ready." : explained.detail}</p>
+            {explained.hint && share.status !== "stopped" && (
+              <p className="error-hint">
+                <strong>Try this:</strong> {explained.hint}
+              </p>
+            )}
+          </div>
+        )}
+        {share.log.length > 0 && share.status !== "exporting" && (
+          <div className="report-log">
+            <button type="button" className="button small quiet" aria-expanded={showLog} onClick={() => setShowLog(!showLog)}>
+              {showLog ? "Hide what R printed" : "Show what R printed"}
+            </button>
+            {showLog && (
+              <pre className="output-text" tabIndex={0} aria-label="What the export printed">
+                {share.log.join("\n")}
+              </pre>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="dialog-foot">
+        {share.status === "ready" && (
+          <>
+            <span className="hint">You choose where the folder goes. Nothing is uploaded.</span>
+            <button type="button" className="button" onClick={close}>
+              Cancel
+            </button>
+            <button type="button" className="button primary" disabled={share.bundle === null} onClick={exportApp}>
+              Choose a folder and make it
+            </button>
+          </>
+        )}
+        {share.status === "exporting" && (
+          <button type="button" className="button" onClick={stopExport}>
+            Stop
+          </button>
+        )}
+        {share.status === "done" && (
+          <>
+            <button type="button" className="button" onClick={revealExport}>
+              {reveal}
+            </button>
+            <button type="button" className="button" onClick={close}>
+              Done
+            </button>
+            <button type="button" className="button primary" onClick={previewExport}>
+              Preview here
+            </button>
+          </>
+        )}
+        {(share.status === "failed" || share.status === "stopped") && (
+          <>
+            <button type="button" className="button" onClick={close}>
+              Close
+            </button>
+            {install ? (
+              <button type="button" className="button primary" onClick={() => (close(), installPackages([install.name]))}>
+                {install.label}
+              </button>
+            ) : (
+              <button type="button" className="button primary" onClick={exportApp}>
+                Make it again
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </Modal>
   );
 }

@@ -84,6 +84,21 @@ app runs at a time, and it is stopped, with every process it started,
 when it is stopped from the pane, when another app runs, and when the
 window closes.
 
+## Sharing an app as a web page
+
+Exporting runs `shinylive::export()` in a new Rscript on an app the person
+opened, into a new folder inside the folder they choose in the system
+dialog. The app's path, the folder, and whether it is a single file reach
+R as command line arguments. The folder is always new, so an export never
+writes over existing files. shinylive bundles every file in the app's
+folder, and the Share dialog lists them before anything is made, pointing
+out data, so nothing is shared by surprise. The app uploads nothing.
+
+The preview serves the exported folder from the core on a loopback port.
+It answers only GET and HEAD, refuses any path that would leave the folder,
+including encoded parent steps and links that point outside it, and serves
+only folders an export made in this session. Stop ends it.
+
 ## What the code does about R
 
 R runs as a separate process, ark, started by the app and stopped with it.

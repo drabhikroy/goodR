@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -117,6 +117,17 @@ export interface Backend {
   /** Opens the running app in the system's browser. */
   appOpen(): Promise<void>;
   onApp(listener: (event: AppEvent) => void): Promise<() => void>;
+  /** The files exporting an app would put in its web page. */
+  appBundleFiles(file: string): Promise<BundleList>;
+  /** Exports an app as a web page into a new folder where the person
+   * chooses in the system dialog. Null when the dialog is canceled. */
+  appExport(id: string, file: string): Promise<ExportResult | null>;
+  appExportStop(): Promise<void>;
+  /** Shows an exported web page in the App pane, in place of the app. */
+  appPreview(id: string, folder: string): Promise<void>;
+  /** Shows an exported folder in Finder. */
+  appReveal(folder: string): Promise<void>;
+  onExport(listener: (event: ExportEvent) => void): Promise<() => void>;
 }
 
 /** The desktop backend. The Tauri modules load only inside the app, so
@@ -207,6 +218,12 @@ async function tauriBackend(): Promise<Backend> {
     appStop: () => invoke("app_stop"),
     appOpen: () => invoke("app_open"),
     onApp: (listener) => listen<AppEvent>("app-event", (message) => listener(message.payload)),
+    appBundleFiles: (file) => invoke("app_bundle_files", { file }),
+    appExport: (id, file) => invoke("app_export", { id, file }),
+    appExportStop: () => invoke("app_export_stop"),
+    appPreview: (id, folder) => invoke("app_preview", { id, folder }),
+    appReveal: (folder) => invoke("app_reveal", { folder }),
+    onExport: (listener) => listen<ExportEvent>("export-event", (message) => listener(message.payload)),
   };
 }
 

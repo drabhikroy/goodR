@@ -37,6 +37,7 @@ export const COMMANDS: Command[] = [
   { id: "app.run", title: "Run Shiny app", section: "Run" },
   { id: "app.stop", title: "Stop Shiny app", section: "Run" },
   { id: "app.open", title: "Open Shiny app in the browser", section: "Run", advanced: true },
+  { id: "app.share", title: "Share Shiny app as a web page", section: "Run" },
   { id: "file.new", title: "New script", section: "File", keys: "⌘N", combo: "Mod+n" },
   { id: "file.newDocument", title: "New Quarto or R Markdown document", section: "File", keys: "⌥⌘N", combo: "Alt+Mod+n" },
   { id: "file.open", title: "Open script", section: "File", keys: "⌘O", combo: "Mod+o" },

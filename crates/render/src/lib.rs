@@ -14,7 +14,9 @@
 //! - `parse` reads those lines: progress through the chunks, the files
 //!   that were made, and, when a render fails, what went wrong and where.
 //! - `shiny` plans a Shiny app's R and reads what it prints: when it is
-//!   ready, errors inside the running app, and why it ended.
+//!   ready, errors inside the running app, and why it ended. It also
+//!   plans exporting an app as a web page that runs without R.
+//! - `serve` previews an exported web page on a loopback port.
 //!
 //! Rendering runs in a separate R from the console's, as RStudio does when
 //! it knits. A report then shows exactly what its own code makes from a
@@ -24,6 +26,7 @@ pub mod find;
 pub mod parse;
 pub mod plan;
 pub mod run;
+pub mod serve;
 pub mod shiny;
 
 pub use find::Tools;

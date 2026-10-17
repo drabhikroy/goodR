@@ -16,7 +16,7 @@ import type { Backend } from "./backend";
 import * as editor from "./editor";
 import { announce, baseName, folderOf, installPackages, notify, openDialog, openFile, saveFile, showPanel, togglePane } from "./app";
 import { getState, setState, type ShinyAppState } from "./store";
-import type { AppEvent, AppFailure } from "./types";
+import type { AppEvent, AppFailure, ExportEvent } from "./types";
 
 export type { AppAction, AppExplained };
 export { explainProblem };
@@ -29,10 +29,11 @@ const LOG_LIMIT = 2000;
 // every slider move would otherwise fill the list with one message.
 const PROBLEM_LIMIT = 20;
 
-/** Listens for what running apps print. */
+/** Listens for what running apps and exports print. */
 export async function initApps(backend: Backend) {
   api = backend;
   await api.onApp(onEvent);
+  await api.onExport(onExportLine);
 }
 
 // Shiny treats these names as parts of an app folder, so ui.R and server.R
@@ -113,7 +114,7 @@ export async function runApp(file: string | null = getState().active) {
   }
   for (const tab of getState().tabs) if (folderOf(tab.path) === folder) editor.clearProblems(tab.path);
   const id = crypto.randomUUID();
-  setState({ shinyApp: { id, file, status: "starting", url: null, log: [], problems: [], failure: null, reloads: 0 } });
+  setState({ shinyApp: { id, file, status: "starting", url: null, log: [], problems: [], failure: null, reloads: 0, preview: null } });
   if (!getState().ui.inspector) togglePane("inspector");
   showPanel("app");
   announce(`Starting ${baseName(file)}.`);
@@ -176,4 +177,85 @@ function openPathOf(file: string): string {
   if (tabs.some((tab) => tab.path === file)) return file;
   const folder = folderOf(getState().shinyApp?.file ?? "");
   return tabs.find((tab) => folderOf(tab.path) === folder && baseName(tab.path) === baseName(file))?.path ?? file;
+}
+
+// Sharing an app as a web page.
+
+/** Adds a line an export printed to the Share dialog's log. */
+function onExportLine(event: ExportEvent) {
+  setState((state) => (state.share && state.share.id === event.id ? { share: { ...state.share, log: [...state.share.log, event.text].slice(-LOG_LIMIT) } } : {}));
+}
+
+/**
+ * Opens the Share dialog for an app, listing the files its web page would
+ * hold, so the person sees exactly what will be shared before anything is
+ * made.
+ */
+export async function openShare(file: string | null = getState().shinyApp?.file ?? getState().active) {
+  if (!file || !isShinyApp(file, editor.getText(file))) {
+    notify("Sharing works on Shiny apps. Open one, then share it.");
+    return;
+  }
+  if (file.startsWith("untitled:")) {
+    await saveFile(file);
+    file = getState().active;
+    if (!file || file.startsWith("untitled:")) return;
+  }
+  const id = crypto.randomUUID();
+  setState({ share: { id, file, status: "ready", bundle: null, log: [], folder: null, failure: null } });
+  openDialog("shareApp");
+  const bundle = await api.appBundleFiles(file).catch(() => null);
+  setState((state) => (state.share?.id === id ? { share: { ...state.share, bundle } } : {}));
+}
+
+/** Changes the Share dialog's state, if it is still the export with `id`. */
+function patchShare(id: string, change: Partial<NonNullable<ReturnType<typeof getState>["share"]>>) {
+  setState((state) => (state.share && state.share.id === id ? { share: { ...state.share, ...change } } : {}));
+}
+
+/** Makes the web version: the system dialog asks where it goes, then R
+ * exports it with shinylive. The app's files are saved first. */
+export async function exportApp() {
+  const share = getState().share;
+  if (!share || share.status === "exporting") return;
+  const folder = folderOf(share.file);
+  for (const tab of getState().tabs.filter((item) => !item.untitled && folderOf(item.path) === folder && editor.isDirty(item.path))) {
+    await saveFile(tab.path);
+  }
+  const id = crypto.randomUUID();
+  setState({ share: { ...share, id, status: "exporting", log: [], folder: null, failure: null } });
+  try {
+    const result = await api.appExport(id, share.file);
+    if (!result) return patchShare(id, { status: "ready" });
+    patchShare(id, { status: result.status, folder: result.folder, failure: result.failure });
+    announce(result.status === "done" ? `The web version of ${baseName(share.file)} is ready.` : `The web version was not made. ${result.failure ? explainApp(result.failure).title : ""}`);
+  } catch (error) {
+    patchShare(id, { status: "failed", failure: { kind: "ended", message: String(error).replace(/^Error: /, "") } });
+  }
+}
+
+/** Stops the export under way. */
+export function stopExport() {
+  api.appExportStop().catch(() => {});
+}
+
+/** Shows the web version in the App pane, as whoever opens it will see it. */
+export async function previewExport() {
+  const share = getState().share;
+  if (!share?.folder) return;
+  openDialog(null);
+  const id = crypto.randomUUID();
+  setState({ shinyApp: { id, file: share.file, status: "starting", url: null, log: [], problems: [], failure: null, reloads: 0, preview: share.folder } });
+  showPanel("app");
+  try {
+    await api.appPreview(id, share.folder);
+  } catch (error) {
+    patch(id, () => ({ status: "ended", failure: { kind: "ended", message: String(error).replace(/^Error: /, "") } }));
+  }
+}
+
+/** Shows the web version's folder in Finder, to copy or upload. */
+export function revealExport() {
+  const folder = getState().share?.folder;
+  if (folder) api.appReveal(folder).catch((error) => notify(String(error).replace(/^Error: /, ""), "error"));
 }

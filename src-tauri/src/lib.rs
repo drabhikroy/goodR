@@ -924,6 +924,11 @@ pub fn run() {
             shiny::app_start,
             shiny::app_stop,
             shiny::app_open,
+            shiny::app_bundle_files,
+            shiny::app_export,
+            shiny::app_export_stop,
+            shiny::app_preview,
+            shiny::app_reveal,
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start");

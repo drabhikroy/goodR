@@ -188,6 +188,7 @@ export type RenderResult = { status: "done" | "failed" | "stopped"; outputs: str
 export type AppFailure =
   | { kind: "noR" }
   | { kind: "noShiny" }
+  | { kind: "noShinylive" }
   | { kind: "parse"; file: string; line: number; column: number; message: string }
   | { kind: "ended"; message: string }
   | { kind: "stopped" };
@@ -199,6 +200,17 @@ export type AppEvent =
   | { kind: "problem"; id: string; message: string }
   | { kind: "line"; id: string; text: string }
   | { kind: "ended"; id: string; failure: AppFailure | null };
+
+/** The files exporting an app would bundle into its web page, listed
+ * before anything is made. `more` says the list stopped at its limit. */
+export type BundleList = { files: string[]; more: boolean };
+
+/** How exporting an app as a web page ended: the folder it made, or why
+ * it did not. */
+export type ExportResult = { status: "done" | "failed" | "stopped"; folder: string | null; failure: AppFailure | null };
+
+/** A line an export printed. */
+export type ExportEvent = { id: string; text: string };
 
 /** Progress through a render's chunks, and each line it prints. */
 export type RenderEvent = { kind: "progress"; id: string; done: number; total: number; label: string | null } | { kind: "line"; id: string; text: string };

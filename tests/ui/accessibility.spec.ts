@@ -235,8 +235,20 @@ for (const appearance of ["Light", "Dark"]) {
     await expect(page.getByRole("progressbar", { name: "Starting app.R" })).toBeVisible();
     await audit(page);
     expect(await smallTargets(page)).toEqual([]);
-    // Running, with an error inside the app listed above it.
+    // The Share dialog, before and after making the web version.
     await page.getByRole("button", { name: "Stop app" }).click();
+    await page.getByRole("button", { name: "More for this app" }).click();
+    await page.getByRole("menuitem", { name: /Share as a web page/ }).click();
+    const share = page.getByRole("dialog", { name: "Share as a web page" });
+    await expect(share.getByRole("note")).toBeVisible();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    await share.getByRole("button", { name: "Choose a folder and make it" }).click();
+    await expect(share).toContainText("The web version is ready");
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    await share.getByRole("button", { name: "Done" }).click();
+    // Running, with an error inside the app listed above it.
     await page.locator(".editor-host .cm-content").click();
     await page.keyboard.press("Control+a");
     await page.keyboard.insertText('library(shiny)\nui <- fluidPage(titlePanel("Penguins"))\nserver <- function(input, output) {\n  output$p <- renderPlot(stop("object \'bins\' not found"))\n}\nshinyApp(ui, server)\n');

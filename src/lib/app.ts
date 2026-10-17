@@ -7,7 +7,7 @@
 
 import { assistOnCode, initAssistant, openAssistantSetup } from "./assistant";
 import { initReports, renderReport, stopRender } from "./report";
-import { initApps, openAppInBrowser, runApp, stopApp } from "./shiny";
+import { initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
 import { backend, type Backend } from "./backend";
 import * as editor from "./editor";
 import { describeProblem, explainError, type Explained } from "./errors";
@@ -2036,6 +2036,7 @@ export function runCommand(id: string) {
     "app.run": () => runApp(),
     "app.stop": stopApp,
     "app.open": openAppInBrowser,
+    "app.share": () => openShare(),
   };
   // File, Open Recent items carry their place in the recent list.
   const recentProject = /^project\.recent\.(\d+)$/.exec(id);

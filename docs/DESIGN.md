@@ -572,6 +572,30 @@ the latest such error above the app, explained in plain words, and says
 that the app is still running, so the person knows the rest of it can
 still be tried.
 
+### Sharing an app without asking anyone to install R
+
+An app is made to be used by people other than its author, and the most
+common obstacle is that they have no R. Sharing therefore makes a web page
+with shinylive, which runs R inside the browser through WebAssembly, so
+whoever opens it needs only a browser. The alternatives were weighed: a
+folder with the app and a script that installs its packages still needs R
+on the other computer, and bundling R itself into a program for each
+system is large and fragile. The web page asks nothing of the person who
+opens it, which is the point.
+
+Sharing is where privacy mistakes happen, so the dialog lists every file
+the page will hold before anything is made, and points out data among
+them in words, since shinylive bundles the whole folder and anyone with
+the address can download it. Showing what will be shared at the moment of
+sharing, rather than relying on people to check, avoids the first two
+pitfalls Lederer et al. (2004) name for privacy in interfaces: hiding
+what could be disclosed, and hiding what actually is.
+
+The page runs only from a web address, not from a file opened by double
+clicking, which is the one thing about it that surprises people, so the
+dialog says so, and its Preview serves the page the way a host would, in
+the App pane, before it goes anywhere.
+
 ### Text people can read
 
 The fifth design set the interface text at 14 pixels and several labels
@@ -722,6 +746,10 @@ Lau, S., Drosos, I., Markel, J. M., and Guo, P. J. (2020). The design space
 of computational notebooks: An analysis of 60 systems in academia and
 industry. In *2020 IEEE Symposium on Visual Languages and Human-Centric
 Computing (VL/HCC)*.
+
+Lederer, S., Hong, J. I., Dey, A. K., and Landay, J. A. (2004). Personal
+privacy through understanding and action: Five pitfalls for designers.
+*Personal and Ubiquitous Computing, 8*(6), 440-454.
 
 Leinonen, J., Hellas, A., Sarsa, S., Reeves, B., Denny, P., Prather, J., and
 Becker, B. A. (2023). Using large language models to enhance programming <!-- standards: title of a cited work -->

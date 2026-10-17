@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { baseName } from "../lib/app";
 import * as editor from "../lib/editor";
-import { clearProblems, explainApp, explainProblem, goToSpot, openAppInBrowser, reloadApp, runApp, runAppAction, stopApp } from "../lib/shiny";
+import { clearProblems, explainApp, explainProblem, goToSpot, openAppInBrowser, openShare, reloadApp, runApp, runAppAction, stopApp } from "../lib/shiny";
 import { useStore, type ShinyAppState } from "../lib/store";
 import { AppWindowIcon, RestartIcon, StopIcon, TriangleIcon } from "./Icons";
 
@@ -21,11 +21,13 @@ export function AppPane() {
   const [showLog, setShowLog] = useState(false);
   if (!run) return null;
   const live = run.status !== "ended";
+  // A preview of the web version says so, since it runs without R.
+  const title = run.preview ? `Web version of ${baseName(run.file)}` : baseName(run.file);
   return (
     <section className="report-pane app-pane" aria-label="App">
       <div className="pane-toolbar">
         <span className="report-name truncate">
-          <AppWindowIcon size={14} /> {baseName(run.file)}
+          <AppWindowIcon size={14} /> {title}
         </span>
         {live ? (
           <span className="report-actions push-end">
@@ -37,6 +39,11 @@ export function AppPane() {
                 <button type="button" className="button small quiet" onClick={openAppInBrowser}>
                   Open in browser
                 </button>
+                {!run.preview && (
+                  <button type="button" className="button small quiet" onClick={() => openShare(run.file)}>
+                    Share
+                  </button>
+                )}
               </>
             )}
             <button type="button" className="button small" onClick={stopApp}>
@@ -91,7 +98,7 @@ function Running({ run }: { run: ShinyAppState }) {
         <iframe
           key={`${run.id}-${run.reloads}`}
           className="report-frame app-frame"
-          title={`The running app, ${baseName(run.file)}`}
+          title={run.preview ? `The web version of ${baseName(run.file)}` : `The running app, ${baseName(run.file)}`}
           src={run.url}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
         />

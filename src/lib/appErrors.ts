@@ -49,6 +49,13 @@ export function explainApp(failure: AppFailure, textOf: (file: string) => string
         detail: "Shiny is the package that turns R code into an interactive app. It is installed once, like any other package, and then every app can use it.",
         action: { label: "Install shiny", kind: "install", name: "shiny" },
       };
+    case "noShinylive":
+      return {
+        title: "The shinylive package is not installed yet",
+        detail: "shinylive turns a Shiny app into a web page that runs R inside the browser, so whoever opens it needs nothing installed. It is installed once, like any other package.",
+        hint: "Install it, then make the web version again. The first web version also downloads shinylive's own web files, so it needs the internet once.",
+        action: { label: "Install shinylive", kind: "install", name: "shinylive" },
+      };
     case "noR":
       return {
         title: "The R chosen for this app could not be found",

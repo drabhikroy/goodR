@@ -31,6 +31,29 @@ if (!requireNamespace("shiny", quietly = TRUE)) {
 options(shiny.autoreload = TRUE)
 shiny::runApp(args[1], port = as.integer(args[2]), host = "127.0.0.1", launch.browser = FALSE)"#;
 
+/// What the export's R prints when shinylive is not installed.
+pub const NO_SHINYLIVE_MARKER: &str = "@@goodr-no-shinylive@@";
+
+/// The R that exports an app as a web page with shinylive. The page runs
+/// R in the browser through WebAssembly, so whoever opens it needs no R.
+/// shinylive bundles every file in the app's folder. A single file app is
+/// copied alone into a folder of its own first, as app.R, so nothing else
+/// beside it is bundled.
+const EXPORT_CALL: &str = r#"args <- commandArgs(TRUE)
+if (!requireNamespace("shinylive", quietly = TRUE)) {
+  cat("@@goodr-no-shinylive@@
+")
+  quit(status = 4)
+}
+app <- args[1]
+if (identical(args[3], "file")) {
+  folder <- file.path(tempdir(), "app")
+  dir.create(folder)
+  file.copy(app, file.path(folder, "app.R"))
+  app <- folder
+}
+shinylive::export(app, args[2])"#;
+
 /// Why an app stopped running, in a form the interface can explain.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -39,6 +62,9 @@ pub enum AppFailure {
     NoR,
     /// The shiny package is not installed in that R.
     NoShiny,
+    /// The shinylive package, which exports an app as a web page, is not
+    /// installed in that R.
+    NoShinylive,
     /// A file of the app would not parse. Lines and columns count from one,
     /// as R's parser gives them, and `file` is the full path R read.
     #[serde(rename_all = "camelCase")]
@@ -81,6 +107,68 @@ pub fn plan(source: &Path, rscript: &Path, port: u16) -> Result<Plan, AppFailure
     let env = vec![("NO_COLOR".to_string(), OsString::from("1"))];
     let args = vec![OsString::from("-e"), OsString::from(APP_CALL), app, OsString::from(port.to_string())];
     Ok(Plan { program: rscript.to_path_buf(), args, env, dir })
+}
+
+/// Plans exporting the app in `source` as a web page into `dest`, a
+/// folder that does not exist yet.
+pub fn export_plan(source: &Path, dest: &Path, rscript: &Path) -> Result<Plan, AppFailure> {
+    if !rscript.is_file() {
+        return Err(AppFailure::NoR);
+    }
+    let dir = source.parent().map(Path::to_path_buf).unwrap_or_default();
+    let (app, kind): (OsString, &str) = if is_app_file_name(source) { (".".into(), "folder") } else { (source.as_os_str().to_os_string(), "file") };
+    let env = vec![("NO_COLOR".to_string(), OsString::from("1"))];
+    let args = vec![OsString::from("-e"), OsString::from(EXPORT_CALL), app, dest.as_os_str().to_os_string(), OsString::from(kind)];
+    Ok(Plan { program: rscript.to_path_buf(), args, env, dir })
+}
+
+// A web page for a large folder is slow to load and is almost never what
+// was meant, so the listing stops here and says so.
+const MAX_BUNDLED: usize = 400;
+
+/// The files an export bundles, by path relative to the app's folder: every
+/// file in the folder but hidden ones, as shinylive lists them, or the
+/// script alone for a single file app. Only names are read. The interface
+/// shows this list before anything is made, since a web page can be seen
+/// by anyone it is shared with.
+pub fn bundled_files(source: &Path) -> (Vec<String>, bool) {
+    if !is_app_file_name(source) {
+        return (vec![source.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default()], false);
+    }
+    let Some(root) = source.parent() else { return (Vec::new(), false) };
+    let mut found = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                found.push(path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/"));
+                if found.len() >= MAX_BUNDLED {
+                    found.sort();
+                    return (found, true);
+                }
+            }
+        }
+    }
+    found.sort();
+    (found, false)
+}
+
+/// Works out why an export failed, from the lines its R printed.
+pub fn diagnose_export(lines: &[String]) -> AppFailure {
+    if lines.iter().any(|line| line.trim() == NO_SHINYLIVE_MARKER) {
+        return AppFailure::NoShinylive;
+    }
+    match diagnose(lines) {
+        AppFailure::NoShiny => AppFailure::NoShinylive,
+        other => other,
+    }
 }
 
 /// A port on the loopback address that nothing is using right now. The
@@ -180,6 +268,28 @@ mod tests {
         assert_eq!(plan(&dir.path().join("server.R"), &rscript, 1).unwrap().args[2], OsString::from("."));
         let single = plan(&dir.path().join("explore.R"), &rscript, 4321).unwrap();
         assert_eq!(single.args[2], OsString::from("explore.R"));
+    }
+
+    #[test]
+    fn an_export_bundles_the_app_folder_or_the_single_file_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let rscript = rscript(dir.path());
+        let app = dir.path().join("app");
+        std::fs::create_dir_all(app.join("data")).unwrap();
+        std::fs::write(app.join("app.R"), "").unwrap();
+        std::fs::write(app.join("data/survey.csv"), "").unwrap();
+        std::fs::write(app.join(".Rhistory"), "").unwrap();
+        let dest = dir.path().join("app-web");
+        let plan = export_plan(&app.join("app.R"), &dest, &rscript).unwrap();
+        assert_eq!(plan.args[2..], [OsString::from("."), dest.clone().into_os_string(), OsString::from("folder")]);
+        assert_eq!(plan.dir, app);
+        // Hidden files stay out, as they do in shinylive's own listing.
+        assert_eq!(bundled_files(&app.join("app.R")), (vec!["app.R".to_string(), "data/survey.csv".to_string()], false));
+        let single = dir.path().join("explore.R");
+        std::fs::write(&single, "").unwrap();
+        assert_eq!(export_plan(&single, &dest, &rscript).unwrap().args[4], OsString::from("file"));
+        assert_eq!(bundled_files(&single), (vec!["explore.R".to_string()], false));
+        assert_eq!(diagnose_export(&["@@goodr-no-shinylive@@".to_string()]), AppFailure::NoShinylive);
     }
 
     #[test]

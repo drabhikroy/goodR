@@ -66,7 +66,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "exportPlot" | "importData" | "assistantSetup";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** The views of the inspector on the right, one at a time, each chosen
@@ -102,6 +102,21 @@ export type ShinyAppState = {
   failure: AppFailure | null;
   /** Changes when the person asks for a fresh load of the page. */
   reloads: number;
+  /** The exported folder on show, when this is a preview of the web
+   * version rather than the app's own R. */
+  preview: string | null;
+};
+
+/** Exporting an app as a web page: which app, the files it bundles, the
+ * lines the export printed, and the folder it made or why it did not. */
+export type ShareState = {
+  id: string;
+  file: string;
+  status: "ready" | "exporting" | "done" | "failed" | "stopped";
+  bundle: { files: string[]; more: boolean } | null;
+  log: string[];
+  folder: string | null;
+  failure: AppFailure | null;
 };
 
 /** One turn of the assistant conversation. `label` says what was asked in a
@@ -177,6 +192,8 @@ export type State = {
   report: ReportState | null;
   /** The latest Shiny app, running or not, or null before the first. */
   shinyApp: ShinyAppState | null;
+  /** Exporting an app as a web page, while the Share dialog is open. */
+  share: ShareState | null;
   /** Every R session's own record, by key. The active session's record is
    * also copied to the top level, as `r`, `console`, and the rest, where
    * the panes read it, so a pane always shows the session of the tab in
@@ -262,6 +279,7 @@ const initial: State = {
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
   report: null,
   shinyApp: null,
+  share: null,
   sessions: {},
   activeSession: SCRATCH,
 };

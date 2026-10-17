@@ -130,3 +130,40 @@ async fn an_app_that_will_not_start_says_why_and_where() {
     }
     assert_eq!(run("library(shiny)\nshinyApp(ui, server)\n").await, AppFailure::Ended { message: "object 'server' not found".into() });
 }
+
+/// Whether the shinylive package is installed, with a note when it is not.
+fn has_shinylive(rscript: &Path) -> bool {
+    let found = std::process::Command::new(rscript)
+        .args(["-e", "quit(status = !requireNamespace('shinylive', quietly = TRUE))"])
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    if !found {
+        eprintln!("The shinylive package was not found, so the export test was skipped");
+    }
+    found
+}
+
+#[tokio::test]
+async fn an_app_exports_as_a_web_page_that_the_preview_serves() {
+    let Some(rscript) = rscript() else { return };
+    if !has_shinylive(&rscript) {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("faithful");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("app.R"), APP).unwrap();
+    let dest = dir.path().join("faithful-web");
+    let plan = shiny::export_plan(&folder.join("app.R"), &dest, &rscript).unwrap();
+    // The first export downloads shinylive's web files, which takes a while.
+    let followed = tokio::time::timeout(Duration::from_secs(600), follow(&plan, Arc::new(Stopper::default()), |_| {})).await.expect("the export finished within ten minutes").unwrap();
+    assert!(followed.status.success(), "the export failed: {:?}", shiny::diagnose_export(&Vec::from(followed.lines)));
+    assert!(dest.join("index.html").is_file());
+    // The app's own code travels inside the page.
+    let bundled = std::fs::read_to_string(dest.join("app.json")).unwrap();
+    assert!(bundled.contains("Old Faithful"));
+    let server = render::serve::serve(&dest).await.unwrap();
+    assert!(fetch(server.url().trim_end_matches('/')).contains("200 OK"));
+    server.stop();
+}

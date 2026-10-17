@@ -98,3 +98,40 @@ test("a script that ends with shinyApp() runs as an app too", async ({ page }) =
   // The button appears after a short pause in typing.
   await expect(page.getByRole("button", { name: "Run app" })).toBeVisible();
 });
+
+test("an app is shared as a web page, after listing what goes in it, and previews here", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "More for this app" }).click();
+  await page.getByRole("menuitem", { name: /Share as a web page/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Share as a web page" });
+  // Every file in the app's folder is listed, and data is called out.
+  await expect(dialog.getByRole("listitem").filter({ hasText: "data/penguins.csv" })).toContainText("data");
+  await expect(dialog.getByRole("note")).toContainText("Anyone with the address can download it");
+  await dialog.getByRole("button", { name: "Choose a folder and make it" }).click();
+  await expect(dialog).toContainText("The web version is ready");
+  await expect(dialog).toContainText("~/Documents/penguins-web");
+  await dialog.getByRole("button", { name: "Show in folder" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as { goodforApps: { revealed: string[] } }).goodforApps.revealed))
+    .toEqual(["/Users/demo/Documents/penguins-web"]);
+  await dialog.getByRole("button", { name: "Preview here" }).click();
+  await expect(dialog).toBeHidden();
+  const pane = page.getByRole("region", { name: "App" });
+  await expect(pane).toContainText("Web version of app.R");
+  await expect(page.frameLocator('iframe[title="The web version of app.R"]').getByRole("heading", { name: "Penguin explorer, in the browser" })).toBeVisible();
+  await pane.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(pane).toContainText("The app stopped");
+});
+
+test("sharing without shinylive explains it and offers to install it", async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => ((window as unknown as { goodforNoShinylive: boolean }).goodforNoShinylive = true));
+  await page.keyboard.press("Control+k");
+  await page.keyboard.insertText("Share Shiny app");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Share as a web page" });
+  await dialog.getByRole("button", { name: "Choose a folder and make it" }).click();
+  await expect(dialog).toContainText("The shinylive package is not installed yet");
+  await dialog.getByRole("button", { name: "Install shinylive" }).click();
+  await expect(page.getByRole("log")).toContainText('install.packages(c("shinylive"))');
+});
