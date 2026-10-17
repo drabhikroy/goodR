@@ -13,10 +13,11 @@ import * as editor from "./editor";
 import { describeProblem, explainError, type Explained } from "./errors";
 import { referencedPackages } from "./packages";
 import { isSupportedR, OLDEST_R } from "./rversion";
+import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, isDocument, newDocumentText, sectionAt, type DocumentFormat, type DocumentKind } from "./chunks";
 import { statementAt, statementRanges } from "./statements";
 import { defaultSettings, dropSession, getState, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type BottomPane, type TopPane, type ConsoleEntry, type OutputItem, type Tab } from "./store";
 import { setCompleter } from "./completion";
-import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, Settings } from "./types";
+import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, RunScope, Settings } from "./types";
 import { applyTheme, plotColors, watchSystemAppearance } from "../theme/theme";
 
 // The backend is set once in init and used by every action below.
@@ -117,7 +118,7 @@ export async function init() {
   // Completion asks R only when it is free. While code runs, R cannot
   // answer, and a late list would appear after the moment has passed.
   setCompleter((line, cursor) => (getState().r.status === "ready" ? api.complete(activeKey(), line, cursor) : Promise.resolve(null)));
-  editor.setEditorHooks({ onChange: onDocumentChanged, onCursor: trackCursor, runLine, runFile, bindRunKeys: !api.native });
+  editor.setEditorHooks({ onChange: onDocumentChanged, onCursor: trackCursor, runLine, runFile, runChunkAt, bindRunKeys: !api.native });
   await api.onREvent(handleEvent);
   await api.onMenu(runCommand);
   await api.onOpenFiles((paths) => openPaths(paths));
@@ -799,7 +800,10 @@ export function newFile() {
 /** Starts an untitled document holding `text`, named `name` until saved. */
 export function newDocument(text = "", name = "") {
   untitledCount += 1;
-  const path = `untitled:${untitledCount}`;
+  // The path carries a document's extension even before it is saved, so
+  // the editor highlights it as a document and Run knows its chunks.
+  const extension = /\.(qmd|Rmd)$/.exec(name)?.[0] ?? "";
+  const path = `untitled:${untitledCount}${extension}`;
   editor.openDocument(path, text);
   const session = getState().tabs.length ? activeKey() : SCRATCH;
   setState((state) => ({ tabs: [...state.tabs, { path, name: name || `Untitled ${untitledCount}`, dirty: false, untitled: true, session }] }));
@@ -898,7 +902,7 @@ export async function saveFile(path: string | null = getState().active, saveAs =
   let target = path;
   if (path.startsWith("untitled:") || saveAs) {
     const tab = getState().tabs.find((item) => item.path === path);
-    const suggested = tab ? (tab.untitled ? `${tab.name}.R` : tab.name) : "script.R";
+    const suggested = tab ? (tab.untitled && !/\.\w+$/.test(tab.name) ? `${tab.name}.R` : tab.name) : "script.R";
     const chosen = await api.chooseSavePath(suggested).catch((error) => {
       notify(String(error), "error");
       return null;
@@ -1587,23 +1591,45 @@ function requireR(session = activeKey()): boolean {
   return false;
 }
 
+/** The text of a file as R should see it: a document's prose blanked out,
+ * so only its R chunks run, with every line keeping its number. */
+function runnableText(path: string) {
+  const text = editor.getText(path);
+  return isDocument(path) ? codeOnly(text) : text;
+}
+
 /**
  * Runs the selection, or the whole statement under the cursor when nothing
- * is selected, then moves the cursor to the next statement.
+ * is selected, then moves the cursor to the next statement. In a document,
+ * a cursor on a chunk's header runs the chunk, and a cursor in prose says
+ * where code can run.
  */
 export function runLine() {
   const { active } = getState();
   const session = sessionOfFile(active);
   if (!active || active.startsWith("data:") || !requireR(session)) return;
   const position = editor.cursor(active);
-  const text = editor.getText(active);
+  const text = runnableText(active);
   const batch = crypto.randomUUID();
   if (position.selection.trim()) {
     const lines = text.split("\n");
     const fromLine = Math.max(0, position.selectionEndLine - position.selection.split("\n").length + 1);
-    const block = newBlock(active, position.selection, fromLine, Math.min(position.selectionEndLine, lines.length - 1));
-    enqueue([{ code: position.selection, batch, blockId: block.id, file: active, session }]);
+    const toLine = Math.min(position.selectionEndLine, lines.length - 1);
+    // A selection across prose and chunks runs the code in it, not the prose.
+    const code = isDocument(active) ? lines.slice(fromLine, toLine + 1).join("\n").trim() : position.selection;
+    if (!code) return notify("The selection is text, not code. Select lines inside a chunk to run them.");
+    const block = newBlock(active, code, fromLine, toLine);
+    enqueue([{ code, batch, blockId: block.id, file: active, session }]);
     return;
+  }
+  // In a document, the cursor must be in a chunk's code. On a chunk's
+  // header it runs the chunk, and in prose it says where code can run,
+  // rather than reaching ahead to the next chunk as a blank line in a
+  // script does.
+  if (isDocument(active)) {
+    const chunk = chunkAt(chunksOf(editor.getText(active)), position.line);
+    if (chunk && (position.line === chunk.fence || position.line === chunk.close)) return runChunkAt(active, position.line);
+    if (!chunk) return notify("This line is text, not code. Put the cursor in a chunk, or choose Run chunk.");
   }
   const range = statementAt(statementRanges(text), position.line);
   if (!range) return;
@@ -1615,24 +1641,111 @@ export function runLine() {
   editor.goToLine(active, next ? next.from : range.to);
 }
 
-/** Runs every statement in the file, or those up to the cursor, each with
- * its own card. The batch stops at the first error. */
-export function runFile(upToCursor = false) {
-  const { active } = getState();
-  const session = sessionOfFile(active);
-  if (!active || active.startsWith("data:") || !requireR(session)) return;
-  const text = editor.getText(active);
+/** Queues every statement between two lines, each with its own result,
+ * as one batch that stops at the first error. */
+function runSpan(path: string, from: number, to: number) {
+  const session = sessionOfFile(path);
+  if (!requireR(session)) return 0;
+  const text = runnableText(path);
   const lines = text.split("\n");
-  const limit = upToCursor ? editor.cursor(active).line : Infinity;
   const batch = crypto.randomUUID();
   const jobs: Job[] = [];
   for (const range of statementRanges(text)) {
-    if (range.from > limit) break;
+    if (range.to < from || range.from > to) continue;
     const code = lines.slice(range.from, range.to + 1).join("\n");
-    const block = newBlock(active, code, range.from, range.to);
-    jobs.push({ code, batch, blockId: block.id, file: active, session });
+    const block = newBlock(path, code, range.from, range.to);
+    jobs.push({ code, batch, blockId: block.id, file: path, session });
   }
   enqueue(jobs);
+  return jobs.length;
+}
+
+/** Runs every statement in the file, or those up to the cursor, each with
+ * its own card. The batch stops at the first error. In a document, only
+ * the R chunks run. */
+export function runFile(upToCursor = false) {
+  const { active } = getState();
+  if (!active || active.startsWith("data:")) return;
+  runSpan(active, 0, upToCursor ? editor.cursor(active).line : Infinity);
+}
+
+/**
+ * Runs the chunk the cursor is in, in a document, or the section the
+ * cursor is in, in a script: the lines from its section comment, such as
+ * "# Clean ----", to the next one. A script with no sections runs whole.
+ */
+export function runChunk() {
+  const { active } = getState();
+  if (!active || active.startsWith("data:")) return;
+  runChunkAt(active, editor.cursor(active).line);
+}
+
+/** Runs the chunk or section holding a line, as the buttons on each
+ * chunk's header do. */
+export function runChunkAt(path: string, line: number) {
+  if (isDocument(path)) {
+    const chunk = chunkAt(chunksOf(editor.getText(path)), line);
+    if (!chunk) return notify("The cursor is in text, not a chunk. Put it inside a chunk to run that chunk.");
+    if (chunk.engine !== "r") return notify(`This chunk is ${chunk.engine}, not R, so it runs only when the document renders.`);
+    if (!runSpan(path, chunk.from, chunk.to)) notify("This chunk is empty.");
+    return;
+  }
+  const span = sectionAt(editor.getText(path), line);
+  runSpan(path, span.from, span.to);
+}
+
+/** What the Run button runs for a file: the person's choice for it, or a
+ * line in a script and a chunk in a document. */
+export function runScopeFor(path: string | null): RunScope {
+  if (!path) return "line";
+  return getState().settings.runDefaults[path] ?? (isDocument(path) ? "chunk" : "line");
+}
+
+/** Remembers what the Run button runs for one file. Choosing the usual
+ * default for its kind removes the entry, keeping the list short. */
+export function setRunScope(path: string, scope: RunScope) {
+  const runDefaults = { ...getState().settings.runDefaults };
+  if (scope === (isDocument(path) ? "chunk" : "line")) delete runDefaults[path];
+  else runDefaults[path] = scope;
+  updateSettings({ runDefaults });
+  announce(`The Run button now runs the ${scope === "line" ? "line" : scope === "file" ? "whole file" : isDocument(path) ? "chunk" : "section"} for ${baseName(path)}.`);
+}
+
+/** Does what the Run button says for the file in front. */
+export function runDefault() {
+  const scope = runScopeFor(getState().active);
+  if (scope === "file") runFile();
+  else if (scope === "chunk") runChunk();
+  else runLine();
+}
+
+/** Whether Run chunk means a section in this file, and whether it has any. */
+export function chunkWord(path: string | null): "chunk" | "section" {
+  return isDocument(path) ? "chunk" : "section";
+}
+
+/** Whether a script has sections for Run section to use. */
+export function fileHasSections(path: string) {
+  return hasSections(editor.getText(path));
+}
+
+/** Inserts an empty R chunk at the cursor, with the cursor inside it. In
+ * a script, which has no chunks, it inserts a section comment instead. */
+export function insertChunk() {
+  const { active } = getState();
+  if (!active || active.startsWith("data:")) return;
+  if (!isDocument(active)) return insertSection();
+  const prefix = editor.cursorLineIsBlank() ? "" : "\n";
+  const text = `${prefix}\`\`\`{r}\n\n\`\`\`\n`;
+  const inside = prefix.length + 7;
+  editor.insertAtCursor(text, [inside, inside]);
+}
+
+/** Starts a new Quarto or R Markdown document from the New document
+ * dialog, holding a header and first chunks, ready to render. */
+export function createDocument(kind: DocumentKind, title: string, author: string, format: DocumentFormat) {
+  openDialog(null);
+  newDocument(newDocumentText(kind, title, author, format), documentFileName(kind, title));
 }
 
 /** A clean run from scratch, the reliable way to check a script works. */
@@ -1883,6 +1996,9 @@ export function runCommand(id: string) {
     "run.line": runLine,
     "run.file": () => runFile(),
     "run.toHere": () => runFile(true),
+    "run.chunk": runChunk,
+    "file.newDocument": () => openDialog("newDocument"),
+    "edit.chunk": insertChunk,
     "run.stop": stop,
     "run.restart": restartR,
     "run.restartRunAll": restartAndRunFile,

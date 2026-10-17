@@ -2,6 +2,7 @@
 //! configuration folder on this computer. Nothing here leaves the machine.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Every field has a default so a settings file written by an older version
@@ -69,6 +70,10 @@ pub struct Settings {
     pub assistant_route: String,
     /// The model the assistant answers with.
     pub assistant_model: String,
+    /// What the Run button does for a file the person chose a default
+    /// for, by path: "line", "chunk", or "file". Files not listed run a
+    /// line in a script and a chunk in a document.
+    pub run_defaults: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
@@ -137,6 +142,7 @@ impl Default for Settings {
             copy_results: true,
             assistant_route: String::new(),
             assistant_model: String::new(),
+            run_defaults: BTreeMap::new(),
         }
     }
 }

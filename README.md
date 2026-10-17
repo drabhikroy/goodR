@@ -38,6 +38,19 @@ to download Ollama and the models you choose.
   that print nothing, such as an assignment, stay plain code with a small
   check in the gutter. A line that adds to a plot, such as `abline()` or
   `legend()`, redraws that plot in place
+- **Run what you mean.** Run is a split button. It runs a line in a
+  script and a chunk in a document, and its arrow lists every way to run,
+  a line or selection, the chunk or section the cursor is in, the whole
+  file, or up to the cursor, each with its shortcut. The same menu sets
+  what the button runs for that one file, so a script you always run top
+  to bottom can have a Run file button of its own. In a script, a section
+  is the code under a comment such as `# Clean ----`
+- **Write R Markdown and Quarto.** New document starts a Quarto or R
+  Markdown file with a title, author, and format, and two example chunks,
+  so it renders on the first press. Prose is highlighted as Markdown and
+  code as R. Each chunk sits on a tinted band with a Run chunk button on
+  its header, Insert chunk adds one, and running a line, a chunk, or the
+  whole document sends only the R code, never the header or the prose
 - **Cards, or plain text.** The tinted code and result wells are the
   default look. If you prefer a more traditional page, Plain text in
   Settings prints each result straight under its code with nothing around
@@ -273,7 +286,10 @@ for R, R Markdown, and Quarto files without taking over as their default.
 | Start a new script | ⌘N |
 | Save, or Save As | ⌘S, ⇧⌘S |
 | Run the line or selection | ⌘↩ |
+| Run the chunk, or a script's section | ⌥⌘C |
 | Run the whole file | ⇧⌘↩ |
+| Start a new Quarto or R Markdown document | ⌥⌘N |
+| Insert a chunk | ⌥⌘I |
 | Render the report | ⇧⌘K |
 | Run a Shiny app | Run app in the title bar, or Run, Run Shiny App |
 | Stop | ⌘. |

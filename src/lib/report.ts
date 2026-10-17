@@ -34,9 +34,10 @@ export async function initReports(backend: Backend) {
   await api.onRender(onEvent);
 }
 
-/** Whether a file is a report the editor can render. */
+/** Whether a file is a report the editor can render. A new document that
+ * has not been saved yet counts, and is saved when it first renders. */
 export function isReport(path: string | null | undefined): boolean {
-  return Boolean(path && !path.startsWith("untitled:") && !path.startsWith("data:") && /\.(qmd|Rmd|rmd)$/.test(path));
+  return Boolean(path && !path.startsWith("data:") && /\.(qmd|Rmd|rmd)$/.test(path));
 }
 
 /** Changes the latest render's state, if it is still the one with `id`. */
@@ -60,7 +61,8 @@ const TARGET_WORDS: Record<RenderTarget, string> = { asWritten: "", html: " as H
  * Render button renders it as its header says. The Render menu can ask for
  * HTML, Word, or PDF instead.
  */
-export async function renderReport(target: RenderTarget = "asWritten", active: string | null = getState().active) {
+export async function renderReport(target: RenderTarget = "asWritten", file: string | null = getState().active) {
+  let active = file;
   const { report } = getState();
   if (!active || !isReport(active)) {
     notify("Rendering works on Quarto (.qmd) and R Markdown (.Rmd) files. Open one, then render it.");
@@ -70,8 +72,14 @@ export async function renderReport(target: RenderTarget = "asWritten", active: s
     notify("A report is already rendering. Stop it first, or wait for it to finish.");
     return;
   }
-  // The render reads the file from disk, so unsaved changes are saved.
-  if (editor.isDirty(active)) {
+  // The render reads the file from disk, so unsaved changes are saved. A
+  // new document is saved for the first time, which asks for its name.
+  if (active.startsWith("untitled:")) {
+    await saveFile(active);
+    const saved = getState().active;
+    if (!saved || saved.startsWith("untitled:")) return;
+    active = saved;
+  } else if (editor.isDirty(active)) {
     await saveFile(active);
     if (editor.isDirty(active)) return;
   }

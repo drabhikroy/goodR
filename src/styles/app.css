@@ -4097,3 +4097,64 @@ legend {
   letter-spacing: 0.02em;
   color: var(--text-muted);
 }
+
+/* The New document dialog's two kinds sit side by side. */
+.template-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dialog-form {
+  display: contents;
+}
+
+/* Chunks in a document: a tinted band with a rule down its left, set
+   apart from the prose around it. The header carries a Run button. */
+.cm-line.cm-chunk {
+  background: var(--cell-out);
+  box-shadow: inset 3px 0 0 var(--cell-rule);
+}
+
+.cm-line.cm-chunk-first {
+  border-top-right-radius: 0.5rem;
+}
+
+.cm-line.cm-chunk-last {
+  border-bottom-right-radius: 0.5rem;
+}
+
+.cm-chunk-run {
+  margin-left: 0.9rem;
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 0.78rem/1.6 "DM Sans Variable", system-ui, sans-serif;
+  cursor: pointer;
+  vertical-align: 0.1em;
+}
+
+.cm-chunk-run:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cm-chunk-run:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* The Run menu: each way to run with its shortcut at the right. */
+.run-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.run-menu kbd {
+  margin-left: auto;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+}

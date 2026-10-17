@@ -68,6 +68,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
     }
     let file = SubmenuBuilder::new(app, "File")
         .item(&MenuItemBuilder::with_id("file.new", "New Script").accelerator("CmdOrCtrl+N").build(app)?)
+        .item(&MenuItemBuilder::with_id("file.newDocument", "New Quarto or R Markdown Document").accelerator("CmdOrCtrl+Alt+N").build(app)?)
         .item(&MenuItemBuilder::with_id("project.new", "New Project...").accelerator("CmdOrCtrl+Shift+N").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("file.open", "Open Script...").accelerator("CmdOrCtrl+O").build(app)?)
@@ -101,6 +102,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("edit.pipe", "Insert Pipe").accelerator("CmdOrCtrl+Shift+M").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.assign", "Insert Assignment").accelerator("Alt+Minus").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.section", "Insert Section").accelerator("CmdOrCtrl+Shift+R").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.chunk", "Insert Chunk").accelerator("CmdOrCtrl+Alt+I").build(app)?)
         .build()?;
 
     // The four output layouts behave as one choice, so exactly one carries
@@ -133,6 +135,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
     let run = custom(app, "Run", everything, &[
         ("run.line", "Run Line or Selection", Some("CmdOrCtrl+Enter"), false),
         ("run.file", "Run File", Some("CmdOrCtrl+Shift+Enter"), false),
+        ("run.chunk", "Run Chunk or Section", Some("CmdOrCtrl+Alt+C"), false),
         ("run.toHere", "Run to Here", Some("CmdOrCtrl+Alt+B"), true),
         ("", "", None, false),
         ("run.stop", "Stop", Some("CmdOrCtrl+."), false),

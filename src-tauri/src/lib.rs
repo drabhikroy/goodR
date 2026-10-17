@@ -209,7 +209,14 @@ async fn choose_files(app: AppHandle, state: State<'_, AppState>) -> CommandResu
 #[tauri::command]
 async fn choose_save_path(app: AppHandle, state: State<'_, AppState>, suggested: String) -> CommandResult<Option<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    let mut dialog = app.dialog().file().set_title("Save R Script").add_filter("R script", &["R"]).set_file_name(&suggested);
+    // The filter follows the kind of file being saved, so a new Quarto or
+    // R Markdown document keeps its extension.
+    let (title, label, extension) = match Path::new(&suggested).extension().and_then(|ext| ext.to_str()) {
+        Some("qmd") => ("Save Quarto Document", "Quarto document", "qmd"),
+        Some("Rmd") | Some("rmd") => ("Save R Markdown Document", "R Markdown document", "Rmd"),
+        _ => ("Save R Script", "R script", "R"),
+    };
+    let mut dialog = app.dialog().file().set_title(title).add_filter(label, &[extension]).set_file_name(&suggested);
     if let Some(documents) = dirs::document_dir() {
         dialog = dialog.set_directory(documents);
     }

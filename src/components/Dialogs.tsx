@@ -3,7 +3,8 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { chooseDataFile, chooseProjectFolder, chooseR, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings } from "../lib/app";
+import { chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings } from "../lib/app";
+import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
 import { keyLabel, searchCommands, visibleCommands } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, useStore } from "../lib/store";
@@ -76,6 +77,7 @@ export function Dialogs() {
       {dialog === "chooseR" && <ChooseRDialog />}
       {dialog === "install" && <InstallDialog />}
       {dialog === "newProject" && <NewProjectDialog />}
+      {dialog === "newDocument" && <NewDocumentDialog />}
       {dialog === "exportPlot" && <ExportPlotDialog />}
       {dialog === "importData" && <ImportDataDialog />}
       {dialog === "assistantSetup" && <AssistantSetupDialog />}
@@ -543,6 +545,98 @@ function NewProjectDialog() {
           Create project
         </button>
       </div>
+    </Modal>
+  );
+}
+
+const DOCUMENT_KINDS: { value: DocumentKind; label: string; note: string }[] = [
+  { value: "quarto", label: "Quarto", note: "The newer format. Makes PDFs without LaTeX, and does books, slides, and websites too." },
+  { value: "rmarkdown", label: "R Markdown", note: "The long standing format, read by many courses and journals. A .Rmd file." },
+];
+
+const DOCUMENT_FORMATS: { value: DocumentFormat; label: string; note: string }[] = [
+  { value: "html", label: "Web page", note: "HTML, previewed beside the code" },
+  { value: "word", label: "Word", note: "A .docx file to edit or send" },
+  { value: "pdf", label: "PDF", note: "For printing and submitting" },
+];
+
+/**
+ * A new document starts with a header and two example chunks, so it
+ * renders on the first press and shows where prose and code go, rather
+ * than opening as an empty page (Carroll and Rosson 1987). Only three
+ * choices are asked, each with a default, since everything else can
+ * change later in the header.
+ */
+function NewDocumentDialog() {
+  const [kind, setKind] = useState<DocumentKind>("quarto");
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [format, setFormat] = useState<DocumentFormat>("html");
+  const pdfNote = kind === "rmarkdown" && format === "pdf" ? "R Markdown makes PDFs with LaTeX, a large separate install. Render as PDF from the Render menu makes one without it, using Quarto." : "";
+  return (
+    <Modal title="New document" onClose={close} wide>
+      <form
+        className="dialog-form"
+        aria-label="New document"
+        onSubmit={(event) => {
+          event.preventDefault();
+          createDocument(kind, title, author, format);
+        }}
+      >
+        <div className="dialog-body new-project">
+          <p className="hint">A document mixes writing with R code. When it renders, each chunk of code runs and its results appear in the finished report.</p>
+          <fieldset>
+            <legend>Kind</legend>
+            <div className="template-grid two">
+              {DOCUMENT_KINDS.map((item) => (
+                <label key={item.value} className={`template ${kind === item.value ? "is-on" : ""}`}>
+                  <span className="template-top">
+                    <span className="template-icon" aria-hidden="true">
+                      <ReportIcon size={20} />
+                    </span>
+                    <input type="radio" name="document-kind" checked={kind === item.value} onChange={() => setKind(item.value)} />
+                  </span>
+                  <strong>{item.label}</strong>
+                  <span className="hint">{item.note}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="field-row">
+            <label className="field">
+              Title
+              <input type="text" value={title} data-autofocus onChange={(event) => setTitle(event.target.value)} placeholder="Penguin measurements" />
+            </label>
+            <label className="field">
+              Author <span className="hint">optional</span>
+              <input type="text" value={author} onChange={(event) => setAuthor(event.target.value)} />
+            </label>
+          </div>
+          <fieldset>
+            <legend>Renders to</legend>
+            <div className="choices row">
+              {DOCUMENT_FORMATS.map((item) => (
+                <Radio key={item.value} name="document-format" value={item.value} current={format} onChange={setFormat}>
+                  <span>
+                    <strong>{item.label}</strong>
+                    <span className="hint">{item.note}</span>
+                  </span>
+                </Radio>
+              ))}
+            </div>
+            {pdfNote && <p className="hint">{pdfNote}</p>}
+          </fieldset>
+        </div>
+        <div className="dialog-foot">
+          <span className="hint">Saved as {documentFileName(kind, title)} when you first save or render it.</span>
+          <button type="button" className="button" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" className="button primary">
+            Create document
+          </button>
+        </div>
+      </form>
     </Modal>
   );
 }

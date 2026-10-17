@@ -431,6 +431,49 @@ state is restored afterward, so exporting never changes the workspace or
 later results. When the code uses random numbers without setting a seed,
 the dialog says plainly that the exported plot will show a new sample.
 
+### Run as a split button, set per file
+
+Run used to be one button for one action, Run line. Running a chunk or a
+whole file meant knowing a shortcut or opening a menu. Run is now a split
+button: the button runs the usual thing, and the arrow beside it lists
+every way to run, each with its shortcut shown, so the menu teaches the
+keys as it is used (Lane et al. 2005).
+
+What the button runs depends on the file. A script runs a line, the step
+people take most while working through code. A document runs a chunk,
+its natural unit. The person can change this for any one file from the
+same menu, so a script that always runs top to bottom can carry a Run
+file button. The choice is the person's, set in plain view, never
+inferred: adaptable menus, which people arrange themselves, were faster
+and better liked than adaptive ones that rearrange on their own
+(Findlater and McGrenere 2004). The button always names what it will do,
+"Run line", "Run chunk", or "Run file", so the default is never a hidden
+mode.
+
+In a script, a chunk is a section: the code under a comment such as
+"# Clean ----", the convention RStudio already uses for its outline. A
+script with no sections runs whole.
+
+### Writing R Markdown and Quarto
+
+A document mixes prose and code, and the editor now treats it that way.
+Prose is highlighted as Markdown, with headings set by weight and size
+rather than color, and code inside each R chunk is highlighted as R. Each
+chunk sits on a tinted band with a rule down its left side, so the two
+kinds of text read as separate regions at a glance (Palmer 1992), and
+its header carries a Run chunk button. Running a line, a chunk, or the
+whole document sends only R code: the header, the prose, and chunks in
+other languages are left out, and every result still lands under the line
+that made it. A cursor in prose says that the line is text rather than
+reaching ahead to the next chunk.
+
+New document asks three questions, Quarto or R Markdown, a title and
+author, and the format, each with a default, and starts the file with a
+header and two example chunks. A newcomer gets something that renders on
+the first press and shows where writing and code go, rather than an
+empty page (Carroll and Rosson 1987). Quarto is the suggested kind
+because its PDF needs no LaTeX.
+
 ### Reports rendered beside the code
 
 A report renders in a fresh R of its own, not in the console's session, as
@@ -585,6 +628,10 @@ in Computer Science Education* (pp. 177-210). ACM.
 Becker, B. A., Glanville, G., Iwashima, R., McDonnell, C., Goslin, K., and
 Mooney, C. (2016). Effective compiler error message enhancement for novice <!-- standards: title of a cited work -->
 programming students. *Computer Science Education, 26*(2-3), 148-175.
+
+Carroll, J. M., and Rosson, M. B. (1987). Paradox of the active user. In
+J. M. Carroll (Ed.), *Interfacing Thought: Cognitive Aspects of
+Human-Computer Interaction* (pp. 80-111). MIT Press.
 
 Chattopadhyay, S., Prasad, I., Henley, A. Z., Sarma, A., and Barik, T.
 (2020). What's wrong with computational notebooks? Pain points, needs, and

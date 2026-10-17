@@ -5,17 +5,17 @@
 // work rather than the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, closeTab, folderOf, newFile, openDialog, restartR, runLine, sessionLabel, sessionName, setOutputLayout, shortPath, showSessionTab, stop, toggleLive, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, stop, toggleLive, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
 import { isShinyApp, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
-import type { OutputLayout, ResultStyle } from "../lib/types";
+import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
 import { Console } from "./Console";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { AppWindowIcon, ChevronIcon, CloseIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
+import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
 import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 
@@ -151,13 +151,11 @@ function Popover({ label, children, className = "" }: { label: string; children:
 }
 
 /**
- * R's state in a few words, as a button. It opens the details that used to
- * take up room on screen all the time: the working folder, Restart R, and
- * the version in use.
+ * R's state in a few words, as a button that opens the working folder,
+ * Restart R, and the version in use. Each project and each script on its
+ * own has its own R, so the name of the one on show sits beside its
+ * status, and the menu lists the others to switch to.
  */
-/** The R of the tab in front, and every other R that is running. Each
- * project and each script on its own has its own R, so the name of the
- * one on show sits beside its status, and the menu lists the rest. */
 function RStatus() {
   const r = useStore((state) => state.r);
   const active = useStore((state) => state.activeSession);
@@ -386,10 +384,35 @@ function RunAppButton() {
   );
 }
 
-/** Run and Stop share one place. While R works the button becomes Stop,
- * so stopping never means hunting for a second, smaller control. */
+// What each Run choice is called, and its shortcut.
+const SCOPES: { scope: RunScope; keys: string }[] = [
+  { scope: "line", keys: "⌘↩" },
+  { scope: "chunk", keys: "⌥⌘C" },
+  { scope: "file", keys: "⇧⌘↩" },
+];
+
+/** The name of a Run choice, for a file. A script's chunk is its section. */
+function scopeName(scope: RunScope, path: string | null) {
+  if (scope === "line") return "Run line";
+  if (scope === "file") return "Run file";
+  return chunkWord(path) === "chunk" ? "Run chunk" : "Run section";
+}
+
+/**
+ * Run, as a split button. The button runs what the file's default says:
+ * a line in a script and a chunk in a document, unless the person chose
+ * otherwise for that file. The arrow lists every way to run, each with
+ * its shortcut, and sets the default for this file. The choice is made by
+ * the person, never inferred, since menus that rearrange themselves are
+ * slower and less liked than ones people set themselves (Findlater and
+ * McGrenere 2004). While R works, the button becomes Stop, so stopping
+ * never means hunting for a second, smaller control.
+ */
 function RunButton() {
   const busy = useStore((state) => state.r.status === "busy");
+  const active = useStore((state) => state.active);
+  const scope = useStore((state) => runScopeFor(state.active));
+  const { open, setOpen, box } = usePopover();
   if (busy) {
     return (
       <button type="button" className="button run-button is-stop" onClick={stop} title={`Stop, ${keyLabel("⌘.")}`}>
@@ -397,9 +420,61 @@ function RunButton() {
       </button>
     );
   }
+  const file = active && !active.startsWith("data:") ? active : null;
+  const keys = SCOPES.find((item) => item.scope === scope)?.keys ?? "⌘↩";
   return (
-    <button type="button" className="button primary run-button" onClick={runLine} title={`Run the line or selection, ${keyLabel("⌘↩")}`}>
-      <PlayIcon size={12} /> Run line
-    </button>
+    <div className="popover-anchor split-button run-split" ref={box}>
+      <button type="button" className="button primary run-button" onClick={runDefault} title={`${scopeName(scope, file)}, ${keyLabel(keys)}`}>
+        <PlayIcon size={12} /> {scopeName(scope, file)}
+      </button>
+      <button type="button" className="button primary split-arrow" aria-label="More ways to run" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronIcon size={12} open />
+      </button>
+      {open && (
+        <Popover label="More ways to run" className="run-menu">
+          {SCOPES.map((item, index) => (
+            <button
+              key={item.scope}
+              type="button"
+              role="menuitem"
+              autoFocus={index === 0}
+              onClick={() => {
+                setOpen(false);
+                if (item.scope === "file") runFile();
+                else if (item.scope === "chunk") runChunk();
+                else runLine();
+              }}
+            >
+              <PlayIcon size={11} />
+              <span>{scopeName(item.scope, file)}</span>
+              <kbd>{keyLabel(item.keys)}</kbd>
+            </button>
+          ))}
+          <button type="button" role="menuitem" onClick={() => (setOpen(false), runFile(true))}>
+            <span className="menu-check" aria-hidden="true" />
+            <span>Run to the cursor</span>
+            <kbd>{keyLabel("⌥⌘B")}</kbd>
+          </button>
+          {file && (
+            <>
+              <hr />
+              <p className="popover-heading" id="run-default-heading">
+                The Run button, for {baseName(file)}
+              </p>
+              <div role="group" aria-labelledby="run-default-heading">
+                {SCOPES.map((item) => (
+                  <button key={item.scope} type="button" role="menuitemradio" aria-checked={scope === item.scope} onClick={() => (setOpen(false), setRunScope(file, item.scope))}>
+                    <span className="menu-check" aria-hidden="true">
+                      {scope === item.scope && <CheckIcon size={12} />}
+                    </span>
+                    <span>{scopeName(item.scope, file)}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </Popover>
+      )}
+    </div>
   );
 }

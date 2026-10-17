@@ -66,7 +66,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "exportPlot" | "importData" | "assistantSetup";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "exportPlot" | "importData" | "assistantSetup";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** The tabs of the right column's two panes, as in RStudio. */
@@ -227,6 +227,7 @@ export const defaultSettings: Settings = {
   copyResults: true,
   assistantRoute: "",
   assistantModel: "",
+  runDefaults: {},
 };
 
 const initial: State = {

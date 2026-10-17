@@ -9,6 +9,7 @@
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, toggleLineComment } from "@codemirror/commands";
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
+import { markdown } from "@codemirror/lang-markdown";
 import { r } from "@codemirror/legacy-modes/mode/r";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type TransactionSpec } from "@codemirror/state";
@@ -28,6 +29,7 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { rCompletion } from "./completion";
+import { chunksOf, isDocument } from "./chunks";
 import { maskText } from "./errors";
 
 // The R mode tags a function call as a plain variable. Looking ahead for an
@@ -51,7 +53,23 @@ export const highlight = HighlightStyle.define([
   { tag: [tags.number, tags.atom, tags.bool], color: "var(--number)" },
   { tag: [tags.function(tags.variableName), tags.standard(tags.variableName)], color: "var(--function)" },
   { tag: tags.operator, color: "var(--keyword)" },
+  // A document's prose: headings stand out by weight and size rather than
+  // color, so they read as structure, and the fences and markup recede.
+  { tag: tags.heading1, fontWeight: "700", fontSize: "1.18em" },
+  { tag: tags.heading2, fontWeight: "700", fontSize: "1.1em" },
+  { tag: [tags.heading3, tags.heading4, tags.heading5, tags.heading6], fontWeight: "700" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strong, fontWeight: "700" },
+  { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], color: "var(--comment)" },
+  { tag: [tags.link, tags.url], color: "var(--function)" },
 ]);
+
+/** R Markdown and Quarto: Markdown prose, with R highlighted inside each
+ * {r} chunk. Chunks in other languages are left plain. */
+const documentLanguage = () =>
+  markdown({
+    codeLanguages: (info) => (/^\{?\s*r\b/i.test(info) ? StreamLanguage.define(rMode) : null),
+  });
 
 /** R as CodeMirror understands it, shared by the editor and the console. */
 export const rLanguage = () => StreamLanguage.define(rMode);
@@ -383,9 +401,17 @@ const visibleWidth = ViewPlugin.fromClass(
 );
 
 /** Callbacks the editor needs from the rest of the app. */
-// What the editor tells the app: edits, cursor moves, and run shortcuts.
-type Hooks = { onChange: (path: string) => void; onCursor: (path: string) => void; runLine: () => void; runFile: () => void; bindRunKeys: boolean };
-let hooks: Hooks = { onChange: () => {}, onCursor: () => {}, runLine: () => {}, runFile: () => {}, bindRunKeys: true };
+// What the editor tells the app: edits, cursor moves, run shortcuts, and
+// presses on a chunk's Run button.
+type Hooks = {
+  onChange: (path: string) => void;
+  onCursor: (path: string) => void;
+  runLine: () => void;
+  runFile: () => void;
+  runChunkAt: (path: string, line: number) => void;
+  bindRunKeys: boolean;
+};
+let hooks: Hooks = { onChange: () => {}, onCursor: () => {}, runLine: () => {}, runFile: () => {}, runChunkAt: () => {}, bindRunKeys: true };
 export function setEditorHooks(next: Hooks) {
   hooks = next;
 }
@@ -397,10 +423,81 @@ const saved = new Map<string, Text>();
 let view: EditorView | null = null;
 let shown: string | null = null;
 
+/** The Run button on a chunk's header. It is for pointers: keyboard users
+ * run the chunk with Option Command C, so the button stays out of the Tab
+ * order inside the text. */
+class ChunkRunWidget extends WidgetType {
+  constructor(
+    readonly path: string,
+    readonly label: string,
+    readonly runnable: boolean,
+  ) {
+    super();
+  }
+  eq(other: ChunkRunWidget) {
+    return other.label === this.label && other.runnable === this.runnable && other.path === this.path;
+  }
+  toDOM(view: EditorView) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-chunk-run";
+    button.tabIndex = -1;
+    button.textContent = this.runnable ? "Run chunk" : "Runs when rendered";
+    button.disabled = !this.runnable;
+    button.setAttribute("aria-hidden", "true");
+    button.title = this.runnable ? `Run ${this.label ? `the chunk named ${this.label}` : "this chunk"}` : "Only R chunks run here. Other languages run when the document renders.";
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      const at = view.posAtDOM(button);
+      hooks.runChunkAt(this.path, view.state.doc.lineAt(at).number - 1);
+    });
+    return button;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+/**
+ * Sets a document's chunks apart from its prose: chunk lines get a tinted
+ * band with a rule at the left, so code and prose read as two kinds of
+ * region at a glance (Palmer 1992, common region), and each chunk's
+ * header gets a Run button.
+ */
+const chunkBands = (path: string) =>
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = this.build(view);
+      }
+      update(update: ViewUpdate) {
+        if (update.docChanged) this.decorations = this.build(update.view);
+      }
+      build(view: EditorView): DecorationSet {
+        const { doc } = view.state;
+        const ranges: ReturnType<Decoration["range"]>[] = [];
+        for (const chunk of chunksOf(doc.toString())) {
+          for (let line = chunk.fence; line <= chunk.close && line < doc.lines; line += 1) {
+            const classes = ["cm-chunk"];
+            if (line === chunk.fence) classes.push("cm-chunk-fence", "cm-chunk-first");
+            if (line === chunk.close) classes.push("cm-chunk-last");
+            ranges.push(Decoration.line({ class: classes.join(" ") }).range(doc.line(line + 1).from));
+          }
+          const header = doc.line(chunk.fence + 1);
+          ranges.push(Decoration.widget({ widget: new ChunkRunWidget(path, chunk.label, chunk.engine === "r"), side: 1 }).range(header.to));
+        }
+        return Decoration.set(ranges, true);
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+
 /** Everything a document needs: line numbers, history, search, brackets,
  * the R language, colors, output cards, and keys. */
 function extensions(path: string): Extension[] {
-  const isR = /\.(R|r|Rprofile|qmd|Rmd|rmd)$/.test(path) || path.startsWith("untitled:");
+  const isDoc = isDocument(path);
+  const isR = !isDoc && (/\.(R|r|Rprofile)$/.test(path) || /^untitled:\d+$/.test(path));
   // In the desktop app the menu bar owns Command Return, so binding it here
   // too would run the line twice on some systems.
   const runKeys = hooks.bindRunKeys
@@ -424,6 +521,7 @@ function extensions(path: string): Extension[] {
     highlightSelectionMatches(),
     search({ top: true }),
     isR ? StreamLanguage.define(rMode) : [],
+    isDoc ? [documentLanguage(), chunkBands(path)] : [],
     syntaxHighlighting(highlight),
     copyWithResults,
     visibleWidth,

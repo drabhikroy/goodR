@@ -15,6 +15,9 @@ export type OutputLayout = "inline" | "side" | "stacked" | "console";
 export type ResultStyle = "cards" | "plain";
 export type CodeFont = "dm-mono" | "jetbrains-mono" | "ibm-plex-mono" | "fira-code" | "source-code-pro" | "system";
 export type LineSpacing = "compact" | "normal" | "relaxed";
+/** What the Run button runs: the line or selection, the chunk or section
+ * the cursor is in, or the whole file. */
+export type RunScope = "line" | "chunk" | "file";
 
 export type Settings = {
   rHome: string;
@@ -52,6 +55,9 @@ export type Settings = {
   /** Which Ollama the assistant uses, or empty before it is set up. */
   assistantRoute: "" | "system" | "private";
   assistantModel: string;
+  /** What the Run button does for a file, by path, when the person chose
+   * a default for it. */
+  runDefaults: Record<string, RunScope>;
 };
 
 export type AppInfo = { name: string; version: string; arkVersion: string; platform: string; git: boolean };

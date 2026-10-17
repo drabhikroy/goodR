@@ -17,6 +17,9 @@ export type Command = {
 export const COMMANDS: Command[] = [
   { id: "run.line", title: "Run line or selection", section: "Run", keys: "⌘↩", combo: "Mod+Enter" },
   { id: "run.file", title: "Run file", section: "Run", keys: "⇧⌘↩", combo: "Shift+Mod+Enter" },
+  // Option Command C is RStudio's Run Current Chunk. In a script it runs
+  // the section the cursor is in.
+  { id: "run.chunk", title: "Run chunk or section", section: "Run", keys: "⌥⌘C", combo: "Alt+Mod+c" },
   { id: "run.toHere", title: "Run to here", section: "Run", keys: "⌥⌘B", combo: "Alt+Mod+b", advanced: true },
   { id: "run.stop", title: "Stop", section: "Run", keys: "⌘.", combo: "Mod+." },
   { id: "run.restart", title: "Restart R", section: "Run", keys: "⇧⌘0", combo: "Shift+Mod+0" },
@@ -35,6 +38,7 @@ export const COMMANDS: Command[] = [
   { id: "app.stop", title: "Stop Shiny app", section: "Run" },
   { id: "app.open", title: "Open Shiny app in the browser", section: "Run", advanced: true },
   { id: "file.new", title: "New script", section: "File", keys: "⌘N", combo: "Mod+n" },
+  { id: "file.newDocument", title: "New Quarto or R Markdown document", section: "File", keys: "⌥⌘N", combo: "Alt+Mod+n" },
   { id: "file.open", title: "Open script", section: "File", keys: "⌘O", combo: "Mod+o" },
   { id: "project.new", title: "New project", section: "File", keys: "⇧⌘N", combo: "Shift+Mod+n" },
   { id: "project.open", title: "Open project", section: "File", keys: "⇧⌘O", combo: "Shift+Mod+o" },
@@ -73,6 +77,8 @@ export const COMMANDS: Command[] = [
   { id: "edit.pipe", title: "Insert pipe", section: "Edit", keys: "⇧⌘M", combo: "Shift+Mod+m" },
   { id: "edit.assign", title: "Insert assignment", section: "Edit", keys: "⌥−", combo: "Alt+-" },
   { id: "edit.section", title: "Insert section", section: "Edit", keys: "⇧⌘R", combo: "Shift+Mod+r" },
+  // Option Command I is RStudio's Insert Chunk.
+  { id: "edit.chunk", title: "Insert chunk", section: "Edit", keys: "⌥⌘I", combo: "Alt+Mod+i" },
   { id: "help.atCursor", title: "R help for the name at the cursor", section: "Help", keys: "F1", combo: "F1" },
   { id: "data.import", title: "Import data", section: "File" },
   { id: "app.settings", title: "Settings", section: "App", keys: "⌘,", combo: "Mod+," },

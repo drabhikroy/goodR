@@ -252,6 +252,7 @@ export function createMockBackend(): Backend {
     copyResults: true,
     assistantRoute: "",
     assistantModel: "",
+    runDefaults: {},
   };
     // Listeners for R events and menu clicks, as the real backend has.
   const listeners = new Set<(session: string, generation: number, event: REvent) => void>();
