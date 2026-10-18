@@ -4,7 +4,9 @@ import { init, runCommand } from "./lib/app";
 import { backend } from "./lib/backend";
 import { COMMANDS, matchesCombo } from "./lib/commands";
 import { Dialogs } from "./components/Dialogs";
+import { HelpScreen } from "./components/HelpScreen";
 import { OpeningScreen } from "./components/OpeningScreen";
+import { Tour } from "./components/Tour";
 import { Workspace } from "./components/Workspace";
 
 let started = false;
@@ -18,6 +20,8 @@ export function App() {
   // from it returns to the workspace exactly as it was.
   const hasFiles = useStore((state) => state.tabs.length > 0 || state.project !== null);
   const showStart = useStore((state) => state.ui.showStart);
+  // Help shows over either screen the same way, closing nothing.
+  const showHelp = useStore((state) => state.ui.showHelp);
 
   useEffect(() => {
     // React runs effects twice in development. Starting twice would open
@@ -71,7 +75,8 @@ export function App() {
   if (!loaded) return <div className="splash" aria-busy="true" />;
   return (
     <>
-      <div className="window">{hasFiles && !showStart ? <Workspace /> : <OpeningScreen />}</div>
+      <div className="window">{showHelp ? <HelpScreen /> : hasFiles && !showStart ? <Workspace /> : <OpeningScreen />}</div>
+      {!showHelp && <Tour />}
       <DropOverlay />
       <Dialogs />
       <Notice />

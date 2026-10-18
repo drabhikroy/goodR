@@ -40,6 +40,9 @@ export interface Backend {
    * here can be passed to createProject. */
   chooseProjectFolder(existing: boolean): Promise<string | null>;
   createProject(parent: string, name: string, template: ProjectTemplate, git: boolean): Promise<ProjectInfo>;
+  /** Copies the example project into the Documents folder, restoring any
+   * deleted file and keeping changed ones, and opens it. */
+  openExamples(): Promise<ProjectInfo>;
   readText(path: string): Promise<string>;
   writeText(path: string, contents: string): Promise<void>;
   savePlot(data: string, suggested: string): Promise<string | null>;
@@ -160,6 +163,7 @@ async function tauriBackend(): Promise<Backend> {
     forgetProject: (file) => invoke("forget_project", { file }),
     chooseProjectFolder: (existing) => invoke("choose_project_folder", { existing }),
     createProject: (parent, name, template, git) => invoke("create_project", { parent, name, template, git }),
+    openExamples: () => invoke("open_examples"),
     readText: (path) => invoke("read_text", { path }),
     writeText: (path, contents) => invoke("write_text", { path, contents }),
     savePlot: (data, suggested) => invoke("save_plot", { data, suggested }),

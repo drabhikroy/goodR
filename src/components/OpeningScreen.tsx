@@ -20,11 +20,14 @@ import {
   hideStartScreen,
   newFile,
   openDialog,
+  openExamples,
   openRecent,
   openRecentProject,
   openUrl,
   rescanR,
   shortPath,
+  showHelpScreen,
+  startTour,
 } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
@@ -81,6 +84,9 @@ export function OpeningScreen() {
           )}
         </div>
         <div className="opening-bar-end">
+          <button type="button" className="button quiet" onClick={showHelpScreen}>
+            Help
+          </button>
           <button type="button" className="button quiet" onClick={() => openDialog("about")}>
             About
           </button>
@@ -98,7 +104,7 @@ export function OpeningScreen() {
             Good For?
           </h1>
           <p className="tagline">Absolutely everything.</p>
-          <p className="lede">Write a line of R and its result appears right beneath it, as one card: your code, then what it made.</p>
+          <p className="lede">Write R on the left. Everything it makes, values, tables, and plots, lands on the canvas beside it, each linked to the line that made it.</p>
           <div className="start-actions">
             <button type="button" className="start primary" onClick={() => openDialog("newProject")}>
               <PlusIcon size={18} />
@@ -129,6 +135,22 @@ export function OpeningScreen() {
           <RLine />
         </section>
         <section className="opening-recents" aria-label="Recent work">
+          {/* New to the app, or to R: a ready made project to try things in,
+              and a short tour of the workspace over it. */}
+          <div className="examples-card">
+            <div>
+              <h2>Try it with examples</h2>
+              <p className="muted">Seven short scripts and documents that run on a fresh R: plots, data, a model, errors explained, a report, and an app.</p>
+            </div>
+            <div className="examples-actions">
+              <button type="button" className="button" onClick={openExamples}>
+                Open the examples
+              </button>
+              <button type="button" className="button quiet" onClick={startTour}>
+                Take the tour
+              </button>
+            </div>
+          </div>
           {projects.length > 0 && (
             <div className="recent-block">
               <h2>Projects</h2>

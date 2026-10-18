@@ -1,7 +1,7 @@
 # Design rationale
 
 This page records why the interface looks and behaves the way it does, and
-which evidence each decision rests on. It covers the seventh design. The
+which evidence each decision rests on. It covers the eighth design. The
 second replaced folder access with individual scripts and cleared the
 workspace of clutter; the third brought projects back without folder
 access, added the data viewer and plot export, and had R ready the moment
@@ -21,7 +21,12 @@ the layout was the problem: each project gets its own R, the right
 column becomes a side panel of named tabs whose first view keeps the
 objects and the plots on show together, the
 document gets its own bar of actions, and Run becomes a split button
-that knows chunks and sections.
+that knows chunks and sections. The eighth stops arranging the window as
+RStudio does at all. Its four panes become two surfaces, the script and a
+canvas beside it where everything R makes lands, with the R prompt at the
+canvas's foot and everything else as sheets that slide over it. It adds
+a help page written around people's questions, a short tour, and a
+project of examples to try things in.
 
 ## What changed and why
 
@@ -157,11 +162,11 @@ the same need in data work: people want output beside the code that made it,
 and lose track when the two drift apart (Kery et al. 2018; Rule, Tabard, and
 Hollan 2018; Chattopadhyay et al. 2020). Lau et al. (2020) map the space of
 notebook designs and treat where output appears as a core choice, which is
-why the app offers four placements rather than one. The fourth, In the
-console, is the traditional one: results print in the console under an
-echo of the code, as in R itself. The script still shows a check beside
-each line that ran and underlines the part of a line that failed, so the
-link between code and outcome is kept even there.
+why the app offers two placements rather than one: in the canvas, beside
+the script, each result a card that names and links to its line, or
+under each line of the script itself. Either way the script shows a check
+beside each line that ran and underlines the part of a line that failed,
+so the link between code and outcome is kept.
 
 The second design removed the frames around results to cut clutter, and in
 use it went too far: code and output ran together, and one statement's
@@ -392,6 +397,46 @@ commands, which puts it beside the record it comes from and takes a view
 out of the panel. A button at the end of the title bar shows or hides the
 whole panel, since the rail had been the way back to it.
 
+### Two surfaces: the script and the canvas
+
+The side panel above was the seventh design's last version, and it was
+still judged to look like RStudio, rightly. Tabs for views, a drawer for
+the console, and a list of objects are RStudio's four panes in a new
+arrangement, and they keep RStudio's real cost: what R says is split
+across places. A value prints in the console, its plot appears in another
+pane, the object it made in a third, and the person connects them. The
+eighth design was chosen from three sketches put to the person who
+reported the problem, a canvas beside the script, a single notebook
+across the window, and a stage showing one result at a time, and is the
+first of them.
+
+The window now has two surfaces. The script is on the left. The canvas
+on the right is one feed of everything R makes, in the order it was
+made, newest at the bottom: a result from the script is a card that
+names its line and lights it up when pointed at, a plot fills the card's
+width, and a command typed at the prompt is a card with what it printed.
+Placing related material together rather than apart helps people
+connect it (Ginns 2006), and a single chronological record is what
+notebook users rebuild by hand when output is scattered (Kery et al.
+2018). Plots are drawn at the canvas's width, so their text is readable
+where they land, and every earlier plot is a scroll above.
+
+The R prompt is a box at the foot of the canvas, the way a message is
+typed at the bottom of a chat, so what it runs appears directly above
+it, in the same feed as results from the script, rather than in a
+separate drawer. The objects in R sit as chips along the canvas's top,
+always in view without a pane of their own. R help, Packages, History,
+the assistant, and a rendered report or a running app are sheets that
+slide over the canvas from buttons beside the chips and close back to
+it. Running code brings the feed back from under a sheet, so a result is
+never hidden behind one, except a report or an app, which people watch
+while they work. A search field in the title bar opens the command
+palette, which now also looks names up in R's help, so one field finds
+both what to do and what a function means. Results under each line of the
+script remain a choice in the Results menu, for people who prefer them
+there, and the former placements beside, below, and in the console are
+folded into the canvas, which serves all three purposes.
+
 The title bar and the document were also pulled apart. The sixth design
 put the tabs, the section menu, R's status, the Results menu, Render, and
 Run in one row, all of equal weight. The seventh keeps the title bar for
@@ -421,7 +466,7 @@ alone.
 
 ### Completion, help, and packages from R itself
 
-The typing box in the console is now a small code editor, so typed R is
+The typing box at the R prompt is a small code editor, so typed R is
 colored as in the script and brackets match. In both places, suggestions
 come from the completion engine R ships for its own console, the one
 RStudio builds on, so they know the objects in the session, a function's
@@ -429,13 +474,13 @@ arguments inside its parentheses, and a data frame's columns after a dollar
 sign. They appear after three characters, as in RStudio, and Tab asks at
 any point or takes the highlighted suggestion.
 
-Help pages are R's own. Typing ?mean in the console, searching in the Help
-pane, or pressing F1 shows the page in the pane, and links between pages
-open there too. The HTML that R produces is rebuilt from an allowlist of
+Help pages are R's own. Typing ?mean at the prompt, searching in the
+title bar or the R help sheet, or pressing F1 shows the page in the sheet,
+and links between pages open there too. The HTML that R produces is rebuilt from an allowlist of
 plain tags before it is shown, so a package's help can never run code or
 reach the network. A side effect is that help follows the app's text size
-and appearance. The Packages pane lists what is installed, and attaching
-or detaching a package runs the matching line in the console, where it can
+and appearance. The Packages sheet lists what is installed, and attaching
+or detaching a package runs the matching line at the prompt, where it can
 be seen and copied.
 
 ### Importing data
@@ -445,7 +490,7 @@ as R reads them, adjust the separator, decimal mark, missing value markers,
 rows to skip, or the sheet of a workbook, and see the exact code before it
 runs. For a text file, R reads the first lines and the dialog guesses the
 separator and decimal mark, so a semicolon file saved by a European
-spreadsheet previews correctly at once. The code runs in the console and,
+spreadsheet previews correctly at once. The code runs at the prompt and,
 by default, is also added to the script, because an analysis that records
 how its data was read can be run again from the top (Sandve et al. 2013).
 The app itself still never opens a data file; R does.
@@ -474,16 +519,34 @@ person wanted to begin. When a project then opens, an R that has not run
 anything yet moves into the project folder instead of restarting, so the
 person never sees R start twice.
 
-### The console as a drawer
+### Help, a tour, and examples
 
-The second design folded the console to one line. In use the input was too
-small to write a multi-line statement in comfortably. The console is now a
-drawer under the editor whose height the person sets by dragging its edge,
-or by focusing the edge and pressing the arrow keys, and the height is
-remembered. The typing box has an edge of its own, so it can be made as
-tall as a long statement needs.
-The edge is a standard separator with its value exposed, so screen readers
-announce the height as it changes.
+People starting with software want to do something real with it rather
+than read about it first (Carroll and Rosson 1987), so help here leads
+with two actions. Open the examples copies a small project into the
+Documents folder and opens it: first steps, data frames, plots, a model,
+errors made on purpose to show how they are explained, a Quarto report,
+an R Markdown notebook, a Shiny app, and a data file to import. Every
+example runs on a fresh R with no extra packages, apart from the app,
+which offers to install shiny. Opening them again restores any file that
+was deleted and keeps every change, so they can be edited freely.
+
+Take the tour opens the examples and steps through the workspace in seven
+short cards in a corner, naming what is on screen while the workspace
+stays in full view and usable behind it, so each step can be tried as it
+is read. A spotlight that cuts out parts of the screen was not used,
+since it must know where each part sits and breaks with the layout
+changes it is meant to explain. The tour runs only when asked for.
+
+The help page itself is written around the questions people have while
+they work, how to run code, where results go, which R a script runs in,
+what to do when something fails, rather than around the names of menus.
+Its topics sit in a grid of cards, each with a short hint, and one opens
+at a time below the grid, so the page never becomes one long scroll and
+moving between topics needs no going back. The keyboard shortcuts topic
+is built from the same command list as the menus and the palette, so it
+cannot fall out of step with them. Help shows over the workspace without
+closing anything, as Home does.
 
 ### Seeing data
 
@@ -720,16 +783,21 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
   the pane simple and leaves no app running unnoticed. People building two
   apps that talk to each other would need more, and how common that is
   among the people this app is for is not known.
-- The Workspace view keeps the objects and plots together, and gives
-  help pages and reports a view of their own, so a help page and a plot
-  are not on screen together. Whether people miss that, and whether a
-  long list of objects should take more of the panel than a third, is
-  open.
+- The canvas puts every result in one feed, which is easy to follow
+  while working but long after a big run. Whether people want to filter
+  it, to plots only for example, or pin a result in place while the feed
+  moves on, is open. A help page and a plot are also not on screen
+  together, since R help is a sheet over the canvas.
+- The sheet buttons on the canvas are icons with names on pointing and
+  for screen readers, not words, to leave the bar for the objects.
+  Labeled icons are found faster than bare ones (Wiedenbeck 1999), so
+  whether these five are learned quickly enough is worth watching.
 - The first run of the built app, by someone who was not its author,
   found the problems corrected above within minutes: a plot that
   could fill the window, an inspector that could crowd out the script,
-  no way back to the opening screen without closing everything, and a
-  right side that hid plots behind a rail of tabs. That
+  no way back to the opening screen without closing everything, a
+  right side that hid plots behind a rail of tabs, and, after that was
+  fixed, a layout that still looked like RStudio. That
   is a sample of one, not a study, and it argues for more of exactly this
   before the next design rather than less. A short usability study with
   new and experienced R users, observed while

@@ -1,0 +1,26 @@
+---
+title: "Air quality in New York, 1973"
+format: html
+---
+
+## About this report
+
+This is a Quarto document. Its R code sits in chunks, the shaded blocks
+below. Run a chunk with the button on its header, or render the whole
+report with Render above the document. The finished report opens beside
+the code.
+
+## The data
+
+```{r}
+summary(airquality$Temp)
+```
+
+## Temperature by month
+
+```{r}
+boxplot(Temp ~ Month, data = airquality, col = "#1F5F8B",
+        names = month.abb[5:9], xlab = "", ylab = "Degrees Fahrenheit")
+```
+
+Temperatures rise from May to a peak in July and August.

@@ -250,9 +250,26 @@ function Feed() {
     return live.has(group.blockId) && block && !(block.status === "ok" && block.items.length === 0 && !block.paused);
   });
 
+  const hasResults = groups.some((group) => group.type !== "note");
+
   useLayoutEffect(() => {
     if (stuck.current && box.current) box.current.scrollTop = box.current.scrollHeight;
   });
+
+  // Plots and long output settle after the first paint, as images load and
+  // text streams in, and the feed itself gets shorter when the row of
+  // object chips above it wraps. Either way it keeps to its bottom, for as
+  // long as the reader has not scrolled up.
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!content.current || !box.current) return;
+    const observer = new ResizeObserver(() => {
+      if (stuck.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+    });
+    observer.observe(content.current);
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
 
   // New plots are drawn at the feed's width, so they arrive sharp and
   // with readable text rather than being shrunk to fit.
@@ -276,38 +293,47 @@ function Feed() {
       aria-live="off"
       // Focusable so keyboard users can scroll back through results.
       tabIndex={0}
+      // The feed lets go of the bottom only when the reader moves up: a
+      // wheel or trackpad turn, a key, or the scroll bar. The browser also
+      // scrolls on its own as content grows and shrinks, and that never
+      // counts. Reaching the bottom again takes hold of it once more.
+      onWheel={(event) => event.deltaY < 0 && (stuck.current = false)}
+      onKeyDown={(event) => ["ArrowUp", "PageUp", "Home"].includes(event.key) && (stuck.current = false)}
+      onPointerDown={(event) => event.target === event.currentTarget && (stuck.current = false)}
       onScroll={(event) => {
         const element = event.currentTarget;
-        stuck.current = element.scrollHeight - element.scrollTop - element.clientHeight < 40;
+        if (element.scrollHeight - element.scrollTop - element.clientHeight < 8) stuck.current = true;
       }}
     >
-      {groups.length === 0 ? (
-        <div className="feed-empty">
-          <p className="feed-empty-title">Results appear here</p>
-          <p className="muted">
-            Run a line of your script with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Plots, tables, and values land here in order, each with the line it came from.
-          </p>
-        </div>
-      ) : (
-        <>
+      <div className="feed-content" ref={content}>
+        {hasResults && (
           <div className="feed-tools">
             <button type="button" className="button small quiet" onClick={clearConsole}>
               Clear
             </button>
           </div>
-          {groups.map((group) =>
-            group.type === "block" ? (
-              <OutputCard key={`b${group.id}`} blockId={group.blockId} showLine />
-            ) : group.type === "note" ? (
-              <p key={`n${group.entry.id}`} className="feed-note">
-                {group.entry.text.replace(/\n$/, "")}
-              </p>
-            ) : (
-              <TypedCard key={`t${group.id}`} input={group.input} out={group.out} />
-            ),
-          )}
-        </>
-      )}
+        )}
+        {groups.map((group) =>
+          group.type === "block" ? (
+            <OutputCard key={`b${group.id}`} blockId={group.blockId} showLine />
+          ) : group.type === "note" ? (
+            <p key={`n${group.entry.id}`} className="feed-note">
+              {group.entry.text.replace(/\n$/, "")}
+            </p>
+          ) : (
+            <TypedCard key={`t${group.id}`} input={group.input} out={group.out} />
+          ),
+        )}
+        {/* Until something has run, the feed says what will appear here. */}
+        {!hasResults && (
+          <div className="feed-empty">
+            <p className="feed-empty-title">Results appear here</p>
+            <p className="muted">
+              Run a line of your script with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Plots, tables, and values land here in order, each with the line it came from.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

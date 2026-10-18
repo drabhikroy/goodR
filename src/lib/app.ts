@@ -388,6 +388,40 @@ export function hideStartScreen() {
   setState((state) => (state.ui.showStart ? { ui: { ...state.ui, showStart: false } } : {}));
 }
 
+/** Shows the app's own help over whatever is open, as Home does. */
+export function showHelpScreen() {
+  setState((state) => ({ ui: { ...state.ui, showHelp: true, palette: false, dialog: null } }));
+}
+
+/** Returns from the help to where the person was. */
+export function hideHelpScreen() {
+  setState((state) => (state.ui.showHelp ? { ui: { ...state.ui, showHelp: false } } : {}));
+}
+
+/** Copies the example project into the Documents folder, keeping any
+ * changes made to it before, and opens it. */
+export async function openExamples() {
+  try {
+    const info = await api.openExamples();
+    setState((state) => ({ ui: { ...state.ui, showHelp: false, showStart: false } }));
+    await enterProject(info);
+  } catch (error) {
+    notify(`The examples could not be opened. ${String(error)}`, "error");
+  }
+}
+
+/** Starts the tour on the example project, so every step has something
+ * real on screen to point at. */
+export async function startTour() {
+  await openExamples();
+  setTour(0);
+}
+
+/** Moves the tour to a step, or ends it with null. */
+export function setTour(step: number | null) {
+  setState((state) => ({ ui: { ...state.ui, tour: step } }));
+}
+
 // Files.
 
 /** The last part of a path, used as a file name. Splits on both slash
@@ -2053,6 +2087,9 @@ export function runCommand(id: string) {
     "data.import": () => openDialog("importData"),
     "help.shortcuts": () => togglePalette(),
     "help.about": () => openDialog("about"),
+    "help.guide": showHelpScreen,
+    "help.examples": openExamples,
+    "help.tour": startTour,
     "help.license": () => openDialog("about"),
     "help.report": () => openUrl("issues"),
     "assistant.setup": openAssistantSetup,

@@ -1,0 +1,31 @@
+plot,crop,variety,water_liters,sunlight_hours,yield_kg
+1,tomato,Roma,10.8,4.5,4.9
+2,tomato,Roma,8.8,6.0,6.1
+3,tomato,Roma,19.0,8.0,9.8
+4,tomato,Roma,14.4,5.4,6.2
+5,tomato,Roma,10.1,4.5,5.9
+6,tomato,Brandywine,17.9,8.0,12.1
+7,tomato,Brandywine,17.6,5.0,7.2
+8,tomato,Brandywine,16.8,8.3,10.8
+9,tomato,Brandywine,18.6,4.4,6.4
+10,tomato,Brandywine,14.1,4.9,5.6
+11,bean,Blue Lake,13.7,4.4,
+12,bean,Blue Lake,14.6,5.5,6.2
+13,bean,Blue Lake,18.9,6.9,10.8
+14,bean,Blue Lake,14.1,6.1,5.7
+15,bean,Blue Lake,15.2,6.2,8.2
+16,bean,Kentucky,17.8,4.2,8.3
+17,bean,Kentucky,8.6,7.1,5.8
+18,bean,Kentucky,13.7,5.7,8.4
+19,bean,Kentucky,20.0,5.0,7.8
+20,bean,Kentucky,15.6,5.4,7.8
+21,squash,Butternut,12.3,7.7,8.9
+22,squash,Butternut,18.9,4.5,
+23,squash,Butternut,8.7,5.1,7.3
+24,squash,Butternut,10.8,5.7,6.4
+25,squash,Butternut,10.1,6.3,10.0
+26,squash,Acorn,18.8,8.8,12.5
+27,squash,Acorn,16.8,8.8,12.4
+28,squash,Acorn,19.6,7.9,11.9
+29,squash,Acorn,12.9,8.7,8.6
+30,squash,Acorn,11.5,5.0,6.4

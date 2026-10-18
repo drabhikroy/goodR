@@ -1900,13 +1900,16 @@ body.is-resizing-columns * {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
   padding: 0.9rem 1.1rem 1.2rem;
 }
 
-.feed > * {
+.feed-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.feed-content > * {
   flex-shrink: 0;
 }
 
@@ -1917,7 +1920,7 @@ body.is-resizing-columns * {
 }
 
 .feed-empty {
-  margin: auto;
+  margin: 2rem auto auto;
   max-width: 26rem;
   text-align: center;
 }
@@ -4343,4 +4346,218 @@ legend {
   flex: none;
   margin-top: 0.15rem;
   color: var(--signal);
+}
+
+/* The examples card on the opening screen, above recent work. */
+.examples-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.examples-card > div:first-child {
+  flex: 1 1 16rem;
+}
+
+.examples-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.examples-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.examples-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+/* Help: a page of its own over whatever is open, laid out as a short
+   introduction, two actions, and a grid of topics with the open one below. */
+.help-screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--window);
+}
+
+.help-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: min(60rem, 100%);
+  margin: 0 auto;
+  padding: 1rem 2rem 4rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.help-page h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  letter-spacing: -0.01em;
+}
+
+.help-page .lede {
+  max-width: 40rem;
+}
+
+.help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.4rem 0 0.4rem;
+}
+
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  /* Every card is as tall as the tallest, so the grid reads as one even
+     set rather than a ragged pile. */
+  grid-auto-rows: 1fr;
+  gap: 0.6rem;
+  margin: 1.4rem 0;
+}
+
+.topic {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-height: 5rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.topic:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+.topic.is-current {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.topic-label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.topic.is-current .topic-label {
+  font-weight: 700;
+}
+
+.topic-hint {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.topic-body {
+  max-width: 44rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  line-height: 1.6;
+}
+
+.topic-body h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.3rem;
+}
+
+.topic-body p {
+  margin: 0 0 0.8rem;
+}
+
+.help-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 0.4rem 2rem;
+}
+
+.help-shortcuts h3 {
+  margin: 0.8rem 0 0.3rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.help-shortcuts dl {
+  margin: 0;
+}
+
+.help-shortcuts dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+
+.help-shortcuts dd {
+  margin: 0;
+}
+
+/* The tour's card, in the corner over the workspace, which stays usable. */
+/* It sits at the bottom left, over the end of the script, where it covers
+   neither the canvas's prompt nor the Run button. */
+.tour {
+  position: fixed;
+  left: 1.2rem;
+  bottom: 1.2rem;
+  z-index: 40;
+  width: min(23rem, calc(100vw - 2.4rem));
+  padding: 0.8rem 1rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow);
+}
+
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tour-head .eyebrow {
+  margin: 0;
+}
+
+.tour h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.tour p {
+  margin: 0 0 0.8rem;
+  line-height: 1.5;
+}
+
+.tour-actions {
+  display: flex;
+  gap: 0.4rem;
 }

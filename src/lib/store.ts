@@ -191,6 +191,10 @@ export type State = {
     panel: Panel;
     /** The plot shown full size over the window, or null. */
     plotView: number | null;
+    /** Shows the app's own help over everything, without closing anything. */
+    showHelp: boolean;
+    /** The step of the tour on show, or null when it is not running. */
+    tour: number | null;
     /** Shows the opening screen over the workspace without closing
      * anything, as a browser's home button would. Work keeps running
      * behind it, and any open or new file returns to it. */
@@ -287,7 +291,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, showStart: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, showHelp: false, tour: null, showStart: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

@@ -159,7 +159,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("app.share", "Share Shiny App as a Web Page", None, false),
         ("", "", None, false),
         ("run.clearOutput", "Clear Output", None, false),
-        ("run.clearConsole", "Clear Console", Some("CmdOrCtrl+L"), false),
+        ("run.clearConsole", "Clear the Canvas", Some("CmdOrCtrl+L"), false),
     ])?;
 
     // Installing automatically is a standing preference, so it is a check
@@ -200,6 +200,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .build()?;
 
     let help = custom(app, "Help", everything, &[
+        ("help.guide", "R: What Is It Good For? Help", Some("CmdOrCtrl+Shift+/"), false),
+        ("help.tour", "Take the Tour", None, false),
+        ("help.examples", "Open the Example Project", None, false),
+        ("", "", None, false),
         ("help.atCursor", "R Help for the Name at the Cursor", Some("F1"), false),
         ("focus.help", "Search R Help", None, false),
         ("", "", None, false),

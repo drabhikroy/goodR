@@ -10,7 +10,7 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleLive, togglePalette, togglePane, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showHelpScreen, showStartScreen, stop, toggleLive, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -92,6 +92,9 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       <Tabs />
       <div className="title-bar-spacer" data-tauri-drag-region />
       <SearchField />
+      <button type="button" className="button quiet help-button" onClick={showHelpScreen} title={`Help for this app, ${keyLabel("⇧⌘/")}`}>
+        Help
+      </button>
       <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">
         <RStatus />

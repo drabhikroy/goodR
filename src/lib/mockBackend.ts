@@ -12,6 +12,11 @@ import type { AnswerEvent, AppEvent, ExportEvent, AssistantTask, DataMeta, DataR
 // Where the example scripts appear to live.
 const ROOT = "/Users/demo/Documents/penguins";
 
+// The example project the app ships, read from the same files the desktop
+// app compiles in, and where it appears to be copied.
+const EXAMPLES_ROOT = "/Users/demo/Documents/R Examples";
+const EXAMPLE_FILES = import.meta.glob("../../examples/**/*", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
 // The example scripts. They mirror the penguins example on the design
 // canvas, so screens can be compared with the designs directly.
 const FILES: Record<string, string> = {
@@ -508,6 +513,22 @@ export function createMockBackend(): Backend {
     },
     // A new project gets the template's main file, enough for the
     // workspace to open it.
+    // The examples are copied in once, with any deleted file restored and
+    // changed files kept, as the Rust side does.
+    openExamples: async () => {
+      const scripts: string[] = [];
+      const data: string[] = [];
+      for (const [source, contents] of Object.entries(EXAMPLE_FILES)) {
+        const relative = source.replace("../../examples/", "");
+        const path = `${EXAMPLES_ROOT}/${relative}`;
+        if (FILES[path] === undefined) FILES[path] = contents;
+        if (/\.(R|Rmd|qmd)$/.test(relative)) scripts.push(relative);
+        else if (/\.csv$/.test(relative)) data.push(relative);
+      }
+      const order = (a: string, b: string) => a.split("/").length - b.split("/").length || a.localeCompare(b);
+      knownProjects.set(EXAMPLES_ROOT, () => ({ name: "R Examples", root: EXAMPLES_ROOT, file: `${EXAMPLES_ROOT}/R Examples.Rproj`, scripts: scripts.sort(order), data: data.sort(order) }));
+      return openProject(EXAMPLES_ROOT);
+    },
     createProject: async (parent, name, template) => {
       if (parent !== chosenFolder) throw new Error("Choose where the project goes first.");
       const root = `${parent}/${name}`;

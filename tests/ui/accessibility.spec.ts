@@ -283,3 +283,21 @@ for (const appearance of ["Light", "Dark"]) {
     expect(await smallTargets(page)).toEqual([]);
   });
 }
+
+for (const appearance of ["Light", "Dark"]) {
+  test(`Help, the examples, and the tour pass in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Use this R" }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: appearance, exact: true }).check();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    await page.getByRole("button", { name: /^Keyboard shortcuts/ }).click();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole("button", { name: "Take the tour" }).click();
+    await expect(page.getByRole("complementary", { name: "Tour" })).toBeVisible();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+  });
+}

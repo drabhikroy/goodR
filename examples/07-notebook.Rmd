@@ -1,0 +1,16 @@
+---
+title: "Iris measurements"
+output: html_document
+---
+
+This is an R Markdown document, the older sibling of Quarto. Chunks run
+the same way, and Render makes the finished page.
+
+```{r}
+aggregate(. ~ Species, data = iris, FUN = mean)
+```
+
+```{r}
+plot(Petal.Length ~ Petal.Width, data = iris, pch = 19,
+     col = c("#1F5F8B", "#E8A33D", "#3A8F5C")[iris$Species])
+```

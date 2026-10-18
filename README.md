@@ -6,8 +6,9 @@
 ![Intel](https://img.shields.io/badge/Intel-x86__64-black?logo=apple&logoColor=white)
 [![Release](https://img.shields.io/github/v/release/drabhikroy/goodR)](https://github.com/drabhikroy/goodR/releases)
 
-R: What Is It Good For? is a desktop workspace for R. It puts every result
-right beside the code that made it, explains errors in plain words and
+R: What Is It Good For? is a desktop workspace for R. It has two surfaces,
+your script and a canvas beside it where everything R makes lands, each
+result linked to the line that made it. It explains errors in plain words,
 marks the exact spot that went wrong, and keeps the window quiet until you
 ask for more. It is
 written for people who are new to R as much as for people who use it every
@@ -20,8 +21,9 @@ analysis, write the report, and build the Shiny app in one place.
 dots on a dark blue tile, sits above the name and the tagline. Below are a
 large New project button and, two by two, buttons to open a project, open
 a script, start a script, or start a Quarto or R Markdown document, and a
-line confirming that R is ready. On the right are recent projects and
-recent scripts grouped by day](docs/images/opening-dark.png)
+line confirming that R is ready. On the right, a card offers the example
+project and the tour, above recent projects and recent scripts grouped by
+day. Help, About, and Settings sit at the top right](docs/images/opening-dark.png)
 
 Your code and data stay on your computer. The app has no accounts and no
 telemetry. It reaches the network only when R itself does, such as when
@@ -30,16 +32,29 @@ to download Ollama and the models you choose.
 
 ## What it does
 
-- **Each result under its code.** Run a line, a selection, or a whole file.
-  A statement that prints something has its code lightly tinted and its
-  result in a well right below, joined by one rule down the left. Tables,
-  printed values, and messages land in place; a plot lands as a small,
-  named preview that also shows large in the side panel, so a
-  tall plot never pushes the rest of a run's output out of view. Run
-  Again, Copy, and Hide appear when you point at a result or tab into it. Statements
-  that print nothing, such as an assignment, stay plain code with a small
-  check in the gutter. A line that adds to a plot, such as `abline()` or
-  `legend()`, redraws that plot in place
+- **Two surfaces: the script and the canvas.** There is no console
+  drawer and no column of tabs. Everything R makes, printed values,
+  tables, messages, and plots, lands in one feed on the canvas beside the
+  script, newest at the bottom. A result from the script is a card with
+  a link back to its line, and pointing at it lights the line up. A plot
+  fills the canvas's width the moment it is made; Full size shows it over
+  the window, where the arrow keys move between every plot, and Export
+  sits on the plot itself. Statements that print nothing, such as an
+  assignment, get a small check in the gutter instead. A line that adds
+  to a plot, such as `abline()` or `legend()`, redraws that plot in place
+- **Type R at the foot of the canvas.** The R prompt is a box at the
+  bottom of the canvas, the way a message is typed at the bottom of a
+  chat. What it runs lands in the same feed as results from the script.
+  It colors R as the script does, completes names with Tab, continues
+  unfinished statements, walks back through what you typed with Up, and
+  answers `readline()` prompts
+- **Objects as chips, everything else as sheets.** The objects in R sit
+  as chips along the canvas's top; a data frame opens in the data viewer,
+  and anything else says what it is. R help, Packages, History, the
+  assistant, and a rendered report or a running app slide over the canvas
+  as sheets from the buttons beside the chips, and close back to it.
+  Running code brings the feed back from under a sheet, so results are
+  always seen
 - **Run what you mean.** Run is a split button. It runs a line in a
   script and a chunk in a document, and its arrow lists every way to run,
   a line or selection, the chunk or section the cursor is in, the whole
@@ -53,23 +68,15 @@ to download Ollama and the models you choose.
   code as R. Each chunk sits on a tinted band with a Run chunk button on
   its header, Insert chunk adds one, and running a line, a chunk, or the
   whole document sends only the R code, never the header or the prose
-- **Cards, or plain text.** The tinted code and result wells are the
-  default look. If you prefer a more traditional page, Plain text in
-  Settings prints each result straight under its code with nothing around
-  it, and In the console sends results to the console as R itself does
-- **Copy as much as you select.** Drag or press Select All across any
-  number of lines and results, and the copy holds the code and each result
-  in order, as it would read in a console. Settings can limit copies to the
-  code alone
-- **Plots in view the moment they are made.** The side panel's first
-  view, Workspace, shows your objects as a short list at the top and the
-  current plot large below, so a plot never waits behind a tab. Every
-  plot of the session sits in a strip of small copies under it, one press
-  each. Help, Packages, the assistant, and a rendered report or a running
-  app have tabs of their own along the panel's top, and the button at the
-  end of the title bar hides the whole panel to give the script the room
-- **Actions beside the document.** The title bar holds the open tabs and
-  the R session they run in. A bar across the top of the document holds
+- **Or results under each line.** Under each line, in the Results menu,
+  puts each result in a tinted well right below the code that made it,
+  with plots as small copies that open full size. There, a selection
+  across several lines and results copies the code and each result in
+  order, as it would read in a console. Plain text in Settings drops the
+  tint for a more traditional page
+- **Actions beside the document.** The title bar holds the open tabs, a
+  search for commands and R help, Help for the app, and the R session the
+  tabs run in. A bar across the top of the document holds
   what acts on it: where it is, the section the cursor is in, where
   results go, Render for reports, Run app for Shiny apps, and Run. Every
   edge can be dragged, and RStudio's shortcuts work, from Control and a
@@ -87,32 +94,43 @@ to download Ollama and the models you choose.
   Line numbers, the current line band, wrapping, closing brackets,
   brackets colored by depth, and indent width are each one switch
 - **Completion and help from R.** Names, a function's arguments, and a data
-  frame's columns complete in the script and the console, from the engine
-  R ships for its own console. Typing ?mean, searching the Help pane, or
-  pressing F1 shows R's own help page, with links between pages
+  frame's columns complete in the script and at the prompt, from the
+  engine R ships for its own console. Typing ?mean, searching in the title
+  bar, or pressing F1 shows R's own help page, with links between pages
 - **Import data with the code in view.** Choose a CSV, Excel, SPSS, Stata,
   SAS, R, Parquet, Feather, or JSON file, see its first rows as R reads
   them, adjust how it is read, and see the exact code before it runs. The
   separator and decimal mark of a text file are guessed for you, and the
   code can go straight into your script
-- **Four places for results.** Under each line, beside the code in a
-  column of its own, below the code, or in the console. Choose from the
-  Results menu, the View menu, or Settings
+- **Help that answers what you are wondering.** Help, in the title bar
+  or the Help menu, opens a page of short topics over your work without
+  closing anything: running code, the canvas, typing R, projects and
+  sessions, data, reports and apps, errors, the assistant, settings, and
+  every keyboard shortcut. Take the tour walks through the workspace in
+  seven steps, as a card in the corner with the real workspace in full
+  view behind it
+- **Examples to try.** Open the examples, on the opening screen or in
+  the Help menu, copies a small project into R Examples in your Documents
+  folder and opens it: first steps, data frames, plots, a model, errors
+  explained on purpose, a Quarto report, an R Markdown notebook, a Shiny
+  app, and a data file to import. They run on a fresh R with no extra
+  packages, and opening them again brings back any file you deleted while
+  keeping your changes
 - **Reports rendered beside the code.** A Quarto (.qmd) or R Markdown
   (.Rmd) file gets a Render button. The report renders in its own fresh R,
   so it shows exactly what its code makes from a clean start, and the
-  console stays free. Progress shows chunk by chunk, and the finished HTML
-  or PDF appears in the Report pane beside the code, ready to read while
+  prompt stays free. Progress shows chunk by chunk, and the finished HTML
+  or PDF appears on the canvas beside the code, ready to read while
   you edit. Render as HTML, Word, or PDF from the arrow beside the button.
   PDF is made with Typst, which comes with Quarto, so no LaTeX install is
   needed. When a chunk fails, the report says why in the same plain words
-  as the console and underlines the failing line in your script
+  as everywhere else and underlines the failing line in your script
 - **Shiny apps beside the code.** A Shiny app, whether app.R, ui.R and
   server.R, or any script that ends with `shinyApp()`, gets a Run app
-  button. The app runs in its own R, so the console stays free while it is
-  open, and appears in the App pane beside the code. Save any file of the
+  button. The app runs in its own R, so the prompt stays free while it is
+  open, and appears on the canvas beside the code. Save any file of the
   app and it reloads there by itself. An app that will not start is
-  explained in the same plain words as the console, with the failing line
+  explained in the same plain words as any error, with the failing line
   marked in your script. An error inside a running app, such as a plot
   that fails, is explained above the app without stopping it. Open in
   browser gives the app a full window
@@ -122,7 +140,7 @@ to download Ollama and the models you choose.
   made with shinylive. Before anything is made, the dialog lists every
   file the page will hold and points out data among them, since anyone
   with the address can download what is in it. Preview the page in the
-  App pane as others will see it, then put the folder on any web host,
+  App sheet as others will see it, then put the folder on any web host,
   such as GitHub Pages or Netlify. Nothing is uploaded by the app
 - **Results as you type.** An optional mode that reruns the statement you
   are editing after a short pause. Anything that writes files, installs
@@ -132,7 +150,7 @@ to download Ollama and the models you choose.
   and gives one thing to try. It shows the failing line with the part that
   went wrong marked by carets, underlines the same part in your script, and
   Go to the Spot selects it. A misspelled name gets a one click fix with the
-  name you probably meant. Console errors get the same treatment. R's own
+  name you probably meant. Errors at the prompt get the same treatment. R's own
   message is one click away
 - **An optional assistant on your own computer.** Set it up in three
   steps: use the Ollama already on your Mac or a private copy kept inside
@@ -148,7 +166,7 @@ to download Ollama and the models you choose.
   for a `.Rproj` in the folders above it. If it finds one, the script runs
   in that project's R, beside the project's other scripts. If not, it gets
   an R of its own, started in its folder, so `"data.csv"` means the file
-  beside it. Several projects can be open at once, and the console,
+  beside it. Several projects can be open at once, and the canvas,
   objects, plots, history, and project sidebar follow the tab in front, so
   nobody has to keep track of which session a file landed in. The name of
   the session on show sits beside R's status, and its menu lists the other
@@ -158,14 +176,14 @@ to download Ollama and the models you choose.
   history and renv package records are a checkbox each. Projects use the
   standard `.Rproj` file, so they also open in RStudio. A sidebar lists the
   project's scripts and its data files
-- **Data you can see.** Choose a data frame in the objects list and it opens
+- **Data you can see.** Press a data frame's chip and it opens
   in a tab. Every column header shows its type, a small chart of its
   values, its range or most common value, and how many values are missing.
   Choose a column for its details, sort by it, or plot it in one click.
   Rows load a hundred at a time, so large data stays quick
-- **Packages and history.** The Packages pane lists what is installed and
-  attaches a package with a checkbox. History, in the console's head, lists
-  what was typed there and sends any of it back to the console or into the
+- **Packages and history.** The Packages sheet lists what is installed and
+  attaches a package with a checkbox. The History sheet lists what was
+  typed at the prompt and sends any of it back to the prompt or into the
   script
 - **Plots exported properly.** Export a plot for a slide, a document, or a
   journal's one or two column width, as PNG, PDF, or SVG. R draws the plot
@@ -173,14 +191,11 @@ to download Ollama and the models you choose.
   any zoom
 - **R ready when you are.** R starts with the app, before anything is
   opened, and if the window reloads, the app reconnects to the R already
-  running, so your objects and unsaved edits are kept. The console is a
-  drawer you can drag taller or shorter, and its typing box has its own
-  edge to make it as tall as you need. It keeps history, continues
-  incomplete statements, and answers `readline()` prompts
-- **Plots and objects at a glance.** The latest plot is rendered at the
-  size of the side panel, with earlier plots a click away. The objects
-  list describes objects in words, such as "data frame, 344
-  rows, 8 columns" or "linear model, R squared 0.76"
+  running, so your objects and unsaved edits are kept
+- **Plots and objects at a glance.** Plots are rendered at the canvas's
+  width, so text in them is readable without zooming. Each object's chip
+  describes it in words, such as "data frame, 344 rows, 8 columns" or
+  "linear model, R squared 0.76"
 - **Packages found as you type.** The app reads `library()`, `require()`,
   and `pkg::` calls, checks which packages are missing, and offers to
   install them. You can have it ask every time or install automatically
@@ -190,18 +205,18 @@ to download Ollama and the models you choose.
 - **Every R on the machine.** The app looks in the standard install folders
   for every R version, lists the newest first, and lets you switch
 
-![The workspace in dark mode with the penguins project open. A Home icon
-sits at the left of the title bar, and a side panel button at its right.
-The project's scripts and data are listed in the sidebar on the left. The
-document sits on one raised panel under a bar holding its folder, the
-section menu, Results, and a Run line split button. In the script, a
-confidence interval table sits under its code, and a bar chart shows as a
-small preview under the code that drew it, with a View larger link. The
-console is a drawer below, with a History button in its head. On the
-right, the side panel has tabs for Workspace, Help, Packages, and
-Assistant. Workspace lists three objects at the top and shows the bar
-chart large below them, with Export and a full size button. The R
-session's name, penguins, sits in a pill at the top right](docs/images/workspace-dark.png)
+![The workspace in dark mode with the penguins project open. The title
+bar holds a Home icon, the open script's tab, a search field for help and
+commands, a Help button, the R session's name, penguins, in a pill, and a
+button to hide the canvas. The project's scripts and data are listed in
+the sidebar on the left. The script sits on one raised panel under a bar
+holding its folder, the section menu, Results, and a Run line split
+button. On the right, the canvas shows the objects in R as chips along its
+top, beside buttons for R help, Packages, History, and the Assistant.
+Below them, in the canvas's feed, a bar chart fills a card with Full size
+and Export beneath it, and under it a card for line 19 explains that the
+package gt is not installed, with an Install gt button. The R prompt is a
+box at the foot of the canvas](docs/images/workspace-dark.png)
 
 ![The Code text section of Settings. A sample of R at the top shows the
 chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,
@@ -211,11 +226,18 @@ shapes.](docs/images/settings-code.png)
 
 ![A Quarto report in dark mode. The script, report.qmd, is in the editor,
 its chunk on a tinted band with a Run chunk button on its header, under a
-bar with Render and Run chunk. The Report view on the right shows the
-rendered page, wider than the other views: the title, a heading, and the
-chunk's code with its output, with the time the render took, Open in
-browser, and a button to show the file in Finder above it. The panel's
-tabs now include Report](docs/images/report-dark.png)
+bar with Render and Run chunk. The Report sheet on the canvas shows the
+rendered page: the title, a heading, and the chunk's code with its output,
+with the time the render took, Open in browser, and a button to show the
+file in Finder above it. A Report button has joined the canvas's
+buttons](docs/images/report-dark.png)
+
+![Help in dark mode. Under the heading How this works are a short
+introduction and two buttons, Take the tour and Open the example project.
+Below them, eleven topics sit in a grid of cards, each with a name and a
+short hint, from Running code to License and credits. The canvas topic is
+open under the grid, explaining the feed, plots, the object chips, and the
+sheets](docs/images/help-dark.png)
 
 ![The Import Data dialog. A semicolon separated survey file is chosen. The
 options on the left show the guessed separator, semicolon, and decimal
@@ -274,7 +296,7 @@ when you first render:
   for PDFs. R Markdown documents render to HTML and Word without it, as
   long as Pandoc is installed, and Quarto brings its own Pandoc
 
-Running Shiny apps needs the shiny package in your R. The App pane offers
+Running Shiny apps needs the shiny package in your R. The App sheet offers
 to install it the first time an app runs without it. Sharing an app as a
 web page needs the shinylive package, which the Share dialog offers to
 install, and the internet the first time, when shinylive downloads its own
@@ -329,14 +351,17 @@ for R, R Markdown, and Quarto files without taking over as their default.
 | Show the assistant | ⌃9 |
 | Insert a pipe, an assignment, or a section | ⇧⌘M, ⌥−, ⇧⌘R |
 | R help for the name at the cursor | F1 |
-| Show help, history, plots, packages, or the environment | ⌃3, ⌃4, ⌃6, ⌃7, ⌃8 |
-| Search for any command | ⌘K |
-| Show results under each line, beside, below, or in the console | ⌥⌘1, ⌥⌘2, ⌥⌘3, ⌥⌘4 |
+| Show R help, history, or packages over the canvas | ⌃3, ⌃4, ⌃7 |
+| Move to the canvas, or to the objects in R | ⌃6, ⌃8 |
+| Search for any command, or look a function up in R help | ⌘K |
+| Help for this app | ⇧⌘/ |
+| Show results in the canvas, or under each line | ⌥⌘1, ⌥⌘2 |
 | Update results as you type, on or off | ⌥⌘L |
 | Show or hide the project sidebar | ⌃⌘S |
-| Show or hide the console history | ⇧⌘Y |
+| Show or hide the canvas | ⌥⌘0 |
+| Show past commands | ⇧⌘Y |
 | Show the start screen, without closing anything | ⇧⌘H |
-| Move to the editor or console | ⌃1, ⌃2 |
+| Move to the editor or the R prompt | ⌃1, ⌃2 |
 
 On Windows and Linux, Ctrl takes the place of ⌘ and Alt the place of ⌥, and
 the app shows them that way. The sidebar shortcut there is Ctrl B.
@@ -345,8 +370,8 @@ A project's R works in the project folder. Opening a project leaves your
 other work open in its own sessions. Closing a project ends its R, and
 closing a script that is on its own ends that script's R. A new untitled
 script runs in the session of the tab in front, or, with nothing open, in
-an R kept for untitled work. Drag the top edge of the console, or focus it
-and press the up and down arrow keys, to change its height.
+an R kept for untitled work. Drag the left edge of the canvas, or focus it
+and press the left and right arrow keys, to change its width.
 
 The R button in the title bar names the session of the tab in front and
 shows its working folder. It holds Restart R, which restarts that session
@@ -392,8 +417,8 @@ what your code does.
 
 ## The assistant
 
-The assistant is optional and stays off until you set it up from its tab
-beside Environment and History. It runs through
+The assistant is optional and stays off until you set it up from its
+button on the canvas, beside R help, Packages, and History. It runs through
 [Ollama](https://ollama.com), a free program that runs language models on
 your computer.
 
@@ -418,12 +443,12 @@ each with its size, a note on how well it fits this Mac, and what it is
 good and weaker at. One is marked Suggested for this Mac, and the largest
 is marked too large for this Mac's memory.](docs/images/assistant-setup.png)
 
-![The workspace with the Assistant tab open. Under a line that failed
-because the package gt is not installed, the result offers Ask the
-assistant. The assistant's answer, on the right, explains the problem in
-two sentences and suggests install.packages("gt"), with a note that R can
-read the code and a button to put it in the
-console.](docs/images/assistant-dark.png)
+![The workspace with the Assistant sheet open over the canvas, after Ask
+the assistant on a line that failed because the package gt is not
+installed. The assistant's answer explains the problem in two sentences
+and suggests install.packages("gt"), with a note that R can read the code,
+and buttons to put it at the R prompt, insert it at the cursor, or copy
+it](docs/images/assistant-dark.png)
 
 What the assistant sees: the code you ask about, R's error message, the R
 version, and the names of the objects in your session, with column names
@@ -433,7 +458,8 @@ Replace, R's parser checks it first without running it, and Undo takes it
 back out. Replace appears only when the suggestion is a reworked version of
 the code you asked about, never for a different step that would wipe it
 out. A suggestion that only installs packages offers Put in the Console
-instead, since an install is done once and does not belong in the script.
+instead, which places it at the R prompt, since an install is done once
+and does not belong in the script.
 
 ## Accessibility
 
@@ -491,10 +517,10 @@ a script does.
 
 A few helper functions written in base R are attached to the session as
 `tools:goodfor`, the way RStudio attaches `tools:rstudio`. They describe
-objects, size plots to the pane, set the plot palette, check for missing
+objects, size plots to the canvas, set the plot palette, check for missing
 packages, page through data frames for the viewer, and export plots. They never appear among your objects or mask a name you define.
 
-Plots are rendered by R at the exact pixel size of the pane they appear in,
+Plots are rendered by R at the width of the canvas they appear in,
 at the display's pixel density, so they arrive sharp instead of being
 scaled. ark sends a line that adds to a plot, such as `abline()`, as an
 update to the plot already on screen, and the app redraws that plot in
@@ -648,8 +674,8 @@ accessibility checks in both appearances and the 44 pixel target check on
 every screen, every Settings section, and every state of the Report
 pane. The preference tests check that
 the code typeface, size, and spacing reach the editor, that editor
-switches take effect, that plain and console results work, and that a
-copy across several results holds them all.
+switches take effect, that plain results and results in the canvas work,
+and that a copy across several results under each line holds them all.
 
 The standards gate rejects em and en dashes, contractions, a banned list of
 words, and British spellings in every source and document file, and holds

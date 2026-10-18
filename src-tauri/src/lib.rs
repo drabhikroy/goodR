@@ -11,6 +11,7 @@
 //! stand-in backend, and that the file rules in `files.rs` cannot be skipped.
 
 mod assistant;
+mod examples;
 mod files;
 mod menu;
 mod render;
@@ -416,6 +417,15 @@ fn create_project(state: State<'_, AppState>, parent: String, name: String, temp
         return Err("Choose where the project goes first.".into());
     }
     let file = files::create_project(Path::new(&parent), &name, &template, git).map_err(text_error)?;
+    open_project_file(&state, &file)
+}
+
+/// Copies the example project into the Documents folder, restoring any
+/// file that was deleted, and opens it.
+#[tauri::command]
+fn open_examples(state: State<'_, AppState>) -> CommandResult<files::ProjectInfo> {
+    let folder = examples::default_folder().map_err(text_error)?;
+    let file = examples::install(&folder).map_err(text_error)?;
     open_project_file(&state, &file)
 }
 
@@ -882,6 +892,7 @@ pub fn run() {
             forget_project,
             choose_project_folder,
             create_project,
+            open_examples,
             read_text,
             write_text,
             save_plot,

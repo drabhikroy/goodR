@@ -222,7 +222,7 @@ test("the command palette finds and runs commands from the keyboard", async ({ p
   await page.keyboard.press("Control+k");
   const search = page.getByRole("combobox");
   await expect(search).toBeFocused();
-  await search.fill("clear console");
+  await search.fill("clear the canvas");
   await search.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The palette runs its command just after closing, so this waits for it.
@@ -686,4 +686,71 @@ test("a syntax error is placed by asking R's parser, since the console message h
   await expect(card.locator(".error-title")).toHaveText("R did not expect a name here");
   await expect(card.locator(".error-where mark")).toHaveText("total");
   await expect(page.locator(".editor-host .cm-problem")).toHaveText("total");
+});
+
+test("Help opens over the workspace without closing anything, one topic at a time", async ({ page }) => {
+  await openExample(page);
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "How this works" })).toBeVisible();
+  const canvas = page.getByRole("button", { name: /^The canvas/ });
+  await canvas.click();
+  await expect(canvas).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("region", { name: "The canvas" })).toContainText("one feed of everything R makes");
+  // Another topic replaces the first.
+  await page.getByRole("button", { name: /^Keyboard shortcuts/ }).click();
+  await expect(page.getByRole("region", { name: "Keyboard shortcuts" })).toContainText("Run line or selection");
+  await expect(page.getByRole("region", { name: "The canvas" })).toHaveCount(0);
+  // Back, or Escape, returns to the workspace as it was.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tab", { name: /analysis\.R/ })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Shift+Control+/");
+  await expect(page.getByRole("heading", { name: "How this works" })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("tab", { name: /analysis\.R/ })).toBeVisible();
+});
+
+test("the example project opens with every example, and its first script runs", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: "Open the examples" }).click();
+  const sidebar = page.getByRole("navigation", { name: "Project" });
+  await expect(sidebar).toContainText("R Examples");
+  for (const name of ["01-first-steps.R", "03-plots.R", "05-when-things-go-wrong.R", "06-report.qmd", "07-notebook.Rmd", "app.R"]) {
+    await expect(sidebar.getByRole("button", { name })).toBeVisible();
+  }
+  await expect(sidebar.getByRole("button", { name: "Import garden.csv" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toHaveAttribute("aria-selected", "true");
+  await expectReady(page);
+  // The first statement is 1 + 1, on line 8.
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+Home");
+  for (let line = 0; line < 7; line += 1) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Control+Enter");
+  await expect(feed(page).getByText("[1] 2")).toBeVisible();
+});
+
+test("the tour opens the examples and steps through the workspace", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: "Take the tour" }).click();
+  const tour = page.getByRole("complementary", { name: "Tour" });
+  await expect(tour).toContainText("Two surfaces");
+  await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toBeVisible();
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(tour).toContainText("Run a line");
+  await tour.getByRole("button", { name: "Back" }).click();
+  await expect(tour).toContainText("Two surfaces");
+  for (let step = 0; step < 6; step += 1) await tour.getByRole("button", { name: "Next" }).click();
+  await tour.getByRole("button", { name: "Done" }).click();
+  await expect(tour).toHaveCount(0);
+});
+
+test("the search in the title bar looks names up in R help", async ({ page }) => {
+  await openExample(page);
+  await page.getByRole("button", { name: "Search help and commands" }).click();
+  const search = page.getByRole("combobox");
+  await search.fill("sd");
+  await page.getByRole("option", { name: /Look up sd in R help/ }).click();
+  await expect(page.getByRole("button", { name: "R help" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("article").getByRole("heading", { name: "Standard Deviation" })).toBeVisible();
 });
