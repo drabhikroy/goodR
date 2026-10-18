@@ -42,7 +42,7 @@ pub struct Settings {
     pub reduce_motion: bool,
     /// "essentials" or "everything".
     pub layer: String,
-    /// "inline", "side", or "stacked".
+    /// "canvas" or "inline".
     pub output_layout: String,
     /// "ask" or "auto".
     pub missing_packages: String,
@@ -119,14 +119,14 @@ impl Default for Settings {
             session_project: String::new(),
             console_height: 230,
             console_input_height: 56,
-            inspector_width: 340,
+            inspector_width: 520,
             pane_split: 45,
             appearance: "system".into(),
             palette: "standard".into(),
             text_size: 100,
             reduce_motion: false,
             layer: "essentials".into(),
-            output_layout: "inline".into(),
+            output_layout: "canvas".into(),
             missing_packages: "ask".into(),
             code_font: "dm-mono".into(),
             code_size: 15,

@@ -88,6 +88,9 @@ export async function init() {
   api = await backend();
   const [info, loaded, installs] = await Promise.all([api.appInfo(), api.loadSettings(), api.listRInstalls()]);
   const settings: Settings = { ...defaultSettings, ...loaded };
+  // Earlier versions offered results beside, below, or in a console. The
+  // canvas replaces all three.
+  if (settings.outputLayout !== "inline") settings.outputLayout = "canvas";
   setState({ info, settings, installs, loaded: true });
   applyTheme(settings);
   watchSystemAppearance(() => applyTheme(getState().settings));
@@ -100,7 +103,7 @@ export async function init() {
   // Copying across results takes their text, as it would read in a console.
   editor.setResultText((id) => {
     const block = getState().blocks[id];
-    return block ? resultAsText(block) : null;
+    return block && getState().settings.outputLayout === "inline" ? resultAsText(block) : null;
   });
   editor.setQuietCheck((id) => {
     const block = getState().blocks[id];
@@ -366,7 +369,7 @@ export function togglePalette(query = "") {
 
 /** Shows or hides the inspector or the console history. The editor size
  * changes, so CodeMirror measures again once the layout settles. */
-export function togglePane(pane: "inspector" | "consoleOpen" | "sidebar") {
+export function togglePane(pane: "inspector" | "sidebar") {
   setState((state) => ({ ui: { ...state.ui, [pane]: !state.ui[pane] } }));
   setTimeout(editor.requestMeasure, 50);
 }
@@ -580,7 +583,9 @@ let draftId = 0;
 /** Puts code in the console input and moves focus there. */
 export function setConsoleDraft(text: string) {
   draftId += 1;
-  setState((state) => ({ consoleDraft: { id: draftId, text }, ui: { ...state.ui, consoleOpen: true } }));
+  // The assistant's sheet has its own box in the prompt's place, so the
+  // prompt comes back to take the code.
+  setState((state) => ({ consoleDraft: { id: draftId, text }, ui: { ...state.ui, inspector: true, panel: state.ui.panel === "assistant" ? "canvas" : state.ui.panel } }));
   setTimeout(() => document.querySelector<HTMLElement>("#console-input")?.focus(), 30);
 }
 
@@ -637,18 +642,20 @@ export function runImport(code: string, name: string, addToScript: boolean, view
 
 // The right column's panes.
 
-/** Opens the console on its past commands, with the search ready to type in. */
+/** Opens the past commands over the canvas, with the search ready to type in. */
 export function showConsoleHistory() {
-  setState((state) => ({ ui: { ...state.ui, consoleOpen: true, consoleHistory: true } }));
-  setTimeout(() => document.querySelector<HTMLElement>("#console-history-search")?.focus(), 30);
+  showPanel("history");
+  setTimeout(() => document.querySelector<HTMLElement>("#history-search")?.focus(), 30);
 }
 
-/** Switches the open console between its output and its past commands. */
-export function toggleConsoleHistory() {
-  setState((state) => ({ ui: { ...state.ui, consoleHistory: !state.ui.consoleHistory } }));
+/** Shows a plot full size over the window, or closes it with null. */
+export function viewPlot(index: number | null) {
+  if (index !== null) showPlot(index);
+  setState((state) => ({ ui: { ...state.ui, plotView: index } }));
 }
 
-/** Shows a view in the inspector, opening it when it is hidden. */
+/** Shows a sheet over the canvas, or the canvas itself, opening the canvas
+ * when it is hidden. */
 export function showPanel(panel: Panel) {
   setState((state) => ({ ui: { ...state.ui, inspector: true, panel } }));
   if (panel === "packages") refreshPackages();
@@ -714,8 +721,13 @@ export async function helpForward() {
 function focusPane(show: () => void, tab: string) {
   show();
   setTimeout(() => {
-    const field = tab === "help" ? document.querySelector<HTMLElement>("#pane-panel-help input") : tab === "assistant" ? document.querySelector<HTMLElement>("#assistant-input") : null;
-    (field ?? document.querySelector<HTMLElement>(`[data-tab="${tab}"]`))?.focus();
+    const field =
+      tab === "help" ? document.querySelector<HTMLElement>("#sheet-help input")
+      : tab === "assistant" ? document.querySelector<HTMLElement>("#assistant-input")
+      : tab === "feed" ? document.querySelector<HTMLElement>("#canvas-feed")
+      : tab === "objects" ? document.querySelector<HTMLElement>("#object-chips button")
+      : null;
+    (field ?? document.querySelector<HTMLElement>(`[data-sheet="${tab}"]`))?.focus();
   }, 30);
 }
 
@@ -781,7 +793,6 @@ export async function clearWorkspace() {
 export function runInConsole(code: string) {
   const session = activeKey();
   if (!requireR(session)) return;
-  if (!getState().ui.consoleOpen) togglePane("consoleOpen");
   echo(session, code);
   enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
 }
@@ -1193,12 +1204,7 @@ async function pump(session: string) {
     updateBlock(job.blockId, { status: "running", started: Date.now() });
     markRunning(job.blockId);
     editor.refreshGutter();
-    // With results in the console, the statement is echoed there as it
-    // starts, the way RStudio and R itself show it.
-    if (inConsole()) {
-      if (!getState().ui.consoleOpen && session === activeKey()) togglePane("consoleOpen");
-      appendConsole(session, { kind: "input", text: job.code });
-    }
+
   }
   try {
     await api.execute(session, job.code, run);
@@ -1246,14 +1252,6 @@ function addItem(blockId: string | undefined, item: OutputItem) {
     }
     return { items: [...block.items, item] };
   });
-}
-
-/** Whether results go to the console rather than beside the code, the
- * traditional arrangement. Runs still keep a record per statement, so the
- * gutter checks, error underlines, and Run File's stop at the first error
- * work the same either way. */
-function inConsole() {
-  return getState().settings.outputLayout === "console";
 }
 
 // ark's words for code that does not parse.
@@ -1311,7 +1309,7 @@ function handleEvent(session: string, generation: number, event: REvent) {
     // only what was typed there, so nothing appears twice.
     case "stream":
       if (blockId) addItem(blockId, { type: "stream", name: event.name, text: event.text });
-      if (!blockId || inConsole()) appendConsole(session, { kind: "stream", text: event.text, name: event.name });
+      if (!blockId) appendConsole(session, { kind: "stream", text: event.text, name: event.name });
       break;
     case "output":
       if (event.png) {
@@ -1337,39 +1335,32 @@ function handleEvent(session: string, generation: number, event: REvent) {
           index = plots.length;
           patchSession(session, (state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length }));
         }
-        // Every new plot brings the workspace view forward, where it shows
-        // at full width beside the script. A view the person is reading,
-        // such as a help page, a report, or a running app, is left alone
-        // when the plot also has a card under its code.
+        // A new plot brings the canvas back from under a sheet, so it is
+        // seen. A sheet the person is reading, such as a help page, a
+        // report, or a running app, stays when the plot came from the
+        // script, since its result there says so.
         const reading = ["help", "report", "app", "assistant"].includes(getState().ui.panel);
-        if (shown && (!blockId || inConsole() || !reading)) setState((state) => ({ ui: { ...state.ui, panel: "workspace" } }));
+        if (shown && (!reading || !blockId)) setState((state) => ({ ui: { ...state.ui, panel: "canvas" } }));
         if (blockId) addItem(blockId, { type: "plot", png, plot: index });
-        if (!blockId || inConsole()) appendConsole(session, { kind: "plot", text: existing >= 0 ? `Plot ${index + 1} was updated in the Plots pane` : `Plot ${index + 1} is in the Plots pane` });
+        if (!blockId && existing < 0) appendConsole(session, { kind: "plot", text: `Plot ${index + 1}`, plot: index });
       } else if (event.text !== null) {
         if (blockId) addItem(blockId, { type: "value", text: event.text });
-        if (!blockId || inConsole()) appendConsole(session, { kind: "value", text: event.text });
+        if (!blockId) appendConsole(session, { kind: "value", text: event.text });
       }
       break;
     case "error":
       if (blockId) {
         addItem(blockId, { type: "error", message: event.message, traceback: event.traceback });
         const block = getState().blocks[blockId];
-        // With results in the console, the plain version goes there too.
-        const toConsole = (parsed = "") => {
-          if (!block || !inConsole()) return;
-          appendConsole(session, { kind: "error", text: describeProblem(explainError(event.message, sessionOf(session).objects, block.code, event.traceback, parsed), block.code) });
-        };
         // A syntax error from the console has no position, so R's parser is
         // asked where it stopped before the spot is marked.
         if (block && SYNTAX.test(event.message)) {
           parseProblem(session, block.code).then((parsed) => {
             updateBlock(blockId, (latest) => ({ items: latest.items.map((item) => (item.type === "error" ? { ...item, parsed } : item)) }));
             showProblem(session, blockId, event.message, event.traceback, parsed);
-            toConsole(parsed);
           });
         } else {
           showProblem(session, blockId, event.message, event.traceback);
-          toConsole();
         }
       } else {
         // Console errors have no card, so the plain version is written into
@@ -1593,7 +1584,22 @@ function newBlock(file: string, code: string, fromLine: number, toLine: number, 
   const block: Block = { id, file, code, fromLine, toLine, status: "queued", items: [], started: 0, duration: 0, live, paused: false };
   setState((state) => ({ blocks: { ...state.blocks, [id]: block }, blockOrder: [...state.blockOrder, id] }));
   editor.attachBlock(file, id, toLine);
+  // The run takes its place at the bottom of the canvas's feed as it is
+  // queued, so a long run shows what is waiting and what was skipped.
+  const session = sessionOfFile(file);
+  const order = new Set(getState().blockOrder);
+  patchSession(session, (state) => ({ console: state.console.filter((entry) => !entry.blockId || order.has(entry.blockId)) }));
+  appendConsole(session, { kind: "block", text: "", blockId: id });
+  if (!live && session === activeKey()) revealFeed();
   return block;
+}
+
+/** Brings the canvas's feed back from under a sheet when code runs, so
+ * its results are seen. A report or a running app is left on show, since
+ * they are what the person is looking at while they work. */
+function revealFeed() {
+  const { ui } = getState();
+  if (["help", "packages", "history", "assistant"].includes(ui.panel)) setState({ ui: { ...ui, panel: "canvas" } });
 }
 
 /** Records code typed in the console, and in the history the up arrow
@@ -1886,8 +1892,7 @@ export async function runConsole(code: string): Promise<"ran" | "incomplete"> {
   }
   const status = await api.isComplete(session, code).catch(() => "complete");
   if (status === "incomplete") return "incomplete";
-  // Console results appear in its record, so the record opens to show them.
-  if (!getState().ui.consoleOpen) togglePane("consoleOpen");
+  revealFeed();
   echo(session, code);
   enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
   return "ran";
@@ -1940,7 +1945,6 @@ export function installPackages(names: string[]) {
   const session = activeKey();
   if (!clean.length || !requireR(session)) return;
   installing = [...installing, ...clean];
-  if (!getState().ui.consoleOpen) togglePane("consoleOpen");
   const code = `install.packages(c(${clean.map((name) => `"${name}"`).join(", ")}))`;
   echo(session, code);
   notify(`Installing ${clean.join(", ")}. Progress is in the console.`);
@@ -2007,16 +2011,14 @@ export function runCommand(id: string) {
     "file.exportPlot": openExportPlot,
     "edit.find": editor.openFind,
     "edit.comment": editor.commentLines,
+    "view.output.canvas": () => setOutputLayout("canvas"),
     "view.output.inline": () => setOutputLayout("inline"),
-    "view.output.side": () => setOutputLayout("side"),
-    "view.output.stacked": () => setOutputLayout("stacked"),
-    "view.output.console": () => setOutputLayout("console"),
     "view.style.cards": () => updateSettings({ resultStyle: "cards" }),
     "view.style.plain": () => updateSettings({ resultStyle: "plain" }),
     "view.live": toggleLive,
     "view.inspector": () => togglePane("inspector"),
     "view.startScreen": showStartScreen,
-    "view.console": () => togglePane("consoleOpen"),
+    "view.history": showConsoleHistory,
     "view.layer.essentials": () => updateSettings({ layer: "essentials" }),
     "view.layer.everything": () => updateSettings({ layer: "everything" }),
     "view.palette": () => togglePalette(),
@@ -2041,9 +2043,9 @@ export function runCommand(id: string) {
     "focus.console": focusConsole,
     "focus.help": () => focusPane(() => showPanel("help"), "help"),
     "focus.history": showConsoleHistory,
-    "focus.plots": () => focusPane(() => showPanel("workspace"), "workspace"),
+    "focus.plots": () => focusPane(() => showPanel("canvas"), "feed"),
     "focus.packages": () => focusPane(() => showPanel("packages"), "packages"),
-    "focus.environment": () => focusPane(() => showPanel("workspace"), "workspace"),
+    "focus.environment": () => focusPane(() => showPanel("canvas"), "objects"),
     "edit.pipe": () => editor.insertWhereFocused(" |> "),
     "edit.assign": () => editor.insertWhereFocused(" <- "),
     "edit.section": insertSection,

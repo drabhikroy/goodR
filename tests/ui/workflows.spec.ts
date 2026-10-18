@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appState, expectReady, newFileWith, openExample, runLine } from "./helpers";
 
+/** The canvas's feed, where results land by default. */
+function feed(page: Page) {
+  return page.locator("#canvas-feed");
+}
+
 /** Chooses where results appear from the Results menu. */
 async function showResults(page: Page, where: RegExp) {
   await page.getByRole("button", { name: /^Results/ }).click();
@@ -37,7 +42,7 @@ test("a script outside any project gets its own R, in its own folder, and says s
   // Run straight away, while its R may still be starting: the line waits
   // and runs once R is ready.
   await runLine(page);
-  await expect(page.locator(".cm-output-block").getByText("[1] 3")).toBeVisible();
+  await expect(feed(page).getByText("[1] 3")).toBeVisible();
   expect(await appState<string>(page, "state.r.workingDir")).toBe("/Users/demo/Desktop");
   expect(await appState<string>(page, "state.activeSession")).toBe("file:/Users/demo/Desktop/quick.R");
   await expect(page.getByRole("log")).toContainText("started in ~/Desktop, for quick.R on its own");
@@ -63,7 +68,7 @@ test("Home shows the opening screen without closing anything, and Continue worki
   await newFileWith(page, "mass_by_species <- aggregate(body_mass ~ species,\n  data = penguins, FUN = mean)\nmass_by_species\n");
   await runLine(page);
   await runLine(page);
-  await expect(page.locator(".cm-output-block").getByText("Gentoo")).toBeVisible();
+  await expect(feed(page).getByText("Gentoo")).toBeVisible();
   expect(await appState<number>(page, "state.tabs.length")).toBe(2);
   // The objects list is read from R a short moment after the run finishes.
   await expect.poll(() => appState<number>(page, "state.objects.length")).toBeGreaterThan(0);
@@ -77,7 +82,7 @@ test("Home shows the opening screen without closing anything, and Continue worki
 
   await page.getByRole("button", { name: "Continue working" }).click();
   await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".cm-output-block").getByText("Gentoo")).toBeVisible();
+  await expect(feed(page).getByText("Gentoo")).toBeVisible();
 
   // The keyboard shortcut does the same, and Escape returns the same way
   // as Continue working.
@@ -106,7 +111,7 @@ test("run line sends the whole statement under the cursor and moves on", async (
   await expect(page.locator(".cm-ran-marker")).toHaveCount(1);
   // The cursor moved to the next statement, so pressing again prints it.
   await runLine(page);
-  await expect(page.locator(".cm-output-block").getByText("Gentoo")).toBeVisible();
+  await expect(feed(page).getByText("Gentoo")).toBeVisible();
 });
 
 test("pointing at a result lights up the lines that made it", async ({ page }) => {
@@ -114,7 +119,7 @@ test("pointing at a result lights up the lines that made it", async ({ page }) =
   await newFileWith(page, "mass_by_species <- aggregate(body_mass ~ species,\n  data = penguins, FUN = mean)\nmass_by_species\n");
   await runLine(page);
   await runLine(page);
-  await page.locator(".cm-output-block .output-card").filter({ hasText: "Gentoo" }).hover();
+  await feed(page).locator(".output-card").filter({ hasText: "Gentoo" }).hover();
   await expect(page.locator(".cm-line-linked")).toHaveCount(1);
   await expect(page.locator(".cm-line-linked")).toHaveText("mass_by_species");
 });
@@ -160,7 +165,7 @@ test("run becomes stop while R works, and the session keeps working after", asyn
   await expect(page.locator(".output-card.status-stopped")).toBeVisible();
   await expect(page.locator(".cm-line-running")).toHaveCount(0);
   await runLine(page);
-  await expect(page.locator(".cm-output-block").getByText("[1] 2")).toBeVisible();
+  await expect(feed(page).getByText("[1] 2")).toBeVisible();
 });
 
 test("a readline prompt is answered from the console", async ({ page }) => {
@@ -175,25 +180,33 @@ test("a readline prompt is answered from the console", async ({ page }) => {
   await expect(page.getByRole("log")).toContainText("hi Ada");
 });
 
-test("results from the editor stay beside the code and out of the console", async ({ page }) => {
+test("results from the script land in the canvas as a card with a link back to their line", async ({ page }) => {
   await openExample(page);
-  await newFileWith(page, "1 + 1\n");
+  await newFileWith(page, "x <- 5\n1 + 1\n");
+  await page.keyboard.press("Shift+Control+Enter");
+  const card = feed(page).locator(".output-card").filter({ hasText: "[1] 2" });
+  await expect(card).toBeVisible();
+  // The quiet assignment shows by its gutter check alone, not as a card.
+  await expect(feed(page).locator(".output-card")).toHaveCount(1);
+  await card.getByRole("button", { name: "Go to line 2" }).click();
+  await expect(page.locator(".editor-host .cm-activeLine")).toHaveText("1 + 1");
+  // Running the line again moves its card to the bottom rather than
+  // leaving a second copy.
   await runLine(page);
-  await expect(page.locator(".cm-output-block").getByText("[1] 2")).toBeVisible();
-  expect(await appState<string[]>(page, "state.console.map(e => e.text)")).not.toContain("[1] 2");
+  await expect(feed(page).locator(".output-card")).toHaveCount(1);
 });
 
-test("results can sit under each line, beside, or below the code", async ({ page }) => {
+test("results can sit in the canvas or under each line", async ({ page }) => {
   await openExample(page);
   await newFileWith(page, "1 + 1\n");
   await runLine(page);
+  await expect(feed(page).getByText("[1] 2")).toBeVisible();
+  await showResults(page, /Under each line/);
   await expect(page.locator(".cm-output-block").getByText("[1] 2")).toBeVisible();
-  await showResults(page, /Beside the code/);
-  await expect(page.locator(".layout-side .output-column").getByText("[1] 2")).toBeVisible();
-  await expect(page.locator(".cm-output-block").getByText("[1] 2")).toHaveCount(0);
-  await showResults(page, /Below the code/);
-  await expect(page.locator(".layout-stacked .output-column").getByText("[1] 2")).toBeVisible();
-  expect(await appState<string>(page, "state.settings.outputLayout")).toBe("stacked");
+  await expect(feed(page).getByText("[1] 2")).toHaveCount(0);
+  expect(await appState<string>(page, "state.settings.outputLayout")).toBe("inline");
+  await showResults(page, /In the canvas/);
+  await expect(feed(page).getByText("[1] 2")).toBeVisible();
 });
 
 test("the section menu says where the cursor is and jumps elsewhere", async ({ page }) => {
@@ -265,7 +278,7 @@ test("results update as you type when asked, and file changes never run that way
   await page.keyboard.press("Control+Home");
   await page.keyboard.press("End");
   await page.keyboard.type("0");
-  await expect(page.locator(".cm-output-block").getByText("[1] 11")).toBeVisible();
+  await expect(feed(page).getByText("[1] 11")).toBeVisible();
   await page.keyboard.press("Control+a");
   await page.keyboard.type("install.packages('x')");
   await page.waitForTimeout(900);
@@ -278,8 +291,9 @@ test("R is ready on the opening screen, before anything is opened", async ({ pag
   await expect(page.getByText("R 4.5.1 is ready, CRAN installer")).toBeVisible();
 });
 
-test("a statement with output becomes one card, input above output", async ({ page }) => {
+test("under each line, a statement with output becomes one card, input above output", async ({ page }) => {
   await openExample(page);
+  await showResults(page, /Under each line/);
   await newFileWith(page, "x <- 1\n1 + 1\n");
   await page.keyboard.press("Shift+Control+Enter");
   await expect(page.locator(".cm-output-block").getByText("[1] 2")).toBeVisible();
@@ -341,23 +355,16 @@ test("the data viewer shows columns, sorts, and pages through rows", async ({ pa
   await expect(page.locator(".editor-host .cm-content")).toBeVisible();
 });
 
-test("the console can be resized from the keyboard and remembers its height", async ({ page }) => {
+test("the canvas can be resized from the keyboard and remembers its width", async ({ page }) => {
   await openExample(page);
-  const edge = page.getByRole("separator", { name: "Console height" });
+  const edge = page.getByRole("separator", { name: "Canvas width" });
   const before = Number(await edge.getAttribute("aria-valuenow"));
   await edge.focus();
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
-  await expect(edge).toHaveAttribute("aria-valuenow", String(before + 48));
-  expect(await appState<number>(page, "state.settings.consoleHeight")).toBe(before + 48);
-  // The typing box has its own edge, so a long statement gets room.
-  const box = page.getByRole("separator", { name: "Console typing box height" });
-  const typing = Number(await box.getAttribute("aria-valuenow"));
-  await box.focus();
-  await page.keyboard.press("ArrowUp");
-  await expect(box).toHaveAttribute("aria-valuenow", String(typing + 20));
-  const height = await page.locator(".console-input-row").evaluate((element) => element.getBoundingClientRect().height);
-  expect(Math.round(height)).toBe(typing + 20);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  const after = Number(await edge.getAttribute("aria-valuenow"));
+  expect(after).not.toBe(before);
+  expect(await appState<number>(page, "state.settings.inspectorWidth")).toBe(after);
 });
 
 test("names complete from R in the editor and the console", async ({ page }) => {
@@ -380,61 +387,59 @@ test("names complete from R in the editor and the console", async ({ page }) => 
   await expect(page.getByRole("option", { name: /^summary/ })).toBeVisible();
 });
 
-test("a plot's result is a small preview in its card and shows large in the side panel at once", async ({ page }) => {
+test("a plot fills its card in the canvas and opens full size, with every plot a press away", async ({ page }) => {
   await openExample(page);
-  // Help is on show, so the plot's card is what brings it back.
-  await page.getByRole("tab", { name: "Help" }).click();
+  await newFileWith(page, "x <- 1:10\nplot(x)\nhist(x)\n");
+  await page.keyboard.press("Shift+Control+Enter");
+  // Both plots are cards in the feed, as wide as the canvas.
+  const figures = feed(page).locator(".plot-figure");
+  await expect(figures).toHaveCount(2);
+  const box = await figures.first().boundingBox();
+  const canvas = await page.getByRole("complementary", { name: "Canvas" }).boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan((canvas?.width ?? 0) * 0.8);
+  // The objects sit as chips along the canvas's top.
+  await expect(page.getByRole("region", { name: "Objects in R" }).getByRole("button", { name: /^x / })).toBeVisible();
+  // Full size, with the arrows moving between plots.
+  await figures.first().getByRole("button", { name: "Full size", exact: true }).click();
+  const viewer = page.getByRole("dialog", { name: /Plot 1 of 2/ });
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog", { name: /Plot 2 of 2/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The title bar's toggle hides and brings back the whole canvas.
+  const toggle = page.getByRole("button", { name: "Canvas", exact: true });
+  await toggle.click();
+  await expect(page.getByRole("complementary", { name: "Canvas" })).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(page.getByRole("complementary", { name: "Canvas" })).toBeVisible();
+});
+
+test("under each line, a plot is a small preview that opens full size", async ({ page }) => {
+  await openExample(page);
+  await showResults(page, /Under each line/);
   await newFileWith(page, "plot(1:10, main = 'Mass')\n");
   await page.keyboard.press("Control+Enter");
   const plot = page.locator(".output-plot");
   await expect(plot).toBeVisible();
-  await expect(plot).toContainText("View larger");
   const box = await plot.boundingBox();
   expect(box?.height ?? 0).toBeLessThan(120);
-  // A help page being read is left alone, and the card opens the plot.
-  await expect(page.getByRole("tab", { name: "Help" })).toHaveAttribute("aria-selected", "true");
   await plot.click();
-  await expect(page.getByRole("tab", { name: "Workspace" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".plot-box img")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Plot 1 of 1/ })).toBeVisible();
 });
 
-test("plots show beside the objects without a press, with every plot a press away", async ({ page }) => {
+test("the canvas never grows wider than the window allows, even at a size remembered from a wider one", async ({ page }) => {
   await openExample(page);
-  await newFileWith(page, "x <- 1:10\nplot(x)\nhist(x)\n");
-  await page.keyboard.press("Shift+Control+Enter");
-  const panel = page.getByRole("complementary", { name: "Side panel" });
-  // The objects and the plot are both on show in the one view.
-  await expect(panel.getByRole("region", { name: "Objects in R" })).toContainText("x");
-  await expect(panel.getByRole("region", { name: "Plots" })).toContainText("2 of 2");
-  // The strip holds both plots, and pressing the first shows it.
-  const strip = panel.getByRole("list", { name: "All plots" });
-  await expect(strip.getByRole("button")).toHaveCount(2);
-  await strip.getByRole("button", { name: /^Plot 1/ }).click();
-  await expect(panel.getByRole("region", { name: "Plots" })).toContainText("1 of 2");
-  await expect(strip.getByRole("button", { name: /^Plot 1/ })).toHaveAttribute("aria-current", "true");
-  // The objects fold away to give the plot more room.
-  await panel.getByRole("button", { name: /^Objects/ }).click();
-  await expect(panel.locator("#object-list")).toBeHidden();
-  // The title bar's toggle hides and brings back the whole panel.
-  const toggle = page.getByRole("button", { name: "Side panel", exact: true });
-  await toggle.click();
-  await expect(panel).toBeHidden();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await toggle.click();
-  await expect(panel).toBeVisible();
-});
-
-test("the side panel never grows wider than the window allows, even at a size remembered from a wider one", async ({ page }) => {
-  await openExample(page);
-  const splitter = page.getByRole("separator", { name: "Side panel width" });
+  const splitter = page.getByRole("separator", { name: "Canvas width" });
   await splitter.focus();
   await page.keyboard.press("End");
-  const wide = await page.locator(".inspector").boundingBox();
-  expect(wide?.width ?? 0).toBeGreaterThan(500);
+  const wide = await page.locator(".canvas").boundingBox();
+  expect(wide?.width ?? 0).toBeGreaterThan(700);
   // The window narrows, as it would on a smaller screen or a resize, with
   // no further change to the remembered width.
   await page.setViewportSize({ width: 760, height: 900 });
-  const narrow = await page.locator(".inspector").boundingBox();
+  const narrow = await page.locator(".canvas").boundingBox();
   expect(narrow?.width ?? 0).toBeLessThan((wide?.width ?? 0) - 100);
 });
 
@@ -442,9 +447,8 @@ test("a plot exports at a chosen size and format, redrawn by R", async ({ page }
   await openExample(page);
   await newFileWith(page, "plot(1:10, main = 'Mass')\n");
   await page.keyboard.press("Shift+Control+Enter");
-  // The plot's card opens it in the Plots view, where Export is.
-  await page.locator(".output-plot").click();
-  await page.getByRole("button", { name: "Export" }).click();
+  // Export sits on the plot's own card in the canvas.
+  await feed(page).locator(".plot-figure").getByRole("button", { name: "Export" }).click();
   const dialog = page.getByRole("dialog", { name: "Export plot" });
   // A journal preset fills in its size and switches to a format that stays
   // sharp at any zoom.
@@ -467,7 +471,7 @@ test("exporting a plot made with random numbers says the sample will differ", as
   await openExample(page);
   await newFileWith(page, "hist(rnorm(100))\n");
   await page.keyboard.press("Shift+Control+Enter");
-  await expect(page.locator(".output-plot")).toBeVisible();
+  await expect(feed(page).locator(".plot-figure")).toBeVisible();
   await page.keyboard.press("Shift+Control+E");
   const dialog = page.getByRole("dialog", { name: "Export plot" });
   await expect(dialog.getByRole("note")).toContainText("does not call set.seed()");
@@ -491,7 +495,7 @@ test("?topic and F1 open R help in the Help pane, and links between pages work",
   await input.click();
   await page.keyboard.type("?mean");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("tab", { name: "Help" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "R help" })).toHaveAttribute("aria-pressed", "true");
   const frame = page.getByRole("article");
   await expect(frame.getByRole("heading", { name: "Arithmetic Mean" })).toBeVisible();
   // Scripts, handlers, images, and outside links in a help file never
@@ -533,13 +537,16 @@ test("history sends commands back to the console or into the script", async ({ p
 
 test("the Packages pane lists installed packages and attaches through the console", async ({ page }) => {
   await openExample(page);
-  await page.getByRole("tab", { name: "Packages" }).click();
+  await page.getByRole("button", { name: "Packages", exact: true }).click();
   const pane = page.getByRole("region", { name: "Packages" });
   await expect(pane.getByRole("checkbox", { name: "Attach dplyr" })).not.toBeChecked();
   await pane.getByRole("searchbox", { name: "Search packages" }).fill("grammar");
   await expect(pane.locator(".package-row")).toHaveCount(2);
   await pane.getByRole("checkbox", { name: "Attach dplyr" }).check();
-  await expect(page.getByRole("log")).toContainText("library(dplyr)");
+  // The sheet stays open, and the command is in the feed behind it.
+  await expect(pane).toBeVisible();
+  await page.getByRole("button", { name: "Back to the canvas" }).click();
+  await expect(page.getByRole("log", { name: "Results" })).toContainText("library(dplyr)");
 });
 
 test("RStudio's insert shortcuts type a pipe, an assignment, and a section", async ({ page }) => {
@@ -588,6 +595,7 @@ test("Import data previews a file through R, writes the code, and runs it", asyn
 
 test("a line that adds to a plot, such as abline, updates that plot and shows its own card", async ({ page }) => {
   await openExample(page);
+  await showResults(page, /Under each line/);
   await newFileWith(page, "plot(1:10)\nabline(a = 0, b = 1)\n");
   await runLine(page);
   await expect.poll(() => appState<number>(page, "state.plots.length")).toBe(1);
@@ -605,7 +613,7 @@ test("abline before any plot explains that there is no plot to add to", async ({
   await openExample(page);
   await newFileWith(page, "abline(a = 0, b = 1)\n");
   await runLine(page);
-  await expect(page.locator(".cm-output-block")).toContainText(/plot/i);
+  await expect(feed(page)).toContainText(/plot/i);
 });
 
 test("selected lines are visibly highlighted, including the line the cursor is on", async ({ page }) => {

@@ -8,16 +8,16 @@
 // et al. 2009; Reinecke et al. 2013). The controls now appear on pointer hover
 // or keyboard focus, and the status line appears only when there is
 // something to say: running, stopped, failed, or slow. In the results
-// column, beside or below the code, the well carries a short copy of its
-// code and a link back to it.
+// canvas, the card carries a short copy of its code and a link back to
+// the line, and a plot shows at the canvas's full width.
 
 import { useLayoutEffect, useState } from "react";
-import { applyFix, copyResult, installPackages, runBlockAgain, showPanel, showPlot, toggleResult } from "../lib/app";
+import { applyFix, copyResult, installPackages, openExportPlot, runBlockAgain, showPlot, toggleResult, viewPlot } from "../lib/app";
 import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
 import { useStore, type Block, type OutputItem } from "../lib/store";
-import { ChartIcon, CopyIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SparkIcon, StopIcon, TriangleIcon } from "./Icons";
+import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon } from "./Icons";
 
 function seconds(ms: number) {
   if (ms < 1000) return `${(ms / 1000).toFixed(2)} s`;
@@ -109,7 +109,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
         {block.items.length > 0 && !collapsed && (
           <div className="output-body">
             {block.items.map((item, index) => (
-              <Item key={index} item={item} blockId={blockId} />
+              <Item key={index} item={item} blockId={blockId} large={showLine} />
             ))}
           </div>
         )}
@@ -151,28 +151,49 @@ function ResultActions({ blockId, block }: { blockId: string; block: Block }) {
   );
 }
 
-function Item({ item, blockId }: { item: OutputItem; blockId: string }) {
+function Item({ item, blockId, large }: { item: OutputItem; blockId: string; large: boolean }) {
   switch (item.type) {
     case "stream":
       return <pre className={`output-text stream-${item.name}`}>{item.text.replace(/\n$/, "")}</pre>;
     case "value":
       return <pre className="output-text">{item.text}</pre>;
     case "plot":
-      // The card always shows a small copy, never the plot at full size,
-      // so a tall picture never pushes the rest of the output out of
-      // view or buries it at the bottom of a long scroll. Pressing it
-      // opens the full picture in the side panel, which has the room.
+      // In the canvas a plot fills the card's width. Under a line of the
+      // script it is a small copy, so a tall picture never pushes the
+      // rest of the script out of view. Either opens full size.
+      if (large) return <PlotFigure index={item.plot} png={item.png} />;
       return (
-        <button type="button" className="output-plot" onClick={() => (showPlot(item.plot), showPanel("workspace"))} aria-label={`Plot ${item.plot + 1}, view in the side panel`}>
+        <button type="button" className="output-plot" onClick={() => viewPlot(item.plot)} aria-label={`Plot ${item.plot + 1}, view full size`}>
           <img src={`data:image/png;base64,${item.png}`} alt="" />
           <span className="output-plot-note">
-            Plot {item.plot + 1} <ChartIcon size={12} /> View larger
+            Plot {item.plot + 1} <ChartIcon size={12} /> View full size
           </span>
         </button>
       );
     case "error":
       return <ErrorItem message={item.message} traceback={item.traceback} parsed={item.parsed ?? ""} blockId={blockId} />;
   }
+}
+
+/** A plot at the canvas's width, with the two things done with a plot,
+ * looking closer and exporting, on its own bar. */
+export function PlotFigure({ index, png }: { index: number; png: string }) {
+  return (
+    <figure className="plot-figure">
+      <button type="button" className="plot-figure-image" onClick={() => viewPlot(index)} aria-label={`Plot ${index + 1}, view full size`}>
+        <img src={`data:image/png;base64,${png}`} alt="" />
+      </button>
+      <figcaption className="plot-figure-bar">
+        <span className="muted">Plot {index + 1}</span>
+        <button type="button" className="button small quiet push-end" onClick={() => viewPlot(index)}>
+          <ExpandIcon size={14} /> Full size
+        </button>
+        <button type="button" className="button small quiet" onClick={() => (showPlot(index), openExportPlot())}>
+          <SaveIcon size={14} /> Export
+        </button>
+      </figcaption>
+    </figure>
+  );
 }
 
 function ErrorItem({ message, traceback, parsed, blockId }: { message: string; traceback: string[]; parsed: string; blockId: string }) {

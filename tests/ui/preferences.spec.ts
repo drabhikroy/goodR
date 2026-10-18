@@ -64,6 +64,7 @@ test("editor options turn line numbers, wrapping, and bracket colors on and off"
 test("results can be plain text instead of cards", async ({ page }) => {
   await openExample(page);
   const dialog = await openSettings(page, "Results");
+  await dialog.getByRole("radio", { name: /Under each line/ }).check();
   await dialog.getByRole("radio", { name: /Plain text/ }).check();
   await expect(page.locator("html")).toHaveAttribute("data-results", "plain");
   await page.keyboard.press("Escape");
@@ -76,27 +77,24 @@ test("results can be plain text instead of cards", async ({ page }) => {
   expect(ground).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("results can go to the console, with the code echoed above them", async ({ page }) => {
+test("results go to the canvas by default, and a failing line is still marked in the script", async ({ page }) => {
   await openExample(page);
-  const dialog = await openSettings(page, "Results");
-  await dialog.getByRole("radio", { name: /In the console/ }).check();
-  // The look of cards does not apply in the console, so it is turned off.
-  await expect(dialog.getByRole("radio", { name: /Plain text/ })).toBeDisabled();
-  await page.keyboard.press("Escape");
   await newFileWith(page, "1 + 1\nnosuchthing\n");
   await page.keyboard.press("Control+Enter");
   await page.keyboard.press("Control+Enter");
-  const log = page.getByRole("log").filter({ hasText: "1 + 1" });
-  await expect(log).toContainText("[1] 2");
-  await expect(log).toContainText("nosuchthing");
-  await expect(log).toContainText("R could not find");
+  const feed = page.getByRole("log", { name: "Results" });
+  await expect(feed).toContainText("[1] 2");
+  await expect(feed).toContainText("nosuchthing");
+  await expect(feed).toContainText("R could not find");
   await expect(page.locator(".editor-host .output-card")).toHaveCount(0);
-  // The failing line is still marked in the script.
   await expect(page.locator(".editor-host .cm-cell-error, .editor-host .cm-problem")).not.toHaveCount(0);
 });
 
-test("copying a selection that crosses several results copies them all", async ({ page }) => {
+test("under each line, copying a selection that crosses several results copies them all", async ({ page }) => {
   await openExample(page);
+  const place = await openSettings(page, "Results");
+  await place.getByRole("radio", { name: /Under each line/ }).check();
+  await page.keyboard.press("Escape");
   await newFileWith(page, "1 + 1\n2 * 3\n10 - 4\n");
   for (let line = 0; line < 3; line += 1) await page.keyboard.press("Control+Enter");
   await expect(page.locator(".editor-host .output-card")).toHaveCount(3);

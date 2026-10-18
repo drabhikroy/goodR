@@ -21,10 +21,10 @@ test("Render shows only for reports, and a finished report is previewed beside t
   await expect(page.getByRole("button", { name: "Render", exact: true })).toHaveCount(0);
   await page.goto("/");
   await openReport(page);
-  // The Report tab appears with the first render, not before.
-  await expect(page.getByRole("tab", { name: "Report", exact: true })).toHaveCount(0);
+  // The Report sheet appears with the first render, not before.
+  await expect(page.getByRole("button", { name: "Report", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Render", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Report", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Report", exact: true })).toHaveAttribute("aria-pressed", "true");
   const preview = page.frameLocator('iframe[title="Preview of report.html"]');
   await expect(preview.getByRole("heading", { name: "Penguin measurements" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Report" })).toContainText("report.html, rendered in");

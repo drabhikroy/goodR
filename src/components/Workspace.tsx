@@ -1,6 +1,7 @@
 // The workspace: the project sidebar when a project is open, a title bar
-// holding the open tabs and the session they run in, the document under
-// its own bar of actions, the console, and the side panel.
+// holding the open tabs, a search for help and commands, and the session
+// they run in, then two surfaces side by side: the script under its own bar
+// of actions, and the canvas, where everything R makes lands.
 // Window controls and document controls are kept apart: the title bar is
 // about the window and the R behind it, and the document bar holds what
 // acts on the file in front, right above it, since controls placed next to
@@ -9,18 +10,17 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleLive, togglePane, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleLive, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
 import { isShinyApp, openShare, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
 import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
-import { Console } from "./Console";
+import { Canvas, PlotViewer } from "./Canvas";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
-import { Inspector } from "./Inspector";
+import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
 import { Sidebar } from "./Sidebar";
 
 export function Workspace() {
@@ -43,11 +43,11 @@ export function Workspace() {
                 {viewingData && active && <DataViewer key={active} name={active.slice(5)} />}
               </div>
             </div>
-            <Console />
           </div>
-          <Inspector />
+          <Canvas />
         </div>
       </div>
+      <PlotViewer />
     </div>
   );
 }
@@ -91,6 +91,8 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       </button>
       <Tabs />
       <div className="title-bar-spacer" data-tauri-drag-region />
+      <SearchField />
+      <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">
         <RStatus />
         <PanelToggle />
@@ -99,11 +101,24 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
   );
 }
 
-/** Shows or hides the side panel, giving the script the whole width. */
+/** One field for everything that is looked for rather than worked on: R
+ * help on a function, any command, and the app's own guide. It opens the
+ * command palette, which also looks names up in R's help. */
+function SearchField() {
+  return (
+    <button type="button" className="search-field" onClick={() => togglePalette()} aria-label="Search help and commands" aria-keyshortcuts="Meta+K">
+      <SearchIcon size={14} />
+      <span>Search help and commands</span>
+      <kbd>{keyLabel("⌘K")}</kbd>
+    </button>
+  );
+}
+
+/** Shows or hides the canvas, giving the script the whole width. */
 function PanelToggle() {
   const open = useStore((state) => state.ui.inspector);
   return (
-    <button type="button" className={`icon-button panel-toggle ${open ? "is-on" : ""}`} aria-label="Side panel" aria-pressed={open} title={`${open ? "Hide" : "Show"} the side panel, ${keyLabel("⌥⌘0")}`} onClick={() => togglePane("inspector")}>
+    <button type="button" className={`icon-button panel-toggle ${open ? "is-on" : ""}`} aria-label="Canvas" aria-pressed={open} title={`${open ? "Hide" : "Show"} the canvas, ${keyLabel("⌥⌘0")}`} onClick={() => togglePane("inspector")}>
       <PanelIcon size={17} />
     </button>
   );
@@ -269,10 +284,8 @@ function RStatus() {
 }
 
 const LAYOUTS: { value: OutputLayout; label: string; keys: string }[] = [
-  { value: "inline", label: "Under each line", keys: "⌥⌘1" },
-  { value: "side", label: "Beside the code", keys: "⌥⌘2" },
-  { value: "stacked", label: "Below the code", keys: "⌥⌘3" },
-  { value: "console", label: "In the console", keys: "⌥⌘4" },
+  { value: "canvas", label: "In the canvas", keys: "⌥⌘1" },
+  { value: "inline", label: "Under each line", keys: "⌥⌘2" },
 ];
 
 const STYLES: { value: ResultStyle; label: string; hint: string }[] = [
@@ -318,29 +331,24 @@ function ResultsMenu() {
               <kbd>{keyLabel(item.keys)}</kbd>
             </button>
           ))}
-          {/* The look applies wherever results sit beside the code. In the
-              console they are plain text already. */}
-          {layout !== "console" && (
-            <>
-              <hr />
-              <p className="popover-label">Look</p>
-              {STYLES.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={style === item.value}
-                  onClick={() => pick(() => updateSettings({ resultStyle: item.value }))}
-                >
-                  <span className="menu-check" aria-hidden="true">{style === item.value ? "✓" : ""}</span>
-                  <span>
-                    {item.label}
-                    <span className="menu-hint">{item.hint}</span>
-                  </span>
-                </button>
-              ))}
-            </>
-          )}
+          {/* The look applies to results in either place. */}
+          <hr />
+          <p className="popover-label">Look</p>
+          {STYLES.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={style === item.value}
+              onClick={() => pick(() => updateSettings({ resultStyle: item.value }))}
+            >
+              <span className="menu-check" aria-hidden="true">{style === item.value ? "✓" : ""}</span>
+              <span>
+                {item.label}
+                <span className="menu-hint">{item.hint}</span>
+              </span>
+            </button>
+          ))}
           <hr />
           <button type="button" role="menuitemcheckbox" aria-checked={live} onClick={() => pick(toggleLive)}>
             <span className="menu-check" aria-hidden="true">{live ? "✓" : ""}</span>

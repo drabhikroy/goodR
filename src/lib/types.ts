@@ -10,7 +10,9 @@ export type RecentFile = { path: string; openedAt: number };
 export type Appearance = "system" | "light" | "dark";
 export type PaletteName = "standard" | "deuteranopia" | "protanopia" | "tritanopia" | "monochrome";
 export type Layer = "essentials" | "everything";
-export type OutputLayout = "inline" | "side" | "stacked" | "console";
+/** Where results of script runs appear: in the canvas beside the script,
+ * or under each line of the script itself. */
+export type OutputLayout = "canvas" | "inline";
 /** How results under the code look: as cards, or as plain text. */
 export type ResultStyle = "cards" | "plain";
 export type CodeFont = "dm-mono" | "jetbrains-mono" | "ibm-plex-mono" | "fira-code" | "source-code-pro" | "system";

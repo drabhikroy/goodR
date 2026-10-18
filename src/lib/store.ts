@@ -44,9 +44,13 @@ export type Block = {
 /** One line or block in the console record. */
 export type ConsoleEntry = {
   id: number;
-  kind: "input" | "stream" | "value" | "error" | "plot" | "info" | "answer";
+  kind: "input" | "stream" | "value" | "error" | "plot" | "info" | "answer" | "block";
   text: string;
   name?: string;
+  /** For a plot, its place in the session's plots. */
+  plot?: number;
+  /** For a run from the script, the result it stands for in the canvas. */
+  blockId?: string;
 };
 
 /** An open tab: a script, or a data frame in the data viewer. Untitled
@@ -69,10 +73,9 @@ export type Plot = { png: string; label: string; code: string; displayId?: strin
 export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup";
 export type OutlineItem = { label: string; line: number; level: number };
 
-/** The views of the side panel on the right, one at a time, each chosen
- * from the tabs along its top. The workspace view holds the objects in R
- * and the plots together, so a plot is never hidden behind another tab. */
-export type Panel = "workspace" | "help" | "packages" | "report" | "app" | "assistant";
+/** What the canvas on the right shows: its own feed of results, or one of
+ * the sheets that slide over it for a while. */
+export type Panel = "canvas" | "help" | "packages" | "history" | "report" | "app" | "assistant";
 
 /** The latest report render: which file, how far it got, the lines it
  * printed, and what it made or why it stopped. `finished` is zero while it
@@ -182,13 +185,12 @@ export type State = {
   ui: {
     inspector: boolean;
     sidebar: boolean;
-    consoleOpen: boolean;
     palette: boolean;
     dialog: Dialog;
     paletteQuery: string;
     panel: Panel;
-    /** Shows the console's past commands in place of its output. */
-    consoleHistory: boolean;
+    /** The plot shown full size over the window, or null. */
+    plotView: number | null;
     /** Shows the opening screen over the workspace without closing
      * anything, as a browser's home button would. Work keeps running
      * behind it, and any open or new file returns to it. */
@@ -236,14 +238,14 @@ export const defaultSettings: Settings = {
   sessionProject: "",
   consoleHeight: 230,
   consoleInputHeight: 56,
-  inspectorWidth: 340,
+  inspectorWidth: 520,
   paneSplit: 45,
   appearance: "system",
   palette: "standard",
   textSize: 100,
   reduceMotion: false,
   layer: "essentials",
-  outputLayout: "inline",
+  outputLayout: "canvas",
   missingPackages: "ask",
   codeFont: "dm-mono",
   codeSize: 15,
@@ -285,7 +287,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", panel: "workspace", consoleHistory: false, showStart: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, showStart: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

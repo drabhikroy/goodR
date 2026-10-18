@@ -4,7 +4,7 @@ import { appState, newFileWith, openExample, runLine } from "./helpers";
 /** Walks the setup steps with the private copy, the machine check, and the
  * small code model, as a first time user would. */
 async function setUpAssistant(page: Page) {
-  await page.getByRole("tab", { name: "Assistant" }).click();
+  await page.getByRole("button", { name: "Assistant", exact: true }).click();
   await page.getByRole("button", { name: "Set up the assistant" }).click();
   const dialog = page.getByRole("dialog", { name: "Set up the assistant" });
   await expect(dialog.locator("[aria-current=step]")).toContainText("Ollama");
@@ -47,7 +47,7 @@ test("the assistant is set up in three steps, with an even handed model list", a
 
 test("the machine check can be skipped, and then models say how much memory they need", async ({ page }) => {
   await openExample(page);
-  await page.getByRole("tab", { name: "Assistant" }).click();
+  await page.getByRole("button", { name: "Assistant", exact: true }).click();
   await page.getByRole("button", { name: "Set up the assistant" }).click();
   const dialog = page.getByRole("dialog", { name: "Set up the assistant" });
   await dialog.getByRole("button", { name: "Install and continue" }).click();
@@ -74,6 +74,7 @@ test("an error can be handed to the assistant, and its fix replaces the failing 
   await answer.getByRole("button", { name: "Replace line 2" }).click();
   await expect(page.locator(".editor-host .cm-content")).toContainText("fit <- lm(body_mass ~ flipper_len, data = penguins)");
   // Nothing ran: the replacement waits for the person to run it.
+  await page.getByRole("button", { name: "Back to the canvas" }).click();
   await expect(page.locator(".output-card.status-error")).toHaveCount(1);
 });
 
@@ -106,7 +107,7 @@ test("questions stream an answer whose code can be inserted, and code R cannot r
 
 test("the assistant pane explains itself before setup and never blocks the rest of the app", async ({ page }) => {
   await openExample(page);
-  await page.getByRole("tab", { name: "Assistant" }).click();
+  await page.getByRole("button", { name: "Assistant", exact: true }).click();
   const pane = page.getByRole("region", { name: "Assistant" });
   await expect(pane).toContainText("An assistant that runs on this Mac");
   await expect(pane).toContainText("your code and data stay here");

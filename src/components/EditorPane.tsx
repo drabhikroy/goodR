@@ -1,6 +1,5 @@
-// The middle of the workspace: the editor, the bar that says which section
-// the cursor is in, and results when they are shown beside or below the
-// code rather than under each line.
+// The script: the editor, the bar that says which section the cursor is
+// in, and the banners that say when R or a package needs attention.
 
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,7 +29,6 @@ export function EditorPane() {
           <EditorHost />
           {empty && <EmptyEditor />}
         </div>
-        {(layout === "side" || layout === "stacked") && <OutputColumn />}
       </div>
     </main>
   );
@@ -170,28 +168,5 @@ function PackageBanner() {
         Not now
       </button>
     </div>
-  );
-}
-
-function OutputColumn() {
-  const active = useStore((state) => state.active);
-  const blocks = useStore((state) => state.blocks);
-  const order = useStore((state) => state.blockOrder);
-  // Statements that printed nothing are shown by their gutter check alone.
-  const ids = order.filter((id) => {
-    const block = blocks[id];
-    return block?.file === active && !(block.status === "ok" && block.items.length === 0 && !block.paused);
-  });
-  const lines = active ? editor.blockLines(active) : new Map<string, number>();
-  // Cards follow the code from top to bottom, matching what inline shows.
-  ids.sort((a, b) => (lines.get(a) ?? blocks[a].toLine) - (lines.get(b) ?? blocks[b].toLine));
-  return (
-    <section className="output-column" aria-label="Results">
-      {ids.length === 0 ? (
-        <p className="muted output-column-empty">Results appear here when you run code.</p>
-      ) : (
-        ids.map((id) => <OutputCard key={id} blockId={id} showLine />)
-      )}
-    </section>
   );
 }

@@ -3,7 +3,7 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName } from "../lib/app";
+import { openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName } from "../lib/app";
 import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
 import { explainApp, exportApp, previewExport, revealExport, stopExport } from "../lib/shiny";
 import { keyLabel, searchCommands, visibleCommands } from "../lib/commands";
@@ -283,10 +283,8 @@ function EditorPrefsPane() {
 }
 
 const RESULT_PLACES: { value: OutputLayout; label: string; note: string }[] = [
-  { value: "inline", label: "Under each line", note: "Each result right below the code that made it" },
-  { value: "side", label: "Beside the code", note: "Results in a column of their own" },
-  { value: "stacked", label: "Below the code", note: "Results in a strip under the script" },
-  { value: "console", label: "In the console", note: "The traditional way, as in R itself" },
+  { value: "canvas", label: "In the canvas", note: "Beside the script, in one feed with plots at full width" },
+  { value: "inline", label: "Under each line", note: "Each result right below the code that made it, plots as small copies" },
 ];
 
 /** Where results appear, how they look, and how copying treats them. */
@@ -307,7 +305,7 @@ function ResultsPane() {
           ))}
         </div>
       </fieldset>
-      <fieldset disabled={settings.outputLayout === "console"}>
+      <fieldset>
         <legend>How they look</legend>
         <div className="choices row">
           <Radio name="result-style" value="cards" current={settings.resultStyle} onChange={(resultStyle) => updateSettings({ resultStyle })}>
@@ -323,7 +321,6 @@ function ResultsPane() {
             </span>
           </Radio>
         </div>
-        {settings.outputLayout === "console" && <p className="hint">In the console, results are plain text already.</p>}
       </fieldset>
       <fieldset>
         <legend>Copying</legend>
@@ -1364,7 +1361,14 @@ function CommandPalette() {
   const initialQuery = useStore((state) => state.ui.paletteQuery);
   const [query, setQuery] = useState(initialQuery);
   const [selected, setSelected] = useState(0);
-  const results = useMemo(() => searchCommands(visibleCommands(layer), query), [layer, query]);
+  // A query that could be the name of an R function also offers its help
+  // page after any matching commands, so the one search field finds both.
+  const results = useMemo(() => {
+    const found = searchCommands(visibleCommands(layer), query);
+    const name = query.trim().replace(/^\?+/, "");
+    const lookup = /^[A-Za-z.][\w.]*(::[A-Za-z.][\w.]*)?$/.test(name) ? [{ id: `help:${name}`, title: `Look up ${name} in R help`, section: "R help", keys: "" }] : [];
+    return [...found, ...lookup];
+  }, [layer, query]);
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => setSelected(0), [query]);
@@ -1375,6 +1379,11 @@ function CommandPalette() {
   function run(id: string) {
     togglePalette();
     // The palette closes first so a command that opens a dialog gets focus.
+    if (id.startsWith("help:")) {
+      const [pkg, topic] = id.slice(5).includes("::") ? id.slice(5).split("::") : ["", id.slice(5)];
+      setTimeout(() => openHelp(topic, pkg), 0);
+      return;
+    }
     setTimeout(() => runCommand(id), 0);
   }
 
@@ -1391,7 +1400,7 @@ function CommandPalette() {
             aria-expanded="true"
             aria-controls="palette-list"
             aria-activedescendant={results[selected] ? `cmd-${results[selected].id}` : undefined}
-            placeholder="Type a command"
+            placeholder="A command, or a function to look up, such as mean"
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") {

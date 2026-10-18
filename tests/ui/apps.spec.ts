@@ -25,10 +25,10 @@ function opened(page: Page) {
 
 test("Run app shows only for Shiny apps, and the app runs beside the code", async ({ page }) => {
   await openApp(page);
-  // The App tab appears with the first run, not before.
-  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveCount(0);
+  // The App sheet appears with the first run, not before.
+  await expect(page.getByRole("button", { name: "App", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Run app" }).click();
-  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "App", exact: true })).toHaveAttribute("aria-pressed", "true");
   const app = page.frameLocator('iframe[title="The running app, app.R"]');
   await expect(app.getByRole("heading", { name: "Penguin explorer" })).toBeVisible();
   // While it runs, the title bar offers Stop app, and Run line still works.

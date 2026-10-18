@@ -33,18 +33,22 @@ type Item = (&'static str, &'static str, Option<&'static str>, bool);
 /// Window and Help, so items sit where Mac users already look for them.
 pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String], projects: &[String]) -> tauri::Result<Menu<R>> {
     let everything = state.layer == "everything";
-    let app_menu = SubmenuBuilder::new(app, "Good For")
+    // The app menu is titled R, the name people call the tool by. On a
+    // built Mac app the title comes from CFBundleName, which Info.plist
+    // sets to the same name; the bundle file keeps its full name, so it
+    // never collides with the R.app that CRAN installs.
+    let app_menu = SubmenuBuilder::new(app, "R")
         .item(&MenuItemBuilder::with_id("help.about", "About R: What Is It Good For?").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("app.settings", "Settings").accelerator("CmdOrCtrl+,").build(app)?)
         .separator()
         .item(&PredefinedMenuItem::services(app, None)?)
         .separator()
-        .item(&PredefinedMenuItem::hide(app, Some("Hide Good For"))?)
+        .item(&PredefinedMenuItem::hide(app, Some("Hide R"))?)
         .item(&PredefinedMenuItem::hide_others(app, None)?)
         .item(&PredefinedMenuItem::show_all(app, None)?)
         .separator()
-        .item(&PredefinedMenuItem::quit(app, Some("Quit Good For"))?)
+        .item(&PredefinedMenuItem::quit(app, Some("Quit R"))?)
         .build()?;
 
     // Open Recent lists files by name, as every Mac document app does. Its
@@ -111,15 +115,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         CheckMenuItemBuilder::with_id(id, label).accelerator(key).checked(state.output_layout == value).build(app)
     };
     let mut view = SubmenuBuilder::new(app, "View")
-        .item(&layout("view.output.inline", "Results Under Each Line", "CmdOrCtrl+Alt+1", "inline")?)
-        .item(&layout("view.output.side", "Results Beside the Code", "CmdOrCtrl+Alt+2", "side")?)
-        .item(&layout("view.output.stacked", "Results Below the Code", "CmdOrCtrl+Alt+3", "stacked")?)
-        .item(&layout("view.output.console", "Results in the Console", "CmdOrCtrl+Alt+4", "console")?)
+        .item(&layout("view.output.canvas", "Results in the Canvas", "CmdOrCtrl+Alt+1", "canvas")?)
+        .item(&layout("view.output.inline", "Results Under Each Line", "CmdOrCtrl+Alt+2", "inline")?)
         .item(&CheckMenuItemBuilder::with_id("view.live", "Update Results as You Type").accelerator("CmdOrCtrl+Alt+L").checked(state.live_output).build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("view.sidebar", "Show or Hide Sidebar").accelerator(SIDEBAR_KEY).build(app)?)
-        .item(&MenuItemBuilder::with_id("view.inspector", "Show or Hide Panes").accelerator("CmdOrCtrl+Alt+0").build(app)?)
-        .item(&MenuItemBuilder::with_id("view.console", "Show or Hide Console History").accelerator("CmdOrCtrl+Shift+Y").build(app)?)
+        .item(&MenuItemBuilder::with_id("view.inspector", "Show or Hide the Canvas").accelerator("CmdOrCtrl+Alt+0").build(app)?)
+        .item(&MenuItemBuilder::with_id("view.history", "Show Past Commands").accelerator("CmdOrCtrl+Shift+Y").build(app)?)
         .item(&MenuItemBuilder::with_id("view.startScreen", "Show Start Screen").accelerator("CmdOrCtrl+Shift+H").build(app)?)
         .separator()
         .item(&CheckMenuItemBuilder::with_id("view.layer.essentials", "Essentials").checked(!everything).build(app)?)
@@ -188,12 +190,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
         .separator()
         .item(&MenuItemBuilder::with_id("focus.editor", "Editor").accelerator("Ctrl+1").build(app)?)
-        .item(&MenuItemBuilder::with_id("focus.console", "Console").accelerator("Ctrl+2").build(app)?)
+        .item(&MenuItemBuilder::with_id("focus.console", "R Prompt").accelerator("Ctrl+2").build(app)?)
         .item(&MenuItemBuilder::with_id("focus.help", "Help").accelerator("Ctrl+3").build(app)?)
         .item(&MenuItemBuilder::with_id("focus.history", "History").accelerator("Ctrl+4").build(app)?)
-        .item(&MenuItemBuilder::with_id("focus.plots", "Plots").accelerator("Ctrl+6").build(app)?)
+        .item(&MenuItemBuilder::with_id("focus.plots", "Canvas").accelerator("Ctrl+6").build(app)?)
         .item(&MenuItemBuilder::with_id("focus.packages", "Packages").accelerator("Ctrl+7").build(app)?)
-        .item(&MenuItemBuilder::with_id("focus.environment", "Environment").accelerator("Ctrl+8").build(app)?)
+        .item(&MenuItemBuilder::with_id("focus.environment", "Objects").accelerator("Ctrl+8").build(app)?)
         .item(&MenuItemBuilder::with_id("assistant.show", "Assistant").accelerator("Ctrl+9").build(app)?)
         .build()?;
 
