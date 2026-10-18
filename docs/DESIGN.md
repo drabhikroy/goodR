@@ -331,10 +331,37 @@ alone (Wiedenbeck 1999). The rail stays when the view is hidden and
 carries small signs of change, how many objects and plots exist, and a
 dot while a report renders or an app runs, so state elsewhere stays in
 view without a pane open to show it (Nielsen 1994, visibility of system
-status). A plot from a script now shows full size in its card under the
-code, and the Plots view does not jump forward over the view the person
-chose; it comes forward only for a plot that has no card, such as one
-made in the console.
+status).
+
+The first run of the built app on a Mac, rather than the browser build
+used while designing it, found three places where this went wrong, and
+each was corrected on the spot rather than left for a later design.
+
+A plot from a script first showed at full size in its card whenever the
+Plots view was not the one open, since the thumbnail shown here had been
+written to depend on that. A tall plot then ran past the bottom of the
+window, after a wall of a regression summary's own output, which is the
+opposite of plots being easy to see. A result card now always shows a
+small preview, named and linked to the Plots view, whichever view is
+open; the full picture is a press away and never blocks the scroll
+(Palmer 1992, common region, for the preview read as one small unit
+rather than competing with the output around it).
+
+The inspector's width, read from what was last remembered, was applied
+to the view without being checked against the window. A width remembered
+from a wider window, or widened for a report or an app, could then take
+close to half of a laptop screen, which is the opposite of space going to
+the work. The width is now capped to the window every time either
+changes, and the cap itself was lowered. The same bug, and the same fix,
+applied to the console's height.
+
+Closing every open file was the only way back to the opening screen, so
+starting a new project, or finding a different recent file, meant giving
+up what was open to get there. Home, in the title bar, now shows the
+opening screen over the workspace without closing anything: R keeps
+running, every tab stays open, and Continue working, its own shortcut, or
+Escape return to them exactly as they were. Opening or starting anything
+from the opening screen does the same.
 
 The title bar and the document were also pulled apart. The sixth design
 put the tabs, the section menu, R's status, the Results menu, Render, and
@@ -666,11 +693,16 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
   among the people this app is for is not known.
 - Showing one inspector view at a time gives each view its full height
   but means the environment and a plot are not on screen together, as
-  they are in RStudio. Plots from a script show in their cards, which
-  covers the common case, and the rail's counts show what changed, but
-  whether people who keep both in view miss them is open.
-- None of these decisions have been tested with people using this app.
-  A short usability study with new and experienced R users, observed while
+  they are in RStudio. Every plot shows a small preview in its card,
+  which covers the common case, and the rail's counts show what changed,
+  but whether people who keep both in view miss them is open.
+- The first run of the built app, by someone who was not its author,
+  found the three problems corrected above within minutes: a plot that
+  could fill the window, an inspector that could crowd out the script,
+  and no way back to the opening screen without closing everything. That
+  is a sample of one, not a study, and it argues for more of exactly this
+  before the next design rather than less. A short usability study with
+  new and experienced R users, observed while
   they write and debug a script, is the next step.
 
 ## References

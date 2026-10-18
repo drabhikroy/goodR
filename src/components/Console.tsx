@@ -21,6 +21,7 @@ import { keyLabel } from "../lib/commands";
 import { rCompletion } from "../lib/completion";
 import { highlight, registerConsoleView, rLanguage } from "../lib/editor";
 import { getState, useStore } from "../lib/store";
+import { useViewportSize } from "../lib/viewport";
 import { ChevronIcon } from "./Icons";
 import { Splitter } from "./Splitter";
 
@@ -43,10 +44,14 @@ export function Console() {
     if (stuck.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [entries, open]);
 
-  const maxHeight = Math.max(MIN_HEIGHT, Math.round(window.innerHeight * 0.75));
+  const { height: windowHeight } = useViewportSize();
+  const maxHeight = Math.max(MIN_HEIGHT, Math.round(windowHeight * 0.75));
+  // A size remembered from a taller window is capped here too, so the
+  // drawer can never crowd the script out of a shorter one.
+  const shown = Math.min(height, maxHeight);
   // The typing box can take most of the drawer, leaving room for the head
   // and a few lines of the record above it.
-  const maxInput = open ? Math.max(MIN_INPUT, height - 110) : 360;
+  const maxInput = open ? Math.max(MIN_INPUT, shown - 110) : 360;
   const shownInput = Math.min(inputHeight, maxInput);
 
   return (
@@ -58,13 +63,13 @@ export function Console() {
           className="console-edge"
           label="Console height"
           axis="row"
-          value={height}
+          value={shown}
           min={MIN_HEIGHT}
           max={maxHeight}
           onChange={(value) => updateSettings({ consoleHeight: value })}
         />
       )}
-    <section className={`console ${open ? "is-open" : ""}`} aria-label="Console" style={open ? { height } : undefined}>
+    <section className={`console ${open ? "is-open" : ""}`} aria-label="Console" style={open ? { height: shown } : undefined}>
       {open && (
         <header className="console-head">
           <button type="button" className="console-toggle" aria-expanded="true" aria-controls="console-log" onClick={() => togglePane("consoleOpen")}>

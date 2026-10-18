@@ -82,6 +82,14 @@ export const HollowIcon = (props: IconProps) => (
   </Svg>
 );
 
+export const HomeIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M2 7.3 8 2.3l6 5" />
+    <path d="M3.3 6.3V14h9.4V6.3" />
+    <path d="M6.3 14v-4.3h3.4V14" />
+  </Svg>
+);
+
 export const FolderIcon = (props: IconProps) => (
   <Svg {...props}>
     <path d="M1.5 4h4.5l1.5 1.8h7v7.7h-13z" />

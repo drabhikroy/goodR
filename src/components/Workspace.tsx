@@ -9,7 +9,7 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, stop, toggleLive, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleLive, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -19,7 +19,7 @@ import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
 import { Console } from "./Console";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
+import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
 import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 
@@ -86,6 +86,9 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
     // space drags the window, as in Safari and Xcode. Beside the sidebar,
     // the window buttons sit in the sidebar instead.
     <header className={`title-bar ${platform === "macos" && !besideSidebar ? "has-traffic-lights" : ""}`} data-tauri-drag-region>
+      <button type="button" className="icon-button home-button" aria-label="Show the start screen" title={`Show the start screen, ${keyLabel("⇧⌘H")}`} onClick={showStartScreen}>
+        <HomeIcon size={16} />
+      </button>
       <Tabs />
       <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">

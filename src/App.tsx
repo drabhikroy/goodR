@@ -12,8 +12,12 @@ let started = false;
 export function App() {
   const loaded = useStore((state) => state.loaded);
   // The workspace appears with the first open file. With none, the
-  // opening screen offers new, open, and recent scripts.
+  // opening screen offers new, open, and recent scripts. Home, in the
+  // title bar, can also bring the opening screen forward over an open
+  // workspace without closing anything; opening or starting anything
+  // from it returns to the workspace exactly as it was.
   const hasFiles = useStore((state) => state.tabs.length > 0 || state.project !== null);
+  const showStart = useStore((state) => state.ui.showStart);
 
   useEffect(() => {
     // React runs effects twice in development. Starting twice would open
@@ -67,7 +71,7 @@ export function App() {
   if (!loaded) return <div className="splash" aria-busy="true" />;
   return (
     <>
-      <div className="window">{hasFiles ? <Workspace /> : <OpeningScreen />}</div>
+      <div className="window">{hasFiles && !showStart ? <Workspace /> : <OpeningScreen />}</div>
       <DropOverlay />
       <Dialogs />
       <Notice />

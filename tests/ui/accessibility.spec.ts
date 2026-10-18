@@ -24,6 +24,11 @@ for (const appearance of ["Light", "Dark"]) {
     await page.getByRole("button", { name: /^penguins/ }).first().click();
     await expect(page.getByRole("tab", { name: /analysis\.R/ })).toBeVisible();
     await expect(page.locator(".r-status")).toHaveText("R 4.5.1");
+    // Home, reached with work open, offers Continue working back to it.
+    await page.getByRole("button", { name: "Show the start screen" }).click();
+    await audit(page);
+    await page.getByRole("button", { name: "Continue working" }).click();
+    await expect(page.getByRole("tab", { name: /analysis\.R/ })).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Shift+Control+Enter");
     await expect(page.locator(".output-card.status-error")).toBeVisible();
     await audit(page);
@@ -109,6 +114,11 @@ test("every pointer target is at least 44 pixels tall", async ({ page }) => {
   await page.keyboard.press("Shift+Control+Enter");
   await expect(page.locator(".output-card.status-error")).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
+  // Home, and the opening screen it shows over the still open workspace.
+  await page.getByRole("button", { name: "Show the start screen" }).click();
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole("button", { name: "Continue working" }).click();
+  await expect(page.getByRole("tab", { name: /analysis\.R/ })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+,");
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);

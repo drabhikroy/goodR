@@ -229,7 +229,7 @@ export function createMockBackend(): Backend {
     sessionProject: "",
     consoleHeight: 230,
     consoleInputHeight: 56,
-    inspectorWidth: 360,
+    inspectorWidth: 300,
     paneSplit: 45,
     appearance: "light",
     palette: "standard",

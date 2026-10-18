@@ -178,7 +178,19 @@ export type State = {
   /** Code placed in the console input for the person to check and run,
    * such as the line that loads a data file. The id changes each time. */
   consoleDraft: { id: number; text: string } | null;
-  ui: { inspector: boolean; sidebar: boolean; consoleOpen: boolean; palette: boolean; dialog: Dialog; paletteQuery: string; panel: Panel };
+  ui: {
+    inspector: boolean;
+    sidebar: boolean;
+    consoleOpen: boolean;
+    palette: boolean;
+    dialog: Dialog;
+    paletteQuery: string;
+    panel: Panel;
+    /** Shows the opening screen over the workspace without closing
+     * anything, as a browser's home button would. Work keeps running
+     * behind it, and any open or new file returns to it. */
+    showStart: boolean;
+  };
   /** The help page on show, with the pages before and after it. */
   help: { page: HelpView | null; back: HelpRef[]; forward: HelpRef[]; query: string; loading: boolean; missing: string };
   /** The file the Import Data dialog opened with, if one was given. */
@@ -221,7 +233,7 @@ export const defaultSettings: Settings = {
   sessionProject: "",
   consoleHeight: 230,
   consoleInputHeight: 56,
-  inspectorWidth: 360,
+  inspectorWidth: 300,
   paneSplit: 45,
   appearance: "system",
   palette: "standard",
@@ -270,7 +282,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", panel: "environment" },
+  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", panel: "environment", showStart: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

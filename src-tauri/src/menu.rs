@@ -120,6 +120,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("view.sidebar", "Show or Hide Sidebar").accelerator(SIDEBAR_KEY).build(app)?)
         .item(&MenuItemBuilder::with_id("view.inspector", "Show or Hide Panes").accelerator("CmdOrCtrl+Alt+0").build(app)?)
         .item(&MenuItemBuilder::with_id("view.console", "Show or Hide Console History").accelerator("CmdOrCtrl+Shift+Y").build(app)?)
+        .item(&MenuItemBuilder::with_id("view.startScreen", "Show Start Screen").accelerator("CmdOrCtrl+Shift+H").build(app)?)
         .separator()
         .item(&CheckMenuItemBuilder::with_id("view.layer.essentials", "Essentials").checked(!everything).build(app)?)
         .item(&CheckMenuItemBuilder::with_id("view.layer.everything", "Everything").checked(everything).build(app)?)

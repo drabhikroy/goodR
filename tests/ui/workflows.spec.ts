@@ -58,6 +58,35 @@ test("closing the last script returns to the opening screen", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Scripts", exact: true })).toBeVisible();
 });
 
+test("Home shows the opening screen without closing anything, and Continue working returns to it unchanged", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "mass_by_species <- aggregate(body_mass ~ species,\n  data = penguins, FUN = mean)\nmass_by_species\n");
+  await runLine(page);
+  await runLine(page);
+  await expect(page.locator(".cm-output-block").getByText("Gentoo")).toBeVisible();
+  expect(await appState<number>(page, "state.tabs.length")).toBe(2);
+  // The objects list is read from R a short moment after the run finishes.
+  await expect.poll(() => appState<number>(page, "state.objects.length")).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Show the start screen" }).click();
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  // Nothing closed: both tabs, the output, and R's objects are still there.
+  await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveCount(0);
+  expect(await appState<number>(page, "state.tabs.length")).toBe(2);
+  expect(await appState<number>(page, "state.objects.length")).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Continue working" }).click();
+  await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".cm-output-block").getByText("Gentoo")).toBeVisible();
+
+  // The keyboard shortcut does the same, and Escape returns the same way
+  // as Continue working.
+  await page.keyboard.press("Shift+Control+h");
+  await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");
+});
+
 test("a new script is named when it is first saved", async ({ page }) => {
   await openExample(page);
   await newFileWith(page, "x <- 1\n");
@@ -349,6 +378,39 @@ test("names complete from R in the editor and the console", async ({ page }) => 
   await input.click();
   await page.keyboard.type("summ");
   await expect(page.getByRole("option", { name: /^summary/ })).toBeVisible();
+});
+
+test("a plot's result is always a small preview, never full size, however it ran", async ({ page }) => {
+  await openExample(page);
+  // The Environment view, not Plots, is on show, which is where a plot
+  // used to fill the card at full size and could run past the bottom of
+  // the window.
+  await expect(page.getByRole("tab", { name: "Environment" })).toHaveAttribute("aria-selected", "true");
+  await newFileWith(page, "plot(1:10, main = 'Mass')\n");
+  await page.keyboard.press("Control+Enter");
+  const plot = page.locator(".output-plot");
+  await expect(plot).toBeVisible();
+  await expect(plot).toContainText("View in Plots");
+  const box = await plot.boundingBox();
+  expect(box?.height ?? 0).toBeLessThan(120);
+  // Pressing it opens the full picture in the Plots view.
+  await plot.click();
+  await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".plot-box img")).toBeVisible();
+});
+
+test("the inspector never grows wider than the window allows, even at a size remembered from a wider one", async ({ page }) => {
+  await openExample(page);
+  const splitter = page.getByRole("separator", { name: "Inspector width" });
+  await splitter.focus();
+  await page.keyboard.press("End");
+  const wide = await page.locator(".inspector").boundingBox();
+  expect(wide?.width ?? 0).toBeGreaterThan(500);
+  // The window narrows, as it would on a smaller screen or a resize, with
+  // no further change to the remembered width.
+  await page.setViewportSize({ width: 760, height: 900 });
+  const narrow = await page.locator(".inspector").boundingBox();
+  expect(narrow?.width ?? 0).toBeLessThan((wide?.width ?? 0) - 100);
 });
 
 test("a plot exports at a chosen size and format, redrawn by R", async ({ page }) => {

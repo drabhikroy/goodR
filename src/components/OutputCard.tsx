@@ -17,7 +17,7 @@ import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
 import { useStore, type Block, type OutputItem } from "../lib/store";
-import { CopyIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SparkIcon, StopIcon, TriangleIcon } from "./Icons";
+import { ChartIcon, CopyIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SparkIcon, StopIcon, TriangleIcon } from "./Icons";
 
 function seconds(ms: number) {
   if (ms < 1000) return `${(ms / 1000).toFixed(2)} s`;
@@ -152,27 +152,22 @@ function ResultActions({ blockId, block }: { blockId: string; block: Block }) {
 }
 
 function Item({ item, blockId }: { item: OutputItem; blockId: string }) {
-  const inspector = useStore((state) => state.ui.inspector && state.ui.panel === "plots");
   switch (item.type) {
     case "stream":
       return <pre className={`output-text stream-${item.name}`}>{item.text.replace(/\n$/, "")}</pre>;
     case "value":
       return <pre className="output-text">{item.text}</pre>;
     case "plot":
-      // With the Plots view open, the full picture is already on screen
-      // there, so the result shows a small copy that leads to it. Showing
-      // the same large plot twice doubles what the eye has to scan.
-      // Otherwise the card shows the plot at full size, and pressing it
-      // opens it in the Plots view.
+      // The card always shows a small copy, never the plot at full size,
+      // so a tall picture never pushes the rest of the output out of
+      // view or buries it at the bottom of a long scroll. Pressing it
+      // opens the full picture in the Plots view, which has the room.
       return (
-        <button
-          type="button"
-          className={`output-plot ${inspector ? "is-thumb" : ""}`}
-          onClick={() => (showPlot(item.plot), showPanel("plots"))}
-          aria-label={`Plot ${item.plot + 1}, show in the Plots pane`}
-        >
+        <button type="button" className="output-plot" onClick={() => (showPlot(item.plot), showPanel("plots"))} aria-label={`Plot ${item.plot + 1}, view in the Plots panel`}>
           <img src={`data:image/png;base64,${item.png}`} alt="" />
-          {inspector && <span className="output-plot-note">Plot {item.plot + 1}, shown in Plots</span>}
+          <span className="output-plot-note">
+            Plot {item.plot + 1} <ChartIcon size={12} /> View in Plots
+          </span>
         </button>
       );
     case "error":

@@ -33,8 +33,10 @@ to download Ollama and the models you choose.
 - **Each result under its code.** Run a line, a selection, or a whole file.
   A statement that prints something has its code lightly tinted and its
   result in a well right below, joined by one rule down the left. Tables,
-  printed values, messages, and plots all land in place. Run Again, Copy,
-  and Hide appear when you point at a result or tab into it. Statements
+  printed values, and messages land in place; a plot lands as a small,
+  named preview with a link to see it full size in the Plots view, so a
+  tall plot never pushes the rest of a run's output out of view. Run
+  Again, Copy, and Hide appear when you point at a result or tab into it. Statements
   that print nothing, such as an assignment, stay plain code with a small
   check in the gutter. A line that adds to a plot, such as `abline()` or
   `legend()`, redraws that plot in place
@@ -73,6 +75,12 @@ to download Ollama and the models you choose.
   results go, Render for reports, Run app for Shiny apps, and Run. Every
   edge can be dragged, and RStudio's shortcuts work, from Control and a
   number to move between views to Shift Command M for a pipe
+- **Home, without closing anything.** The Home icon at the left of the
+  title bar shows the opening screen over your work, the way a browser's
+  home button would: nothing closes, R keeps running, and every open
+  script stays open behind it. Continue working, its own shortcut, or
+  Escape bring the workspace back exactly as it was, and starting or
+  opening anything from the opening screen does the same
 - **Text you can read, set your way.** The interface text is larger by
   default and scales from 90 to 150 percent. Code has its own settings:
   six typefaces, each shown in a live sample, a size from 11 to 24 points,
@@ -182,17 +190,18 @@ to download Ollama and the models you choose.
 - **Every R on the machine.** The app looks in the standard install folders
   for every R version, lists the newest first, and lets you switch
 
-![The workspace in dark mode with the penguins project open. The project's
-scripts and data are listed in the sidebar on the left. The document sits
-on one raised panel under a bar holding its folder, the section menu,
-Results, and a Run line split button. In the script, a bar chart shows
-full size under the code that drew it, and the last line failed: its
-result says in a headline that the package gt is not installed yet,
-explains what a package is, and offers Install gt. The console is a drawer
-below. On the right, the Environment view lists three objects at full
-height, and a rail of labeled views runs down the window's edge, with
-counts on Environment and Plots. The R session's name, penguins, sits in a
-pill at the top right](docs/images/workspace-dark.png)
+![The workspace in dark mode with the penguins project open. A Home icon
+sits at the left of the title bar. The project's scripts and data are
+listed in the sidebar on the left. The document sits on one raised panel
+under a bar holding its folder, the section menu, Results, and a Run line
+split button. In the script, a bar chart shows as a small preview under
+the code that drew it, with a View in Plots link, and the last line
+failed: its result says in a headline that the package gt is not
+installed yet, explains what a package is, and offers Install gt. The
+console is a drawer below. On the right, the Environment view lists three
+objects at full height, and a rail of labeled views runs down the
+window's edge, with counts on Environment and Plots. The R session's
+name, penguins, sits in a pill at the top right](docs/images/workspace-dark.png)
 
 ![The Code text section of Settings. A sample of R at the top shows the
 chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,
@@ -326,6 +335,7 @@ for R, R Markdown, and Quarto files without taking over as their default.
 | Update results as you type, on or off | ⌥⌘L |
 | Show or hide the project sidebar | ⌃⌘S |
 | Show or hide the console history | ⇧⌘Y |
+| Show the start screen, without closing anything | ⇧⌘H |
 | Move to the editor or console | ⌃1, ⌃2 |
 
 On Windows and Linux, Ctrl takes the place of ⌘ and Alt the place of ⌥, and

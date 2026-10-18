@@ -371,6 +371,20 @@ export function togglePane(pane: "inspector" | "consoleOpen" | "sidebar") {
   setTimeout(editor.requestMeasure, 50);
 }
 
+/**
+ * Shows the opening screen over the workspace, as a browser's home button
+ * would. Nothing closes: R keeps running, every tab stays open, and
+ * opening or starting anything from the opening screen returns to them.
+ */
+export function showStartScreen() {
+  setState((state) => ({ ui: { ...state.ui, showStart: true } }));
+}
+
+/** Returns from the opening screen to the workspace, exactly as it was. */
+export function hideStartScreen() {
+  setState((state) => (state.ui.showStart ? { ui: { ...state.ui, showStart: false } } : {}));
+}
+
 // Files.
 
 /** The last part of a path, used as a file name. Splits on both slash
@@ -481,6 +495,7 @@ async function enterProject(info: ProjectInfo) {
   else {
     showSession(key);
     ensureR(key);
+    hideStartScreen();
   }
   setState((state) => ({ ui: { ...state.ui, sidebar: true } }));
   setTimeout(editor.requestMeasure, 50);
@@ -810,6 +825,9 @@ export function newDocument(text = "", name = "") {
  * files to reopen next time. */
 export function activateTab(path: string) {
   setState({ active: path, cursorLine: 0 });
+  // Showing a tab always returns from the opening screen, whether it was
+  // reached from Home or simply never left.
+  hideStartScreen();
   // The panes follow the tab: its session's console, objects, plots, and
   // project come forward, and its R starts if it has not yet.
   const session = sessionOfFile(path);
@@ -1985,6 +2003,7 @@ export function runCommand(id: string) {
     "view.style.plain": () => updateSettings({ resultStyle: "plain" }),
     "view.live": toggleLive,
     "view.inspector": () => togglePane("inspector"),
+    "view.startScreen": showStartScreen,
     "view.console": () => togglePane("consoleOpen"),
     "view.layer.essentials": () => updateSettings({ layer: "essentials" }),
     "view.layer.everything": () => updateSettings({ layer: "everything" }),

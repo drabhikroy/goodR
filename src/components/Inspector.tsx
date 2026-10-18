@@ -31,6 +31,7 @@ import {
 import { cleanHelp } from "../lib/helpHtml";
 import { useStore, type Panel } from "../lib/store";
 import type { RObject } from "../lib/types";
+import { useViewportSize } from "../lib/viewport";
 import { AppWindowIcon, ArrowIcon, BroomIcon, ChartIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
@@ -64,11 +65,14 @@ export function Inspector() {
   const all = [...items, ASSISTANT];
   // A view that has nothing to show yet falls back to the environment.
   const current = all.some((item) => item.id === chosen) ? chosen : "environment";
-  const maxWidth = Math.max(320, Math.min(820, Math.round(window.innerWidth * 0.55)));
+  const { width: windowWidth } = useViewportSize();
+  const maxWidth = Math.max(300, Math.min(640, Math.round(windowWidth * 0.45)));
   // A report or an app needs room to read, so it opens wider than the
   // person's usual width, and the usual width comes back with other views.
+  // Either way the width is capped, so a size remembered from a wider
+  // window, or from before a report widened it, never crowds the script.
   const wide = current === "report" || current === "app";
-  const shown = wide ? Math.max(width, Math.min(maxWidth, 560)) : width;
+  const shown = Math.min(wide ? Math.max(width, Math.min(maxWidth, 560)) : width, maxWidth);
   return (
     <>
       {open && (

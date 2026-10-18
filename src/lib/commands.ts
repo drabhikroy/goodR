@@ -61,6 +61,7 @@ export const COMMANDS: Command[] = [
   { id: "view.sidebar", title: "Show or hide sidebar", section: "View", keys: "⌃⌘S" },
   { id: "view.console", title: "Show or hide console history", section: "View", keys: "⇧⌘Y", combo: "Shift+Mod+y" },
   { id: "view.inspector", title: "Show or hide panes", section: "View", keys: "⌥⌘0", combo: "Alt+Mod+0" },
+  { id: "view.startScreen", title: "Show the start screen", section: "View", keys: "⇧⌘H", combo: "Shift+Mod+h" },
   { id: "view.layer.essentials", title: "Use the Essentials menus", section: "View" },
   { id: "view.layer.everything", title: "Use the Everything menus", section: "View" },
   { id: "view.zoomIn", title: "Larger text", section: "View", keys: "⌘=", combo: "Mod+=" },

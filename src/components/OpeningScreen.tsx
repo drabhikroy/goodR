@@ -3,7 +3,13 @@
 // opened before, newest first. Fewer, clearer choices are faster to make
 // (Hick 1952; Hyman 1953), and recent work is recognized rather than
 // recalled (Nielsen 1994). R is already starting while this screen shows.
+//
+// Home, in the workspace title bar, can also bring this screen forward
+// over work that is still open behind it, the way a browser's home button
+// does, rather than closing anything to get here. Continue working, shown
+// only then, and Escape both return to the workspace exactly as it was.
 
+import { useEffect } from "react";
 import {
   baseName,
   chooseAndOpen,
@@ -11,6 +17,7 @@ import {
   folderOf,
   forgetProject,
   forgetRecent,
+  hideStartScreen,
   newFile,
   openDialog,
   openRecent,
@@ -23,7 +30,7 @@ import { keyLabel } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { useStore } from "../lib/store";
 import type { RecentFile } from "../lib/types";
-import { CloseIcon, FileIcon, FolderIcon, PlusIcon, ReportIcon } from "./Icons";
+import { ArrowIcon, CloseIcon, FileIcon, FolderIcon, PlusIcon, ReportIcon } from "./Icons";
 
 function group(recents: RecentFile[]) {
   const startOfToday = new Date();
@@ -51,15 +58,36 @@ export function OpeningScreen() {
   const recents = useStore((state) => state.settings.recentFiles);
   const projects = useStore((state) => state.settings.recentProjects);
   const version = useStore((state) => state.info?.version);
+  // Reached from Home, over work still open behind it, rather than shown
+  // because nothing is open at all.
+  const hasWorkspace = useStore((state) => state.tabs.length > 0 || state.project !== null);
+  useEffect(() => {
+    if (!hasWorkspace) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") hideStartScreen();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [hasWorkspace]);
   return (
     <div className="opening">
       <header className={`opening-bar ${platform === "macos" ? "has-traffic-lights" : ""}`} data-tauri-drag-region>
-        <button type="button" className="button quiet" onClick={() => openDialog("about")}>
-          About
-        </button>
-        <button type="button" className="button quiet" onClick={() => openDialog("settings")}>
-          Settings
-        </button>
+        <div className="opening-bar-start">
+          {hasWorkspace && (
+            <button type="button" className="button quiet" onClick={hideStartScreen}>
+              <ArrowIcon direction="left" size={13} />
+              Continue working
+            </button>
+          )}
+        </div>
+        <div className="opening-bar-end">
+          <button type="button" className="button quiet" onClick={() => openDialog("about")}>
+            About
+          </button>
+          <button type="button" className="button quiet" onClick={() => openDialog("settings")}>
+            Settings
+          </button>
+        </div>
       </header>
       <main className="opening-grid">
         <section className="opening-hero" aria-labelledby="app-title">
