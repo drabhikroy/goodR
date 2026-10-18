@@ -380,28 +380,53 @@ test("names complete from R in the editor and the console", async ({ page }) => 
   await expect(page.getByRole("option", { name: /^summary/ })).toBeVisible();
 });
 
-test("a plot's result is always a small preview, never full size, however it ran", async ({ page }) => {
+test("a plot's result is a small preview in its card and shows large in the side panel at once", async ({ page }) => {
   await openExample(page);
-  // The Environment view, not Plots, is on show, which is where a plot
-  // used to fill the card at full size and could run past the bottom of
-  // the window.
-  await expect(page.getByRole("tab", { name: "Environment" })).toHaveAttribute("aria-selected", "true");
+  // Help is on show, so the plot's card is what brings it back.
+  await page.getByRole("tab", { name: "Help" }).click();
   await newFileWith(page, "plot(1:10, main = 'Mass')\n");
   await page.keyboard.press("Control+Enter");
   const plot = page.locator(".output-plot");
   await expect(plot).toBeVisible();
-  await expect(plot).toContainText("View in Plots");
+  await expect(plot).toContainText("View larger");
   const box = await plot.boundingBox();
   expect(box?.height ?? 0).toBeLessThan(120);
-  // Pressing it opens the full picture in the Plots view.
+  // A help page being read is left alone, and the card opens the plot.
+  await expect(page.getByRole("tab", { name: "Help" })).toHaveAttribute("aria-selected", "true");
   await plot.click();
-  await expect(page.getByRole("tab", { name: "Plots" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Workspace" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".plot-box img")).toBeVisible();
 });
 
-test("the inspector never grows wider than the window allows, even at a size remembered from a wider one", async ({ page }) => {
+test("plots show beside the objects without a press, with every plot a press away", async ({ page }) => {
   await openExample(page);
-  const splitter = page.getByRole("separator", { name: "Inspector width" });
+  await newFileWith(page, "x <- 1:10\nplot(x)\nhist(x)\n");
+  await page.keyboard.press("Shift+Control+Enter");
+  const panel = page.getByRole("complementary", { name: "Side panel" });
+  // The objects and the plot are both on show in the one view.
+  await expect(panel.getByRole("region", { name: "Objects in R" })).toContainText("x");
+  await expect(panel.getByRole("region", { name: "Plots" })).toContainText("2 of 2");
+  // The strip holds both plots, and pressing the first shows it.
+  const strip = panel.getByRole("list", { name: "All plots" });
+  await expect(strip.getByRole("button")).toHaveCount(2);
+  await strip.getByRole("button", { name: /^Plot 1/ }).click();
+  await expect(panel.getByRole("region", { name: "Plots" })).toContainText("1 of 2");
+  await expect(strip.getByRole("button", { name: /^Plot 1/ })).toHaveAttribute("aria-current", "true");
+  // The objects fold away to give the plot more room.
+  await panel.getByRole("button", { name: /^Objects/ }).click();
+  await expect(panel.locator("#object-list")).toBeHidden();
+  // The title bar's toggle hides and brings back the whole panel.
+  const toggle = page.getByRole("button", { name: "Side panel", exact: true });
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(panel).toBeVisible();
+});
+
+test("the side panel never grows wider than the window allows, even at a size remembered from a wider one", async ({ page }) => {
+  await openExample(page);
+  const splitter = page.getByRole("separator", { name: "Side panel width" });
   await splitter.focus();
   await page.keyboard.press("End");
   const wide = await page.locator(".inspector").boundingBox();
@@ -496,7 +521,7 @@ test("history sends commands back to the console or into the script", async ({ p
   await input.click();
   await page.keyboard.type("1 + 1");
   await page.keyboard.press("Enter");
-  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
   const history = page.getByRole("region", { name: "Console history" });
   await expect(history.locator(".history-code")).toHaveText(["1 + 1"]);
   await history.getByRole("button", { name: "To console" }).click();

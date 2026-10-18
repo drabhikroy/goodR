@@ -1,6 +1,6 @@
 // The workspace: the project sidebar when a project is open, a title bar
 // holding the open tabs and the session they run in, the document under
-// its own bar of actions, the console, and the inspector with its rail.
+// its own bar of actions, the console, and the side panel.
 // Window controls and document controls are kept apart: the title bar is
 // about the window and the R behind it, and the document bar holds what
 // acts on the file in front, right above it, since controls placed next to
@@ -9,7 +9,7 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleLive, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleLive, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -19,7 +19,7 @@ import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
 import { Console } from "./Console";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
+import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
 import { Inspector } from "./Inspector";
 import { Sidebar } from "./Sidebar";
 
@@ -93,8 +93,19 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">
         <RStatus />
+        <PanelToggle />
       </div>
     </header>
+  );
+}
+
+/** Shows or hides the side panel, giving the script the whole width. */
+function PanelToggle() {
+  const open = useStore((state) => state.ui.inspector);
+  return (
+    <button type="button" className={`icon-button panel-toggle ${open ? "is-on" : ""}`} aria-label="Side panel" aria-pressed={open} title={`${open ? "Hide" : "Show"} the side panel, ${keyLabel("⌥⌘0")}`} onClick={() => togglePane("inspector")}>
+      <PanelIcon size={17} />
+    </button>
   );
 }
 

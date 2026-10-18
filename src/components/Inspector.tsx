@@ -1,21 +1,19 @@
-// The inspector on the right: one view at a time, chosen from a labeled
-// rail along the window's edge. RStudio splits this column into two
-// stacked panes, which leaves each one half height, so a plot or a help
-// page is cramped and an empty environment holds space it does not use.
-// One full height view gives whatever is open all the room, and the rail
-// keeps every view one press away with its name always on show (labels,
-// not bare icons, are found faster and more surely: Wiedenbeck 1999).
-// The rail stays when the view is hidden, and carries small signs of
-// what changed: how many objects and plots there are, and whether a
-// report is rendering or an app is running.
+// The side panel on the right, with its views named in tabs along its
+// top. The first view, Workspace, keeps the objects in R and the plots on
+// show together: the objects are a short list at the top, and the current
+// plot fills the rest, so a new plot is seen as soon as it is made rather
+// than waiting behind a tab of its own. An earlier version put each view on
+// a rail of labeled icons down the window's edge, one view at a time; in
+// real use the rail took a column of its own, read as a second toolbar,
+// and hid every plot behind a press. Help, Packages, and the assistant are
+// one press away in the tabs, and Report and App join them when there is
+// something to show. History lives in the console, beside what it records.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   clearWorkspace,
   helpBack,
   helpForward,
-  historyToConsole,
-  historyToScript,
   openDialog,
   openExportPlot,
   openHelp,
@@ -24,7 +22,6 @@ import {
   setPlotArea,
   showPanel,
   showPlot,
-  togglePane,
   updateSettings,
   viewData,
 } from "../lib/app";
@@ -32,138 +29,123 @@ import { cleanHelp } from "../lib/helpHtml";
 import { useStore, type Panel } from "../lib/store";
 import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
-import { AppWindowIcon, ArrowIcon, BroomIcon, ChartIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
+import { ArrowIcon, BroomIcon, ChevronIcon, ExpandIcon, FunctionIcon, ImportIcon, ModelIcon, PlusIcon, SaveIcon, SearchIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
 import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
 
-type RailItem = { id: Panel; name: string; Icon: typeof TableIcon };
+type View = { id: Panel; name: string };
 
 // The views in the order people reach for them while working. Report and
-// App join the rail when there is something to show, and the assistant
-// sits apart at the bottom, since it is optional.
-const RAIL: RailItem[] = [
-  { id: "environment", name: "Environment", Icon: TableIcon },
-  { id: "plots", name: "Plots", Icon: ChartIcon },
-  { id: "help", name: "Help", Icon: HelpIcon },
-  { id: "history", name: "History", Icon: HistoryIcon },
-  { id: "packages", name: "Packages", Icon: PackageIcon },
+// App join the tabs when there is something to show, and the assistant
+// comes last, since it is optional.
+const VIEWS: View[] = [
+  { id: "workspace", name: "Workspace" },
+  { id: "help", name: "Help" },
+  { id: "packages", name: "Packages" },
 ];
-const REPORT: RailItem = { id: "report", name: "Report", Icon: ReportIcon };
-const APP: RailItem = { id: "app", name: "App", Icon: AppWindowIcon };
-const ASSISTANT: RailItem = { id: "assistant", name: "Assistant", Icon: SparkIcon };
+const REPORT: View = { id: "report", name: "Report" };
+const APP: View = { id: "app", name: "App" };
+const ASSISTANT: View = { id: "assistant", name: "Assistant" };
 
-/** The rail and, when it is open, the view beside it. */
+/** The side panel, when it is open: its tabs and the chosen view. */
 export function Inspector() {
   const open = useStore((state) => state.ui.inspector);
   const width = useStore((state) => state.settings.inspectorWidth);
   const chosen = useStore((state) => state.ui.panel);
   const hasReport = useStore((state) => state.report !== null);
   const hasApp = useStore((state) => state.shinyApp !== null);
-  const items = [...RAIL, ...(hasReport ? [REPORT] : []), ...(hasApp ? [APP] : [])];
-  const all = [...items, ASSISTANT];
-  // A view that has nothing to show yet falls back to the environment.
-  const current = all.some((item) => item.id === chosen) ? chosen : "environment";
+  const all = [...VIEWS, ...(hasReport ? [REPORT] : []), ...(hasApp ? [APP] : []), ASSISTANT];
+  // A view that has nothing to show yet falls back to the workspace.
+  const current = all.some((item) => item.id === chosen) ? chosen : "workspace";
   const { width: windowWidth } = useViewportSize();
-  const maxWidth = Math.max(300, Math.min(640, Math.round(windowWidth * 0.45)));
+  const maxWidth = Math.max(300, Math.min(720, Math.round(windowWidth * 0.5)));
   // A report or an app needs room to read, so it opens wider than the
   // person's usual width, and the usual width comes back with other views.
   // Either way the width is capped, so a size remembered from a wider
   // window, or from before a report widened it, never crowds the script.
   const wide = current === "report" || current === "app";
   const shown = Math.min(wide ? Math.max(width, Math.min(maxWidth, 560)) : width, maxWidth);
+  if (!open) return null;
   return (
-    <>
-      {open && (
-        <aside className="inspector" id="inspector" tabIndex={-1} aria-label={all.find((item) => item.id === current)?.name} style={{ width: shown }}>
-          <Splitter className="column-edge" label="Inspector width" axis="column" value={shown} min={300} max={maxWidth} onChange={(value) => updateSettings({ inspectorWidth: value })} />
-          <div className="inspector-body" role="tabpanel" id={`pane-panel-${current}`} aria-labelledby={`pane-tab-${current}`}>
-            {current === "environment" && <EnvironmentPane />}
-            {current === "plots" && <PlotPanel />}
-            {current === "help" && <HelpPane />}
-            {current === "history" && <HistoryPane />}
-            {current === "packages" && <PackagesPane />}
-            {current === "report" && <ReportPane />}
-            {current === "app" && <AppPane />}
-            {current === "assistant" && <AssistantPane />}
-          </div>
-        </aside>
-      )}
-      <Rail items={items} current={current} open={open} />
-    </>
+    <aside className="inspector" id="inspector" tabIndex={-1} aria-label="Side panel" style={{ width: shown }}>
+      <Splitter className="column-edge" label="Side panel width" axis="column" value={shown} min={300} max={maxWidth} onChange={(value) => updateSettings({ inspectorWidth: value })} />
+      <ViewTabs views={all} current={current} />
+      <div className="inspector-body" role="tabpanel" id={`pane-panel-${current}`} aria-labelledby={`pane-tab-${current}`}>
+        {current === "workspace" && <WorkspaceView />}
+        {current === "help" && <HelpPane />}
+        {current === "packages" && <PackagesPane />}
+        {current === "report" && <ReportPane />}
+        {current === "app" && <AppPane />}
+        {current === "assistant" && <AssistantPane />}
+      </div>
+    </aside>
   );
 }
 
 /**
- * The rail: a vertical list of tabs, moved through with the up and down
- * arrows as the WAI-ARIA tabs pattern describes. Pressing the view that
- * is open hides it, giving the script the room, and pressing any view
- * brings the inspector back.
+ * The tabs along the panel's top, moved through with the left and right
+ * arrows as the WAI-ARIA tabs pattern describes. Report and App carry a
+ * small dot while they work, or a mark when they failed.
  */
-function Rail({ items, current, open }: { items: RailItem[]; current: Panel; open: boolean }) {
+function ViewTabs({ views, current }: { views: View[]; current: Panel }) {
   const list = useRef<HTMLDivElement>(null);
-  const all = [...items, ASSISTANT];
+  const report = useStore((state) => state.report?.status);
+  const app = useStore((state) => state.shinyApp?.status);
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const index = all.findIndex((item) => item.id === current);
+    const index = views.findIndex((item) => item.id === current);
     let next = index;
-    if (event.key === "ArrowDown") next = (index + 1) % all.length;
-    else if (event.key === "ArrowUp") next = (index - 1 + all.length) % all.length;
+    if (event.key === "ArrowRight") next = (index + 1) % views.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + views.length) % views.length;
     else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = all.length - 1;
+    else if (event.key === "End") next = views.length - 1;
     else return;
     event.preventDefault();
-    showPanel(all[next].id);
-    setTimeout(() => list.current?.querySelector<HTMLButtonElement>(`[data-tab="${all[next].id}"]`)?.focus(), 0);
+    showPanel(views[next].id);
+    setTimeout(() => list.current?.querySelector<HTMLButtonElement>(`[data-tab="${views[next].id}"]`)?.focus(), 0);
   }
-  const button = (item: RailItem) => (
-    <RailButton key={item.id} item={item} selected={item.id === current} open={open} />
-  );
+  function signOf(id: Panel): { tone: string; words: string } | null {
+    if (id === "report" && report === "running") return { tone: "busy", words: "rendering" };
+    if (id === "report" && report === "failed") return { tone: "danger", words: "did not render" };
+    if (id === "app" && (app === "running" || app === "starting")) return { tone: "ok", words: app };
+    return null;
+  }
   return (
-    <nav className="rail" aria-label="Inspector">
-      <div className="rail-list" role="tablist" aria-label="Inspector views" aria-orientation="vertical" ref={list} onKeyDown={onKeyDown}>
-        {items.map(button)}
-        <span className="rail-gap" aria-hidden="true" />
-        {button(ASSISTANT)}
-      </div>
-    </nav>
+    <div className="view-tabs" role="tablist" aria-label="Side panel views" ref={list} onKeyDown={onKeyDown}>
+      {views.map((item) => {
+        const sign = signOf(item.id);
+        const selected = item.id === current;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            data-tab={item.id}
+            id={`pane-tab-${item.id}`}
+            aria-selected={selected}
+            aria-controls={selected ? `pane-panel-${item.id}` : undefined}
+            aria-description={sign ? sign.words : undefined}
+            tabIndex={selected ? 0 : -1}
+            className={`view-tab ${selected ? "is-active" : ""}`}
+            onClick={() => showPanel(item.id)}
+          >
+            {item.name}
+            {sign && <span className={`view-sign tone-${sign.tone}`} aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
-/** One view on the rail, with its sign of activity when it has one. */
-function RailButton({ item, selected, open }: { item: RailItem; selected: boolean; open: boolean }) {
-  const objects = useStore((state) => state.objects.length);
-  const plots = useStore((state) => state.plots.length);
-  const report = useStore((state) => state.report?.status);
-  const app = useStore((state) => state.shinyApp?.status);
-  // A count for lists, a dot while work runs, and a mark when it failed.
-  let sign: { text: string; tone: string; words: string } | null = null;
-  if (item.id === "environment" && objects) sign = { text: String(objects), tone: "count", words: `${objects} ${objects === 1 ? "object" : "objects"}` };
-  if (item.id === "plots" && plots) sign = { text: String(plots), tone: "count", words: `${plots} ${plots === 1 ? "plot" : "plots"}` };
-  if (item.id === "report" && report === "running") sign = { text: "", tone: "busy", words: "rendering" };
-  if (item.id === "report" && report === "failed") sign = { text: "", tone: "danger", words: "did not render" };
-  if (item.id === "app" && (app === "running" || app === "starting")) sign = { text: "", tone: "ok", words: app === "running" ? "running" : "starting" };
-  const Icon = item.Icon;
+/** The objects in R above the plots, both on show at once. */
+function WorkspaceView() {
   return (
-    <button
-      type="button"
-      role="tab"
-      data-tab={item.id}
-      id={`pane-tab-${item.id}`}
-      aria-selected={selected}
-      aria-controls={selected && open ? `pane-panel-${item.id}` : undefined}
-      aria-description={sign ? sign.words : undefined}
-      tabIndex={selected ? 0 : -1}
-      className={`rail-tab ${selected && open ? "is-active" : ""}`}
-      title={selected && open ? `Hide ${item.name}` : `Show ${item.name}`}
-      onClick={() => (selected && open ? togglePane("inspector") : showPanel(item.id))}
-    >
-      <span className="rail-icon">
-        <Icon size={19} />
-        {sign && <span className={`rail-sign tone-${sign.tone}`}>{sign.text}</span>}
-      </span>
-      <span className="rail-name">{item.name}</span>
-    </button>
+    <div className="workspace-view">
+      <EnvironmentPane />
+      <PlotPanel />
+    </div>
   );
 }
 
@@ -171,6 +153,7 @@ function PlotPanel() {
   const plots = useStore((state) => state.plots);
   const index = useStore((state) => state.plotIndex);
   const box = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
 
   // New plots are rendered at exactly this box's size, so they arrive sharp
   // and with readable text instead of being shrunk to fit.
@@ -181,20 +164,60 @@ function PlotPanel() {
     return () => observer.disconnect();
   }, []);
 
+  // The strip keeps the plot on show in view as plots are added.
+  useEffect(() => {
+    strip.current?.querySelector<HTMLElement>("[aria-current='true']")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [index, plots.length]);
+
   const plot = plots[index];
   const [large, setLarge] = useState(false);
   return (
     <section className="plot-panel" aria-label="Plots">
-      {plot && <p className="pane-note truncate">From {plot.label}</p>}
+      <header className="section-head">
+        <h2>Plots</h2>
+        {plots.length > 0 && (
+          <>
+            <button type="button" className="icon-button" aria-label="Earlier plot" disabled={index <= 0} onClick={() => showPlot(index - 1)}>
+              <ArrowIcon direction="left" />
+            </button>
+            <span className="muted plot-count">
+              {index + 1} of {plots.length}
+            </span>
+            <button type="button" className="icon-button" aria-label="Later plot" disabled={index >= plots.length - 1} onClick={() => showPlot(index + 1)}>
+              <ArrowIcon direction="right" />
+            </button>
+            <button type="button" className="icon-button push-end" aria-label="Full size" title="Full size" onClick={() => setLarge(true)}>
+              <ExpandIcon size={15} />
+            </button>
+            <button type="button" className="button small" onClick={openExportPlot}>
+              <SaveIcon size={14} /> Export
+            </button>
+          </>
+        )}
+      </header>
       <div className={`plot-box ${plot ? "" : "is-empty"}`} ref={box}>
         {plot ? (
           <button type="button" className="plot-open" onClick={() => setLarge(true)} aria-label={`Plot ${index + 1} of ${plots.length}, from ${plot.label}. Open full size`}>
             <img src={`data:image/png;base64,${plot.png}`} alt="" />
           </button>
         ) : (
-          <p className="muted">Plots appear here when your code draws one.</p>
+          <p className="muted">Plots appear here as soon as your code makes one.</p>
         )}
       </div>
+      {plot && <p className="pane-note truncate">From {plot.label}</p>}
+      {/* Every plot of the session as a small copy, so an earlier one is a
+          glance and a press away rather than a count of arrow presses. */}
+      {plots.length > 1 && (
+        <div className="plot-strip" ref={strip} role="list" aria-label="All plots">
+          {plots.map((item, at) => (
+            <div role="listitem" key={at}>
+              <button type="button" className={`plot-thumb ${at === index ? "is-current" : ""}`} aria-current={at === index} aria-label={`Plot ${at + 1}, from ${item.label}`} onClick={() => showPlot(at)}>
+                <img src={`data:image/png;base64,${item.png}`} alt="" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {large && plot && (
         <div className="overlay" onMouseDown={() => setLarge(false)} onKeyDown={(event) => event.key === "Escape" && setLarge(false)}>
           <div role="dialog" aria-modal="true" aria-label={`Plot ${index + 1}, full size`} className="plot-large">
@@ -203,22 +226,6 @@ function PlotPanel() {
               Close
             </button>
           </div>
-        </div>
-      )}
-      {plots.length > 0 && (
-        <div className="plot-controls">
-          <button type="button" className="icon-button" aria-label="Earlier plot" disabled={index <= 0} onClick={() => showPlot(index - 1)}>
-            <ArrowIcon direction="left" />
-          </button>
-          <span className="muted">
-            Plot {index + 1} of {plots.length}
-          </span>
-          <button type="button" className="icon-button" aria-label="Later plot" disabled={index >= plots.length - 1} onClick={() => showPlot(index + 1)}>
-            <ArrowIcon direction="right" />
-          </button>
-          <button type="button" className="button small push-end" onClick={openExportPlot}>
-            <SaveIcon size={14} /> Export
-          </button>
         </div>
       )}
     </section>
@@ -233,93 +240,68 @@ const KIND_ICON: Record<RObject["kind"], typeof TableIcon> = {
   value: ValueIcon,
 };
 
+/** The objects in R, as a short list that grows with its content up to
+ * a share of the panel and then scrolls, so the plots below keep most of
+ * the room. It folds away to its heading. */
 function EnvironmentPane() {
   const objects = useStore((state) => state.objects);
   const [open, setOpen] = useState<string | null>(null);
+  const [folded, setFolded] = useState(false);
   return (
-    <section className="objects" aria-label="Objects in R">
-      <div className="pane-toolbar">
-        <button type="button" className="button small quiet" onClick={() => openDialog("importData")}>
-          <ImportIcon size={14} /> Import data
+    <section className={`objects ${folded ? "is-folded" : ""}`} aria-label="Objects in R">
+      <header className="section-head">
+        <button type="button" className="section-toggle" aria-expanded={!folded} aria-controls="object-list" onClick={() => setFolded(!folded)}>
+          <ChevronIcon size={12} open={!folded} />
+          <h2>Objects</h2>
+          {objects.length > 0 && <span className="muted">{objects.length}</span>}
         </button>
-        <button type="button" className="button small quiet push-end" disabled={!objects.length} onClick={clearWorkspace}>
-          <BroomIcon size={14} /> Clear
+        <button type="button" className="icon-button push-end" aria-label="Import data" title="Import data" onClick={() => openDialog("importData")}>
+          <ImportIcon size={15} />
         </button>
+        <button type="button" className="icon-button" aria-label="Clear all objects" title="Clear all objects" disabled={!objects.length} onClick={clearWorkspace}>
+          <BroomIcon size={15} />
+        </button>
+      </header>
+      <div id="object-list" className="object-scroll" hidden={folded}>
+        {objects.length === 0 && <p className="muted pane-empty">Objects you create appear here. Data frames open in the data viewer.</p>}
+        <ul>
+          {objects.map((object) => {
+            const Icon = KIND_ICON[object.kind];
+            // Data frames open in the data viewer. Other objects with parts
+            // expand in place to list them.
+            const viewable = object.kind === "data" && object.class !== "matrix";
+            const expandable = !viewable && object.columns.length > 0;
+            return (
+              <li key={object.name}>
+                <button
+                  type="button"
+                  className={`object-row kind-${object.kind}`}
+                  aria-expanded={expandable ? open === object.name : undefined}
+                  onClick={() => (viewable ? viewData(object.name) : expandable && setOpen(open === object.name ? null : object.name))}
+                >
+                  <span className="object-icon">
+                    <Icon size={16} />
+                  </span>
+                  <span className="object-text">
+                    <code>{object.name}</code>
+                    <span className="muted">{object.summary}</span>
+                  </span>
+                  {viewable && <span className="object-action">View</span>}
+                </button>
+                {open === object.name && (
+                  <ul className="columns">
+                    {object.columns.map((column) => (
+                      <li key={column}>
+                        <code>{column}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      {objects.length === 0 && <p className="muted pane-empty">Objects you create appear here. Data frames open in the data viewer.</p>}
-      <ul>
-        {objects.map((object) => {
-          const Icon = KIND_ICON[object.kind];
-          // Data frames open in the data viewer. Other objects with parts
-          // expand in place to list them.
-          const viewable = object.kind === "data" && object.class !== "matrix";
-          const expandable = !viewable && object.columns.length > 0;
-          return (
-            <li key={object.name}>
-              <button
-                type="button"
-                className={`object-row kind-${object.kind}`}
-                aria-expanded={expandable ? open === object.name : undefined}
-                onClick={() => (viewable ? viewData(object.name) : expandable && setOpen(open === object.name ? null : object.name))}
-              >
-                <span className="object-icon">
-                  <Icon size={16} />
-                </span>
-                <span className="object-text">
-                  <code>{object.name}</code>
-                  <span className="muted">{object.summary}</span>
-                </span>
-                {viewable && <span className="object-action">View</span>}
-              </button>
-              {open === object.name && (
-                <ul className="columns">
-                  {object.columns.map((column) => (
-                    <li key={column}>
-                      <code>{column}</code>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** What was typed in the console, newest first, with a way to send each
- * command back to the console or into the script, as RStudio's History
- * pane does. */
-function HistoryPane() {
-  const history = useStore((state) => state.history);
-  const [query, setQuery] = useState("");
-  const shown = [...history].reverse().filter((code) => code.toLowerCase().includes(query.trim().toLowerCase()));
-  return (
-    <section className="history-pane" aria-label="Console history">
-      <div className="pane-toolbar">
-        <label className="pane-search">
-          <SearchIcon size={14} />
-          <input type="search" aria-label="Search the history" placeholder="Search the history" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-      </div>
-      {history.length === 0 && <p className="muted pane-empty">Commands typed in the console are listed here. Send one back to the console, or into your script.</p>}
-      {history.length > 0 && shown.length === 0 && <p className="muted pane-empty">Nothing in the history matches.</p>}
-      <ul className="history-list">
-        {shown.map((code) => (
-          <li key={code} className="history-row">
-            <pre className="history-code">{code}</pre>
-            <div className="history-actions">
-              <button type="button" className="button small quiet" onClick={() => historyToConsole(code)}>
-                To console
-              </button>
-              <button type="button" className="button small quiet" onClick={() => historyToScript(code)}>
-                To script
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

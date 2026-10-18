@@ -9,6 +9,11 @@
 // Return runs the input when it is a whole statement. When it is not, the
 // line continues, as R itself shows with a plus sign. Shift Return adds a
 // line without running.
+//
+// The History button in the head swaps the output for the list of past
+// commands, each one ready to send back to the console or into the
+// script. It sits here rather than in a panel of its own, beside the
+// record it comes from.
 
 import { closeBrackets, closeBracketsKeymap, completionStatus } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, insertNewlineAndIndent } from "@codemirror/commands";
@@ -16,13 +21,13 @@ import { bracketMatching, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { clearConsole, runConsole, shortPath, togglePane, updateSettings } from "../lib/app";
+import { clearConsole, historyToConsole, historyToScript, runConsole, shortPath, toggleConsoleHistory, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import { rCompletion } from "../lib/completion";
 import { highlight, registerConsoleView, rLanguage } from "../lib/editor";
 import { getState, useStore } from "../lib/store";
 import { useViewportSize } from "../lib/viewport";
-import { ChevronIcon } from "./Icons";
+import { ChevronIcon, HistoryIcon, SearchIcon } from "./Icons";
 import { Splitter } from "./Splitter";
 
 const MIN_HEIGHT = 160;
@@ -35,6 +40,7 @@ export function Console() {
   const height = useStore((state) => state.settings.consoleHeight);
   const inputHeight = useStore((state) => state.settings.consoleInputHeight);
   const workingDir = useStore((state) => state.r.workingDir);
+  const showHistory = useStore((state) => state.ui.consoleHistory);
   const log = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
 
@@ -77,7 +83,10 @@ export function Console() {
             Console
           </button>
           {workingDir && <span className="muted truncate console-folder">in {shortPath(workingDir)}</span>}
-          {entries.length > 0 && (
+          <button type="button" className={`button quiet small push-end ${showHistory ? "is-on" : ""}`} aria-pressed={showHistory} onClick={toggleConsoleHistory}>
+            <HistoryIcon size={14} /> History
+          </button>
+          {entries.length > 0 && !showHistory && (
             <button type="button" className="button quiet" onClick={clearConsole}>
               Clear
             </button>
@@ -86,7 +95,7 @@ export function Console() {
       )}
       <div
         id="console-log"
-        hidden={!open}
+        hidden={!open || showHistory}
         className="console-log"
         ref={log}
         role="log"
@@ -123,6 +132,7 @@ export function Console() {
           </div>
         ))}
       </div>
+      {open && showHistory && <HistoryList />}
       <Splitter
         className="input-edge"
         label="Console typing box height"
@@ -139,13 +149,49 @@ export function Console() {
             to everything typed there before. */}
         {!open && (
           <button type="button" className="console-toggle" aria-expanded="false" aria-controls="console-log" onClick={() => togglePane("consoleOpen")}>
-            {entries.length ? `History, ${entries.length === 1 ? "1 entry" : `${entries.length} entries`}` : "History"}
+            {entries.length ? `Output, ${entries.length === 1 ? "1 entry" : `${entries.length} entries`}` : "Output"}
             <ChevronIcon size={12} />
           </button>
         )}
       </div>
     </section>
     </>
+  );
+}
+
+/** What was typed in the console, newest first, with a way to send each
+ * command back to the console or into the script, as RStudio's History
+ * pane does. */
+function HistoryList() {
+  const history = useStore((state) => state.history);
+  const [query, setQuery] = useState("");
+  const shown = [...history].reverse().filter((code) => code.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <section className="history-pane" aria-label="Console history">
+      <div className="pane-toolbar">
+        <label className="pane-search">
+          <SearchIcon size={14} />
+          <input id="console-history-search" type="search" aria-label="Search the history" placeholder="Search the history" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+      </div>
+      {history.length === 0 && <p className="muted pane-empty">Commands typed in the console are listed here. Send one back to the console, or into your script.</p>}
+      {history.length > 0 && shown.length === 0 && <p className="muted pane-empty">Nothing in the history matches.</p>}
+      <ul className="history-list">
+        {shown.map((code) => (
+          <li key={code} className="history-row">
+            <pre className="history-code">{code}</pre>
+            <div className="history-actions">
+              <button type="button" className="button small quiet" onClick={() => historyToConsole(code)}>
+                To console
+              </button>
+              <button type="button" className="button small quiet" onClick={() => historyToScript(code)}>
+                To script
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

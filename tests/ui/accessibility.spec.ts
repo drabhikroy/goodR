@@ -47,8 +47,8 @@ for (const appearance of ["Light", "Dark"]) {
     await page.keyboard.press("Escape");
     await newFileWith(page, "plot(1:10)\n");
     await page.keyboard.press("Shift+Control+Enter");
-    // A plot shows in its card, and the Plots view opens from the rail.
-    await page.getByRole("tab", { name: "Plots" }).click();
+    // A plot shows in its card and, at once, in the side panel.
+    await expect(page.getByRole("tab", { name: "Workspace" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
     await page.keyboard.press("Control+Shift+e");
     await expect(page.getByRole("dialog", { name: "Export plot" })).toBeVisible();
@@ -62,9 +62,9 @@ for (const appearance of ["Light", "Dark"]) {
     await audit(page);
     await page.getByRole("tab", { name: "Packages" }).click();
     await expect(page.locator(".package-row").first()).toBeVisible();
-    await page.getByRole("tab", { name: "History" }).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
     await audit(page);
-    await page.getByRole("tab", { name: "Environment" }).click();
+    await page.getByRole("tab", { name: "Workspace" }).click();
     await page.getByRole("button", { name: "Import data" }).click();
     await page.getByRole("dialog", { name: "Import data" }).getByRole("button", { name: "Choose" }).click();
     await expect(page.getByRole("columnheader", { name: /species/ })).toBeVisible();
@@ -137,13 +137,19 @@ test("every pointer target is at least 44 pixels tall", async ({ page }) => {
   await page.keyboard.press("Escape");
   await newFileWith(page, "plot(1:10)\n");
   await page.keyboard.press("Shift+Control+Enter");
-  await page.getByRole("tab", { name: "Plots" }).click();
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   await page.keyboard.press("Control+Shift+e");
   await expect(page.getByRole("dialog", { name: "Export plot" })).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
   await page.keyboard.press("Escape");
-  for (const tab of ["Plots", "Help", "Packages", "History", "Assistant", "Environment"]) {
+  // A second plot brings the strip of small copies.
+  await page.locator(".editor-host .cm-content").focus();
+  await page.keyboard.press("Shift+Control+Enter");
+  await expect(page.getByRole("list", { name: "All plots" })).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  expect(await smallTargets(page)).toEqual([]);
+  for (const tab of ["Help", "Packages", "Assistant", "Workspace"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await smallTargets(page)).toEqual([]);
   }

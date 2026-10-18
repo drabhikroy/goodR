@@ -69,9 +69,10 @@ export type Plot = { png: string; label: string; code: string; displayId?: strin
 export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup";
 export type OutlineItem = { label: string; line: number; level: number };
 
-/** The views of the inspector on the right, one at a time, each chosen
- * from the rail beside it. */
-export type Panel = "environment" | "plots" | "help" | "history" | "packages" | "report" | "app" | "assistant";
+/** The views of the side panel on the right, one at a time, each chosen
+ * from the tabs along its top. The workspace view holds the objects in R
+ * and the plots together, so a plot is never hidden behind another tab. */
+export type Panel = "workspace" | "help" | "packages" | "report" | "app" | "assistant";
 
 /** The latest report render: which file, how far it got, the lines it
  * printed, and what it made or why it stopped. `finished` is zero while it
@@ -186,6 +187,8 @@ export type State = {
     dialog: Dialog;
     paletteQuery: string;
     panel: Panel;
+    /** Shows the console's past commands in place of its output. */
+    consoleHistory: boolean;
     /** Shows the opening screen over the workspace without closing
      * anything, as a browser's home button would. Work keeps running
      * behind it, and any open or new file returns to it. */
@@ -233,7 +236,7 @@ export const defaultSettings: Settings = {
   sessionProject: "",
   consoleHeight: 230,
   consoleInputHeight: 56,
-  inspectorWidth: 300,
+  inspectorWidth: 340,
   paneSplit: 45,
   appearance: "system",
   palette: "standard",
@@ -282,7 +285,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", panel: "environment", showStart: false },
+  ui: { inspector: true, sidebar: true, consoleOpen: true, palette: false, dialog: null, paletteQuery: "", panel: "workspace", consoleHistory: false, showStart: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

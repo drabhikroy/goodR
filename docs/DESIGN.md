@@ -18,7 +18,8 @@ workbench rather than a grid of boxes, renders Quarto and R Markdown
 reports with a preview beside the code, and runs Shiny apps beside the
 code in the same way. The seventh stops copying RStudio's layout where
 the layout was the problem: each project gets its own R, the right
-column becomes one full height view chosen from a labeled rail, the
+column becomes a side panel of named tabs whose first view keeps the
+objects and the plots on show together, the
 document gets its own bar of actions, and Run becomes a split button
 that knows chunks and sections.
 
@@ -363,6 +364,34 @@ running, every tab stays open, and Continue working, its own shortcut, or
 Escape return to them exactly as they were. Opening or starting anything
 from the opening screen does the same.
 
+The same person's first reaction to the right side was that it was
+confusing, took a lot of space, and hid plots, and the rail of the
+seventh design is gone as a result. In use it was a second column of
+navigation beside the panel it controlled, it read as one more toolbar,
+and since only one view showed at a time, every plot from a script waited
+behind the Plots tab, with only a count to say it was there. That last
+point broke the principle the rail was meant to serve, that state should
+stay in view (Nielsen 1994), for the output people look at most.
+
+The side panel now has its views named in a row of plain text tabs along
+its own top, the form people most readily recognize as tabs, and the
+column the rail held goes to the script. Its first view, Workspace,
+shows the objects and the plots at once: the objects as a short list at
+the top, sized to what they hold and scrolling past about a third of the
+panel, and the current plot in the rest, so a plot is seen the moment it
+is made. This is the one thing RStudio's stacked panes did well, and it
+is kept without their cost, since the objects take only the room they
+need and fold away to their heading. Every plot of the session sits in a
+strip of small copies under the current one, so going back to an earlier
+plot is a glance and a press rather than a count of arrow presses
+(recognition over recall, Nielsen 1994). A new plot brings Workspace
+forward, unless a help page, a report, an app, or the assistant is being
+read and the plot also has its card under its code. History moved into
+the console, as a button in its head that swaps the output for the past
+commands, which puts it beside the record it comes from and takes a view
+out of the panel. A button at the end of the title bar shows or hides the
+whole panel, since the rail had been the way back to it.
+
 The title bar and the document were also pulled apart. The sixth design
 put the tabs, the section menu, R's status, the Results menu, Render, and
 Run in one row, all of equal weight. The seventh keeps the title bar for
@@ -691,15 +720,16 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
   the pane simple and leaves no app running unnoticed. People building two
   apps that talk to each other would need more, and how common that is
   among the people this app is for is not known.
-- Showing one inspector view at a time gives each view its full height
-  but means the environment and a plot are not on screen together, as
-  they are in RStudio. Every plot shows a small preview in its card,
-  which covers the common case, and the rail's counts show what changed,
-  but whether people who keep both in view miss them is open.
+- The Workspace view keeps the objects and plots together, and gives
+  help pages and reports a view of their own, so a help page and a plot
+  are not on screen together. Whether people miss that, and whether a
+  long list of objects should take more of the panel than a third, is
+  open.
 - The first run of the built app, by someone who was not its author,
-  found the three problems corrected above within minutes: a plot that
+  found the problems corrected above within minutes: a plot that
   could fill the window, an inspector that could crowd out the script,
-  and no way back to the opening screen without closing everything. That
+  no way back to the opening screen without closing everything, and a
+  right side that hid plots behind a rail of tabs. That
   is a sample of one, not a study, and it argues for more of exactly this
   before the next design rather than less. A short usability study with
   new and experienced R users, observed while

@@ -34,7 +34,7 @@ to download Ollama and the models you choose.
   A statement that prints something has its code lightly tinted and its
   result in a well right below, joined by one rule down the left. Tables,
   printed values, and messages land in place; a plot lands as a small,
-  named preview with a link to see it full size in the Plots view, so a
+  named preview that also shows large in the side panel, so a
   tall plot never pushes the rest of a run's output out of view. Run
   Again, Copy, and Hide appear when you point at a result or tab into it. Statements
   that print nothing, such as an assignment, stay plain code with a small
@@ -61,14 +61,13 @@ to download Ollama and the models you choose.
   number of lines and results, and the copy holds the code and each result
   in order, as it would read in a console. Settings can limit copies to the
   code alone
-- **One view at a time, at full height.** The right side is an inspector
-  showing one view, Environment, Plots, Help, History, Packages, a
-  rendered report, a running app, or the assistant, chosen from a labeled
-  rail along the window's edge. Whatever is open gets the whole height,
-  so a plot or a help page is never squeezed into half a column. The rail
-  stays when the view is hidden, and shows how many objects and plots
-  there are, and a dot while a report renders or an app runs. Press the
-  open view again to give the script the room
+- **Plots in view the moment they are made.** The side panel's first
+  view, Workspace, shows your objects as a short list at the top and the
+  current plot large below, so a plot never waits behind a tab. Every
+  plot of the session sits in a strip of small copies under it, one press
+  each. Help, Packages, the assistant, and a rendered report or a running
+  app have tabs of their own along the panel's top, and the button at the
+  end of the title bar hides the whole panel to give the script the room
 - **Actions beside the document.** The title bar holds the open tabs and
   the R session they run in. A bar across the top of the document holds
   what acts on it: where it is, the section the cursor is in, where
@@ -159,14 +158,15 @@ to download Ollama and the models you choose.
   history and renv package records are a checkbox each. Projects use the
   standard `.Rproj` file, so they also open in RStudio. A sidebar lists the
   project's scripts and its data files
-- **Data you can see.** Choose a data frame in the Environment pane and it opens
+- **Data you can see.** Choose a data frame in the objects list and it opens
   in a tab. Every column header shows its type, a small chart of its
   values, its range or most common value, and how many values are missing.
   Choose a column for its details, sort by it, or plot it in one click.
   Rows load a hundred at a time, so large data stays quick
 - **Packages and history.** The Packages pane lists what is installed and
-  attaches a package with a checkbox. The History pane lists what was typed
-  in the console and sends any of it back to the console or into the script
+  attaches a package with a checkbox. History, in the console's head, lists
+  what was typed there and sends any of it back to the console or into the
+  script
 - **Plots exported properly.** Export a plot for a slide, a document, or a
   journal's one or two column width, as PNG, PDF, or SVG. R draws the plot
   again at that size, so text stays in proportion and a PDF stays sharp at
@@ -177,9 +177,9 @@ to download Ollama and the models you choose.
   drawer you can drag taller or shorter, and its typing box has its own
   edge to make it as tall as you need. It keeps history, continues
   incomplete statements, and answers `readline()` prompts
-- **Plots and objects at a glance.** The Plots pane shows the latest plot,
-  rendered at the size of the pane, with earlier plots a click away. The
-  Environment pane describes objects in words, such as "data frame, 344
+- **Plots and objects at a glance.** The latest plot is rendered at the
+  size of the side panel, with earlier plots a click away. The objects
+  list describes objects in words, such as "data frame, 344
   rows, 8 columns" or "linear model, R squared 0.76"
 - **Packages found as you type.** The app reads `library()`, `require()`,
   and `pkg::` calls, checks which packages are missing, and offers to
@@ -191,17 +191,17 @@ to download Ollama and the models you choose.
   for every R version, lists the newest first, and lets you switch
 
 ![The workspace in dark mode with the penguins project open. A Home icon
-sits at the left of the title bar. The project's scripts and data are
-listed in the sidebar on the left. The document sits on one raised panel
-under a bar holding its folder, the section menu, Results, and a Run line
-split button. In the script, a bar chart shows as a small preview under
-the code that drew it, with a View in Plots link, and the last line
-failed: its result says in a headline that the package gt is not
-installed yet, explains what a package is, and offers Install gt. The
-console is a drawer below. On the right, the Environment view lists three
-objects at full height, and a rail of labeled views runs down the
-window's edge, with counts on Environment and Plots. The R session's
-name, penguins, sits in a pill at the top right](docs/images/workspace-dark.png)
+sits at the left of the title bar, and a side panel button at its right.
+The project's scripts and data are listed in the sidebar on the left. The
+document sits on one raised panel under a bar holding its folder, the
+section menu, Results, and a Run line split button. In the script, a
+confidence interval table sits under its code, and a bar chart shows as a
+small preview under the code that drew it, with a View larger link. The
+console is a drawer below, with a History button in its head. On the
+right, the side panel has tabs for Workspace, Help, Packages, and
+Assistant. Workspace lists three objects at the top and shows the bar
+chart large below them, with Export and a full size button. The R
+session's name, penguins, sits in a pill at the top right](docs/images/workspace-dark.png)
 
 ![The Code text section of Settings. A sample of R at the top shows the
 chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,
@@ -214,8 +214,8 @@ its chunk on a tinted band with a Run chunk button on its header, under a
 bar with Render and Run chunk. The Report view on the right shows the
 rendered page, wider than the other views: the title, a heading, and the
 chunk's code with its output, with the time the render took, Open in
-browser, and a button to show the file in Finder above it. The rail on the
-right edge now includes Report](docs/images/report-dark.png)
+browser, and a button to show the file in Finder above it. The panel's
+tabs now include Report](docs/images/report-dark.png)
 
 ![The Import Data dialog. A semicolon separated survey file is chosen. The
 options on the left show the guessed separator, semicolon, and decimal

@@ -3,7 +3,7 @@ import { appState, expectReady, openExample, runLine } from "./helpers";
 
 const ROOT = "/Users/demo/Documents/penguins";
 
-/** The names in the Environment pane. */
+/** The names in the objects list. */
 function objectNames(page: Page) {
   return appState<string[]>(page, "state.objects.map((object) => object.name)");
 }

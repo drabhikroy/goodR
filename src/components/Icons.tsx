@@ -233,6 +233,21 @@ export const SidebarIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** A window with its right column marked, for the side panel. */
+export const PanelIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+    <path d="M10 2.5v11" />
+  </Svg>
+);
+
+/** Arrows out to two corners, for showing something full size. */
+export const ExpandIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
+  </Svg>
+);
+
 /** A prompt: the mark for code going in. */
 export const CodeIcon = (props: IconProps) => (
   <Svg {...props}>

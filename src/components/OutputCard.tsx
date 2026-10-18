@@ -161,12 +161,12 @@ function Item({ item, blockId }: { item: OutputItem; blockId: string }) {
       // The card always shows a small copy, never the plot at full size,
       // so a tall picture never pushes the rest of the output out of
       // view or buries it at the bottom of a long scroll. Pressing it
-      // opens the full picture in the Plots view, which has the room.
+      // opens the full picture in the side panel, which has the room.
       return (
-        <button type="button" className="output-plot" onClick={() => (showPlot(item.plot), showPanel("plots"))} aria-label={`Plot ${item.plot + 1}, view in the Plots panel`}>
+        <button type="button" className="output-plot" onClick={() => (showPlot(item.plot), showPanel("workspace"))} aria-label={`Plot ${item.plot + 1}, view in the side panel`}>
           <img src={`data:image/png;base64,${item.png}`} alt="" />
           <span className="output-plot-note">
-            Plot {item.plot + 1} <ChartIcon size={12} /> View in Plots
+            Plot {item.plot + 1} <ChartIcon size={12} /> View larger
           </span>
         </button>
       );

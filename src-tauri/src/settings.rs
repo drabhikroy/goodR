@@ -119,7 +119,7 @@ impl Default for Settings {
             session_project: String::new(),
             console_height: 230,
             console_input_height: 56,
-            inspector_width: 300,
+            inspector_width: 340,
             pane_split: 45,
             appearance: "system".into(),
             palette: "standard".into(),

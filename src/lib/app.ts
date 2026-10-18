@@ -637,6 +637,17 @@ export function runImport(code: string, name: string, addToScript: boolean, view
 
 // The right column's panes.
 
+/** Opens the console on its past commands, with the search ready to type in. */
+export function showConsoleHistory() {
+  setState((state) => ({ ui: { ...state.ui, consoleOpen: true, consoleHistory: true } }));
+  setTimeout(() => document.querySelector<HTMLElement>("#console-history-search")?.focus(), 30);
+}
+
+/** Switches the open console between its output and its past commands. */
+export function toggleConsoleHistory() {
+  setState((state) => ({ ui: { ...state.ui, consoleHistory: !state.ui.consoleHistory } }));
+}
+
 /** Shows a view in the inspector, opening it when it is hidden. */
 export function showPanel(panel: Panel) {
   setState((state) => ({ ui: { ...state.ui, inspector: true, panel } }));
@@ -1326,11 +1337,12 @@ function handleEvent(session: string, generation: number, event: REvent) {
           index = plots.length;
           patchSession(session, (state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length }));
         }
-        // A plot from a script shows in its card under the code, so the
-        // inspector keeps the view the person chose and the count on the
-        // Plots rail tab goes up. A plot with no card, from the console or
-        // with results sent there, brings Plots forward so it is seen.
-        if (shown && (!blockId || inConsole())) setState((state) => ({ ui: { ...state.ui, panel: "plots" } }));
+        // Every new plot brings the workspace view forward, where it shows
+        // at full width beside the script. A view the person is reading,
+        // such as a help page, a report, or a running app, is left alone
+        // when the plot also has a card under its code.
+        const reading = ["help", "report", "app", "assistant"].includes(getState().ui.panel);
+        if (shown && (!blockId || inConsole() || !reading)) setState((state) => ({ ui: { ...state.ui, panel: "workspace" } }));
         if (blockId) addItem(blockId, { type: "plot", png, plot: index });
         if (!blockId || inConsole()) appendConsole(session, { kind: "plot", text: existing >= 0 ? `Plot ${index + 1} was updated in the Plots pane` : `Plot ${index + 1} is in the Plots pane` });
       } else if (event.text !== null) {
@@ -2028,10 +2040,10 @@ export function runCommand(id: string) {
     "focus.editor": editor.focusEditor,
     "focus.console": focusConsole,
     "focus.help": () => focusPane(() => showPanel("help"), "help"),
-    "focus.history": () => focusPane(() => showPanel("history"), "history"),
-    "focus.plots": () => focusPane(() => showPanel("plots"), "plots"),
+    "focus.history": showConsoleHistory,
+    "focus.plots": () => focusPane(() => showPanel("workspace"), "workspace"),
     "focus.packages": () => focusPane(() => showPanel("packages"), "packages"),
-    "focus.environment": () => focusPane(() => showPanel("environment"), "environment"),
+    "focus.environment": () => focusPane(() => showPanel("workspace"), "workspace"),
     "edit.pipe": () => editor.insertWhereFocused(" |> "),
     "edit.assign": () => editor.insertWhereFocused(" <- "),
     "edit.section": insertSection,
