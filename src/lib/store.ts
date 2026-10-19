@@ -6,7 +6,8 @@
 // objects change, not on every console line.
 
 import { useSyncExternalStore } from "react";
-import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
+import type { GuideTarget } from "./guide";
+import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
  * after running, failed to start, or not installed at all. */
@@ -195,6 +196,10 @@ export type State = {
     stage: string | null;
     /** An output kept on the stage above the current one, for comparing. */
     stagePin: string | null;
+    /** The part of the app being pointed at with rings, or null. */
+    beacon: GuideTarget | null;
+    /** The template the New Project dialog starts on. */
+    newProjectTemplate: ProjectTemplate;
     /** Shows the app's own help over everything, without closing anything. */
     showHelp: boolean;
     /** The step of the tour on show, or null when it is not running. */
@@ -254,6 +259,8 @@ export const defaultSettings: Settings = {
   reduceMotion: false,
   layer: "essentials",
   outputLayout: "canvas",
+  layoutChosen: false,
+  tourSeen: false,
   missingPackages: "ask",
   codeFont: "dm-mono",
   codeSize: 15,
@@ -295,7 +302,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, showHelp: false, tour: null, showStart: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

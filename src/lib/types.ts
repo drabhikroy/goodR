@@ -38,6 +38,11 @@ export type Settings = {
   reduceMotion: boolean;
   layer: Layer;
   outputLayout: OutputLayout;
+  /** Set once the person chooses where results go. Until then they go to
+   * the canvas, whatever an earlier version saved. */
+  layoutChosen: boolean;
+  /** Set once the tour has been seen, so it opens by itself only once. */
+  tourSeen: boolean;
   missingPackages: "ask" | "auto";
   /** The typeface, size in pixels, and spacing of code everywhere it shows. */
   codeFont: CodeFont;

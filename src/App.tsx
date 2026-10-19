@@ -6,10 +6,12 @@ import { COMMANDS, matchesCombo } from "./lib/commands";
 import { Dialogs } from "./components/Dialogs";
 import { HelpScreen } from "./components/HelpScreen";
 import { OpeningScreen } from "./components/OpeningScreen";
-import { Tour } from "./components/Tour";
+import { Beacon, Tour } from "./components/Tour";
+import { setTour } from "./lib/app";
 import { Workspace } from "./components/Workspace";
 
 let started = false;
+let tourOffered = false;
 
 export function App() {
   const loaded = useStore((state) => state.loaded);
@@ -22,6 +24,16 @@ export function App() {
   const showStart = useStore((state) => state.ui.showStart);
   // Help shows over either screen the same way, closing nothing.
   const showHelp = useStore((state) => state.ui.showHelp);
+  const tourSeen = useStore((state) => state.settings.tourSeen);
+  const dialog = useStore((state) => state.ui.dialog);
+
+  // The tour opens by itself once, on the first run, after any question
+  // the app asks first, such as which R to use.
+  useEffect(() => {
+    if (!loaded || tourSeen || dialog || tourOffered) return;
+    tourOffered = true;
+    setTour(0);
+  }, [loaded, tourSeen, dialog]);
 
   useEffect(() => {
     // React runs effects twice in development. Starting twice would open
@@ -77,6 +89,7 @@ export function App() {
     <>
       <div className="window">{showHelp ? <HelpScreen /> : hasFiles && !showStart ? <Workspace /> : <OpeningScreen />}</div>
       {!showHelp && <Tour />}
+      <Beacon />
       <DropOverlay />
       <Dialogs />
       <Notice />

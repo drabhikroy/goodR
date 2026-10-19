@@ -818,7 +818,9 @@ pub fn run() {
         .setup(move |app| {
             let state = menu::MenuState {
                 layer: loaded.layer.clone(),
-                output_layout: loaded.output_layout.clone(),
+                // Results go to the canvas until the person chooses, as the
+                // interface decides at startup, so the menu agrees with it.
+                output_layout: if loaded.layout_chosen && loaded.output_layout == "inline" { "inline".into() } else { "canvas".into() },
                 auto_install: loaded.missing_packages == "auto",
                 live_output: false,
             };

@@ -311,7 +311,7 @@ function ResultsMenu() {
     action();
   };
   return (
-    <div className="popover-anchor" ref={box}>
+    <div className="popover-anchor" ref={box} data-guide="results">
       <button type="button" className="button quiet" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         Results
         {live && <span className="badge">Live</span>}

@@ -11,12 +11,29 @@
 // documentation is a different thing, in the R help sheet on the canvas.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { hideHelpScreen, openExamples, openUrl, startTour } from "../lib/app";
+import { hideHelpScreen, openExamples, openUrl, showMe, startTour } from "../lib/app";
+import { TARGETS, type GuideTarget } from "../lib/guide";
 import { COMMANDS, keyLabel } from "../lib/commands";
 import { useStore } from "../lib/store";
 import { ArrowIcon } from "./Icons";
 
-type Topic = { id: string; label: string; hint: string; body: () => ReactNode };
+type Topic = { id: string; label: string; hint: string; body: () => ReactNode; show?: GuideTarget[] };
+
+/** Buttons that take the reader straight to the parts a topic is about,
+ * each marked on screen with widening rings. */
+function ShowMe({ targets }: { targets: GuideTarget[] }) {
+  return (
+    <div className="show-me" role="group" aria-label="Show me in the app">
+      <span className="show-me-label">Show me</span>
+      {targets.map((target) => (
+        <button key={target} type="button" className="show-me-chip" onClick={() => showMe(target)}>
+          <span className="show-me-dot" aria-hidden="true" />
+          {TARGETS[target].label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // Shortcut sections in the order the work goes: running, then the rest.
 const SHORTCUT_SECTIONS = ["Run", "File", "Edit", "View", "Window", "Help"];
@@ -54,6 +71,7 @@ function Shortcuts() {
 const TOPICS: Topic[] = [
   {
     id: "run",
+    show: ["run", "results"],
     label: "Running code",
     hint: "A line, a selection, a chunk, or the file",
     body: () => (
@@ -76,6 +94,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "canvas",
+    show: ["stage", "timeline", "objects", "sheets", "canvasToggle"],
     label: "The canvas",
     hint: "The stage, the timeline, and pinning",
     body: () => (
@@ -101,6 +120,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "prompt",
+    show: ["prompt"],
     label: "Typing R directly",
     hint: "The prompt at the foot of the canvas",
     body: () => (
@@ -119,6 +139,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "sessions",
+    show: ["session", "home", "sidebar"],
     label: "Projects and sessions",
     hint: "Which R your code runs in",
     body: () => (
@@ -137,6 +158,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "data",
+    show: ["objects"],
     label: "Data",
     hint: "Importing files and looking at data frames",
     body: () => (
@@ -171,6 +193,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "wrong",
+    show: ["stage"],
     label: "When something goes wrong",
     hint: "Errors in plain words, and fixes",
     body: () => (
@@ -188,6 +211,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "assistant",
+    show: ["sheets"],
     label: "The assistant",
     hint: "Optional, and it stays on this computer",
     body: () => (
@@ -222,6 +246,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: "keys",
+    show: ["search"],
     label: "Keyboard shortcuts",
     hint: "Every shortcut in one table",
     body: () => (
@@ -299,6 +324,9 @@ export function HelpScreen() {
           </button>
         </div>
 
+        {/* Every main part of the window, one press from being found. */}
+        <ShowMe targets={["run", "stage", "timeline", "prompt", "objects", "search", "session"]} />
+
         <div className="topic-grid">
           {TOPICS.map((item) => (
             <button key={item.id} type="button" className={`topic ${topic === item.id ? "is-current" : ""}`} aria-expanded={topic === item.id} aria-controls="help-topic" onClick={() => setTopic(topic === item.id ? null : item.id)}>
@@ -311,6 +339,7 @@ export function HelpScreen() {
         {current && (
           <section className="topic-body" id="help-topic" aria-labelledby="help-topic-title">
             <h2 id="help-topic-title">{current.label}</h2>
+            {current.show && <ShowMe targets={current.show} />}
             {current.body()}
           </section>
         )}

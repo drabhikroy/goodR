@@ -296,8 +296,12 @@ for (const appearance of ["Light", "Dark"]) {
     await audit(page);
     expect(await smallTargets(page)).toEqual([]);
     await page.getByRole("button", { name: "Take the tour" }).click();
-    await expect(page.getByRole("complementary", { name: "Tour" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Two surfaces, nothing hidden" })).toBeVisible();
     await audit(page);
     expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: "Show me" }).click();
+    await expect(page.locator(".beacon")).toBeVisible();
+    await audit(page);
   });
 }

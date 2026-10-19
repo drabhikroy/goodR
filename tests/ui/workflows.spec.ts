@@ -212,7 +212,8 @@ test("results can sit in the canvas or under each line", async ({ page }) => {
   await expect(feed(page).getByText("[1] 2")).toBeVisible();
   await showResults(page, /Under each line/);
   await expect(page.locator(".cm-output-block").getByText("[1] 2")).toBeVisible();
-  await expect(feed(page).getByText("[1] 2")).toHaveCount(0);
+  // The stage keeps showing it too, at its full size.
+  await expect(feed(page).getByText("[1] 2")).toBeVisible();
   expect(await appState<string>(page, "state.settings.outputLayout")).toBe("inline");
   await showResults(page, /In the canvas/);
   await expect(feed(page).getByText("[1] 2")).toBeVisible();
@@ -745,7 +746,7 @@ test("Help opens over the workspace without closing anything, one topic at a tim
   const canvas = page.getByRole("button", { name: /^The canvas/ });
   await canvas.click();
   await expect(canvas).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("region", { name: "The canvas" })).toContainText("one feed of everything R makes");
+  await expect(page.getByRole("region", { name: "The canvas" })).toContainText("a stage for one output at a time");
   // Another topic replaces the first.
   await page.getByRole("button", { name: /^Keyboard shortcuts/ }).click();
   await expect(page.getByRole("region", { name: "Keyboard shortcuts" })).toContainText("Run line or selection");
@@ -779,20 +780,60 @@ test("the example project opens with every example, and its first script runs", 
   await expect(feed(page).getByText("[1] 2")).toBeVisible();
 });
 
-test("the tour opens the examples and steps through the workspace", async ({ page }) => {
+test("the tour steps through the workspace, and Show me points at each part in place", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Use this R" }).click();
   await page.getByRole("button", { name: "Take the tour" }).click();
-  const tour = page.getByRole("complementary", { name: "Tour" });
-  await expect(tour).toContainText("Two surfaces");
+  const tour = page.getByRole("dialog", { name: "Two surfaces, nothing hidden" });
+  await expect(tour).toBeVisible();
   await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toBeVisible();
   await tour.getByRole("button", { name: "Next" }).click();
-  await expect(tour).toContainText("Run a line");
-  await tour.getByRole("button", { name: "Back" }).click();
-  await expect(tour).toContainText("Two surfaces");
-  for (let step = 0; step < 6; step += 1) await tour.getByRole("button", { name: "Next" }).click();
-  await tour.getByRole("button", { name: "Done" }).click();
-  await expect(tour).toHaveCount(0);
+  const run = page.getByRole("dialog", { name: "Run a line, see it at once" });
+  await expect(run).toBeVisible();
+  // Show me sets the card aside, rings the Run button, then brings it back.
+  await run.getByRole("button", { name: "Show me" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".beacon")).toContainText("Run");
+  await expect(page.locator(".beacon-ring")).toHaveCount(3);
+  await expect(run).toBeVisible({ timeout: 8000 });
+  await expect(page.locator(".beacon")).toHaveCount(0);
+  // The arrow keys move between steps, and the last one starts work.
+  await page.keyboard.press("ArrowLeft");
+  await expect(tour).toBeVisible();
+  for (let step = 0; step < 8; step += 1) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Start working" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await appState<boolean>(page, "state.settings.tourSeen")).toBe(true);
+});
+
+test("Show me in Help closes Help and rings the part of the app it names", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  // With nothing open, the examples open first so there is something to show.
+  await page.getByRole("group", { name: "Show me in the app" }).first().getByRole("button", { name: "The R prompt" }).click();
+  await expect(page.getByRole("heading", { name: "How this works" })).toHaveCount(0);
+  await expect(page.locator(".beacon")).toContainText("The R prompt");
+  // A click anywhere clears the rings early.
+  await page.mouse.click(5, 300);
+  await expect(page.locator(".beacon")).toHaveCount(0);
+});
+
+test("the opening screen groups starting and opening, and offers a Shiny app", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: "New Shiny app" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await expect(dialog.getByRole("radio", { name: /Shiny/ })).toBeChecked();
+});
+
+test("results under each line still show large on the stage", async ({ page }) => {
+  await openExample(page);
+  await showResults(page, /Under each line/);
+  await newFileWith(page, "plot(1:10)\n");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.locator(".cm-output-block .output-plot")).toBeVisible();
+  await expect(feed(page).locator(".plot-figure")).toBeVisible();
 });
 
 test("the search in the title bar looks names up in R help", async ({ page }) => {

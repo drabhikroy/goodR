@@ -257,6 +257,10 @@ export function createMockBackend(): Backend {
     reduceMotion: false,
     layer: "essentials",
     outputLayout: "canvas",
+    layoutChosen: false,
+    // The tour opens by itself on a real first run. Tests start it when
+    // they mean to, so the stand-in has already seen it.
+    tourSeen: true,
     missingPackages: "ask",
     codeFont: "dm-mono",
     codeSize: 15,

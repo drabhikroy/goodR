@@ -33,23 +33,23 @@ type Item = (&'static str, &'static str, Option<&'static str>, bool);
 /// Window and Help, so items sit where Mac users already look for them.
 pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String], projects: &[String]) -> tauri::Result<Menu<R>> {
     let everything = state.layer == "everything";
-    // The app menu is titled R, the name people call the tool by. macOS
+    // The app menu is titled R?, the short form of the app's name. macOS
     // takes the bold title from CFBundleName rather than from this label,
-    // so tauri.conf.json sets bundle.macOS.bundleName to R as well, which
+    // so tauri.conf.json sets bundle.macOS.bundleName to R? as well, which
     // applies both to `npm start` and to the built app. The .app file
     // keeps the product name, so it never collides with CRAN's R.app.
-    let app_menu = SubmenuBuilder::new(app, "R")
+    let app_menu = SubmenuBuilder::new(app, "R?")
         .item(&MenuItemBuilder::with_id("help.about", "About R: What Is It Good For?").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("app.settings", "Settings").accelerator("CmdOrCtrl+,").build(app)?)
         .separator()
         .item(&PredefinedMenuItem::services(app, None)?)
         .separator()
-        .item(&PredefinedMenuItem::hide(app, Some("Hide R"))?)
+        .item(&PredefinedMenuItem::hide(app, Some("Hide R: What Is It Good For?"))?)
         .item(&PredefinedMenuItem::hide_others(app, None)?)
         .item(&PredefinedMenuItem::show_all(app, None)?)
         .separator()
-        .item(&PredefinedMenuItem::quit(app, Some("Quit R"))?)
+        .item(&PredefinedMenuItem::quit(app, Some("Quit R: What Is It Good For?"))?)
         .build()?;
 
     // Open Recent lists files by name, as every Mac document app does. Its
@@ -74,6 +74,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
     let file = SubmenuBuilder::new(app, "File")
         .item(&MenuItemBuilder::with_id("file.new", "New Script").accelerator("CmdOrCtrl+N").build(app)?)
         .item(&MenuItemBuilder::with_id("file.newDocument", "New Quarto or R Markdown Document").accelerator("CmdOrCtrl+Alt+N").build(app)?)
+        .item(&MenuItemBuilder::with_id("file.newShinyApp", "New Shiny App...").build(app)?)
         .item(&MenuItemBuilder::with_id("project.new", "New Project...").accelerator("CmdOrCtrl+Shift+N").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("file.open", "Open Script...").accelerator("CmdOrCtrl+O").build(app)?)

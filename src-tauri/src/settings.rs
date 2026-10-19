@@ -44,6 +44,11 @@ pub struct Settings {
     pub layer: String,
     /// "canvas" or "inline".
     pub output_layout: String,
+    /// Set once the person chooses where results go. Until then results go
+    /// to the canvas, whatever an earlier version saved.
+    pub layout_chosen: bool,
+    /// Set once the tour has been seen, so it opens by itself only once.
+    pub tour_seen: bool,
     /// "ask" or "auto".
     pub missing_packages: String,
     /// The code typeface: "dm-mono", "jetbrains-mono", "ibm-plex-mono",
@@ -127,6 +132,8 @@ impl Default for Settings {
             reduce_motion: false,
             layer: "essentials".into(),
             output_layout: "canvas".into(),
+            layout_chosen: false,
+            tour_seen: false,
             missing_packages: "ask".into(),
             code_font: "dm-mono".into(),
             code_size: 15,

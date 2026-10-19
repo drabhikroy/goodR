@@ -244,12 +244,12 @@ function useOutputs(): Group[] {
   const entries = useStore((state) => state.console);
   const order = useStore((state) => state.blockOrder);
   const blocks = useStore((state) => state.blocks);
-  const inline = useStore((state) => state.settings.outputLayout === "inline");
   const live = new Set(order);
+  // Script results show on the stage whichever layout is chosen: under
+  // each line, the script keeps a small copy, and the stage still gives
+  // a plot the room to be read.
   return groupFeed(entries).filter((group) => {
     if (group.type !== "block") return true;
-    // Under each line, script results sit in the script itself.
-    if (inline) return false;
     const block = blocks[group.blockId];
     return live.has(group.blockId) && block && !(block.status === "ok" && block.items.length === 0 && !block.paused);
   });
@@ -279,9 +279,13 @@ function StageArea() {
   const active = useStore((state) => state.active);
   const cursorLine = useStore((state) => state.cursorLine);
   const blocks = useStore((state) => state.blocks);
+  // Notes from the app, such as R starting, are a line of status rather
+  // than outputs, so they never take the stage or a place in the timeline.
   const results = outputs.filter((group) => group.type !== "note");
-  const current = outputs.find((group) => keyOf(group) === chosen) ?? results[results.length - 1] ?? outputs[outputs.length - 1] ?? null;
-  const pinned = pin && pin !== (current && keyOf(current)) ? (outputs.find((group) => keyOf(group) === pin) ?? null) : null;
+  const notes = outputs.filter((group): group is Extract<Group, { type: "note" }> => group.type === "note");
+  const note = notes[notes.length - 1]?.entry.text.replace(/\n$/, "");
+  const current = results.find((group) => keyOf(group) === chosen) ?? results[results.length - 1] ?? null;
+  const pinned = pin && pin !== (current && keyOf(current)) ? (results.find((group) => keyOf(group) === pin) ?? null) : null;
 
   // Moving the cursor onto a line that made an output brings it to the
   // stage. Only a move counts, so a choice made in the timeline stays
@@ -314,17 +318,41 @@ function StageArea() {
       <section className="stage" aria-label="Stage" ref={body}>
         {!current && (
           <div className="feed-empty">
-            <p className="feed-empty-title">Outputs appear here</p>
+            <StageArt />
+            <p className="feed-empty-title">Your plots and results appear here</p>
             <p className="muted">
-              Run a line of your script with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Each plot, table, and printed result shows here as large as it fits, and every one stays in the timeline below.
+              Run a line with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Each plot, table, and printed result fills this space as it arrives, and every one stays in the timeline underneath.
             </p>
           </div>
         )}
         {pinned && <StagePane group={pinned} pinned />}
         {current && <StagePane group={current} pinned={false} />}
       </section>
-      <Timeline outputs={outputs} current={current ? keyOf(current) : null} pinned={pin} />
+      {note && (
+        <p className="stage-note truncate" title={note}>
+          {note}
+        </p>
+      )}
+      <Timeline outputs={results} current={current ? keyOf(current) : null} pinned={pin} />
     </>
+  );
+}
+
+/** A small picture of what the stage is for, shown while it is empty: a
+ * plot growing into place beside the line of code that makes it. */
+function StageArt() {
+  return (
+    <svg className="vignette stage-art" viewBox="0 0 320 120" aria-hidden="true">
+      <rect x="10" y="20" width="110" height="80" rx="8" className="v-card" />
+      <rect x="22" y="36" width="70" height="7" rx="3" className="v-line" />
+      <rect x="22" y="52" width="86" height="7" rx="3" className="v-line is-on" />
+      <rect x="22" y="68" width="54" height="7" rx="3" className="v-line" />
+      <path d="M132 60 H170 M160 50 L172 60 L160 70" className="v-arrow" fill="none" />
+      <rect x="184" y="14" width="126" height="92" rx="8" className="v-card" />
+      <rect x="204" y="70" width="18" height="26" className="v-bar grow" />
+      <rect x="236" y="54" width="18" height="42" className="v-bar grow d1" />
+      <rect x="268" y="34" width="18" height="62" className="v-bar grow d2" />
+    </svg>
   );
 }
 

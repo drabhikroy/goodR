@@ -442,7 +442,7 @@ const TEMPLATES: { value: ProjectTemplate; label: string; note: string; Icon: ty
  */
 function NewProjectDialog() {
   const git = useStore((state) => state.info?.git ?? false);
-  const [template, setTemplate] = useState<ProjectTemplate>("analysis");
+  const [template, setTemplate] = useState<ProjectTemplate>(getState().ui.newProjectTemplate);
   const [name, setName] = useState("");
   const [parent, setParent] = useState("");
   const [history, setHistory] = useState(git);

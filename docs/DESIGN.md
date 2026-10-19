@@ -547,12 +547,29 @@ example runs on a fresh R with no extra packages, apart from the app,
 which offers to install shiny. Opening them again restores any file that
 was deleted and keeps every change, so they can be edited freely.
 
-Take the tour opens the examples and steps through the workspace in seven
-short cards in a corner, naming what is on screen while the workspace
-stays in full view and usable behind it, so each step can be tried as it
-is read. A spotlight that cuts out parts of the screen was not used,
-since it must know where each part sits and breaks with the layout
-changes it is meant to explain. The tour runs only when asked for.
+The first tour, seven text cards in a corner, was judged bland and not
+much of a guide. It now follows the walkthrough in Tessera: a card in
+the middle of the window with one point per step, a small animated
+picture of that point drawn in the app's own colors, a row of dots for
+where it is, and Back and Next, also on the arrow keys. Pictures help
+people learn from instructions when they show what the words describe
+rather than decorate them (Mayer 2009), so each one acts out its step:
+a line of code lighting up and its output arriving, bars growing to
+fill the stage, a selection hopping along the timeline. It opens by
+itself on the first run and from Help or the opening screen after that.
+
+Describing a part of the window still leaves people looking for it, so
+each step that names a part has Show me, and so does every Help topic.
+Show me sets the tour or Help aside, opens the examples first when
+nothing is open, and marks the part with an outline and three rings that
+widen out from its center and fade, one after another, with its name in
+a label. Movement in the periphery is noticed faster than any change of
+color or size (Bartram, Ware, and Calvert 2003), which is why the rings
+move, and they stop on their own after a few seconds, or at the next
+click or key, so they never get in the way. With motion reduced, they
+hold still as one steady ring. A spotlight that dims the rest of the
+window was not used, since the rings find the part without hiding
+anything around it.
 
 The help page itself is written around the questions people have while
 they work, how to run code, where results go, which R a script runs in,
@@ -824,6 +841,10 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
 
 ## References
 
+Bartram, L., Ware, C., and Calvert, T. (2003). Moticons: Detection,
+distraction and task. *International Journal of Human-Computer Studies,
+58*(5), 515-545.
+
 Becker, B. A., Denny, P., Pettit, R., Bouchard, D., Bouvier, D. J.,
 Harrington, B., Kamil, A., Karkare, A., McDonald, C., Osera, P.-M.,
 Pearce, J. L., and Prather, J. (2019). Compiler error messages considered
@@ -921,6 +942,9 @@ Marceau, G., Fisler, K., and Krishnamurthi, S. (2011). Measuring the
 effectiveness of error messages designed for novice programmers. In
 *Proceedings of the 42nd ACM Technical Symposium on Computer Science
 Education* (pp. 499-504). ACM.
+
+Mayer, R. E. (2009). *Multimedia Learning* (2nd ed.). Cambridge University
+Press.
 
 McGrenere, J., Baecker, R. M., and Booth, K. S. (2002). An evaluation of a
 multiple interface design solution for bloated software. In *Proceedings of

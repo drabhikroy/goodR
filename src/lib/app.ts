@@ -11,6 +11,7 @@ import { initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny"
 import { backend, type Backend } from "./backend";
 import * as editor from "./editor";
 import { describeProblem, explainError, type Explained } from "./errors";
+import { findTarget, pointAt, TARGETS, type GuideTarget } from "./guide";
 import { referencedPackages } from "./packages";
 import { isSupportedR, OLDEST_R } from "./rversion";
 import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, isDocument, newDocumentText, sectionAt, type DocumentFormat, type DocumentKind } from "./chunks";
@@ -88,9 +89,10 @@ export async function init() {
   api = await backend();
   const [info, loaded, installs] = await Promise.all([api.appInfo(), api.loadSettings(), api.listRInstalls()]);
   const settings: Settings = { ...defaultSettings, ...loaded };
-  // Earlier versions offered results beside, below, or in a console. The
-  // canvas replaces all three.
-  if (settings.outputLayout !== "inline") settings.outputLayout = "canvas";
+  // Earlier versions offered results beside, below, or in a console, and
+  // put them under each line by default. Until the person chooses, results
+  // go to the canvas, where plots have the room to be seen.
+  if (settings.outputLayout !== "inline" || !settings.layoutChosen) settings.outputLayout = "canvas";
   setState({ info, settings, installs, loaded: true });
   applyTheme(settings);
   watchSystemAppearance(() => applyTheme(getState().settings));
@@ -327,7 +329,7 @@ function syncMenu() {
 /** Moves output inline, beside, or below the code. The editor is asked
  * to measure again because its width changes. */
 export function setOutputLayout(outputLayout: OutputLayout) {
-  updateSettings({ outputLayout });
+  updateSettings({ outputLayout, layoutChosen: true });
   editor.refreshGutter();
   setTimeout(editor.requestMeasure, 50);
 }
@@ -398,6 +400,12 @@ export function hideHelpScreen() {
   setState((state) => (state.ui.showHelp ? { ui: { ...state.ui, showHelp: false } } : {}));
 }
 
+/** Opens the New Project dialog on a template, such as a Shiny app. */
+export function openNewProject(template: ProjectTemplate) {
+  setState((state) => ({ ui: { ...state.ui, newProjectTemplate: template } }));
+  openDialog("newProject");
+}
+
 /** Copies the example project into the Documents folder, keeping any
  * changes made to it before, and opens it. */
 export async function openExamples() {
@@ -408,6 +416,27 @@ export async function openExamples() {
   } catch (error) {
     notify(`The examples could not be opened. ${String(error)}`, "error");
   }
+}
+
+/**
+ * Points at a part of the app from Help: Help steps aside, the workspace
+ * comes forward with the canvas showing, opening the examples first when
+ * nothing is open, and the part is marked with rings. A part that only
+ * exists later, such as the timeline before anything has run, is
+ * explained instead.
+ */
+export async function showMe(target: GuideTarget) {
+  hideHelpScreen();
+  hideStartScreen();
+  const { tabs, project } = getState();
+  if (!tabs.length && !project) await openExamples();
+  setState((state) => ({ ui: { ...state.ui, inspector: true, panel: "canvas", tour: null } }));
+  setTimeout(() => {
+    if (findTarget(target)) pointAt(target);
+    else if (target === "timeline") notify("The timeline appears under the stage once something has run. Run a line to see it.");
+    else if (target === "sidebar") notify("The project sidebar appears when a project is open.");
+    else notify(`${TARGETS[target].label} is not on screen right now.`);
+  }, 350);
 }
 
 /** Starts the tour on the example project, so every step has something
@@ -2049,7 +2078,8 @@ export function runCommand(id: string) {
   const actions: Record<string, () => unknown> = {
     "app.settings": () => openDialog("settings"),
     "file.new": newFile,
-    "project.new": () => openDialog("newProject"),
+    "project.new": () => openNewProject("analysis"),
+    "file.newShinyApp": () => openNewProject("shiny"),
     "project.open": chooseAndOpenProject,
     "project.close": closeProject,
     "view.sidebar": () => togglePane("sidebar"),

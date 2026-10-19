@@ -19,9 +19,10 @@ analysis, write the report, and build the Shiny app in one place.
 
 ![The opening screen in dark mode. The app icon, a white R and two orange
 dots on a dark blue tile, sits above the name and the tagline. Below are a
-large New project button and, two by two, buttons to open a project, open
-a script, start a script, or start a Quarto or R Markdown document, and a
-line confirming that R is ready. On the right, a card offers the example
+line confirming that R is ready. The choices sit in two groups: Start
+something new, with a script, a Quarto or R Markdown report, a Shiny app,
+and a project, and Open, with a script or a project, each with a line
+saying what it makes. On the right, a card offers the example
 project and the tour, above recent projects and recent scripts grouped by
 day. Help, About, and Settings sit at the top right](docs/images/opening-dark.png)
 
@@ -77,7 +78,8 @@ to download Ollama and the models you choose.
   whole document sends only the R code, never the header or the prose
 - **Or results under each line.** Under each line, in the Results menu,
   puts each result in a tinted well right below the code that made it,
-  with plots as small copies that open full size. There, a selection
+  with plots as small copies, and the stage still shows each one at full
+  size. There, a selection
   across several lines and results copies the code and each result in
   order, as it would read in a console. Plain text in Settings drops the
   tint for a more traditional page
@@ -113,9 +115,12 @@ to download Ollama and the models you choose.
   or the Help menu, opens a page of short topics over your work without
   closing anything: running code, the canvas, typing R, projects and
   sessions, data, reports and apps, errors, the assistant, settings, and
-  every keyboard shortcut. Take the tour walks through the workspace in
-  seven steps, as a card in the corner with the real workspace in full
-  view behind it
+  every keyboard shortcut. Show me, beside each topic and at the top of
+  the page, takes you straight to the part of the app it names and marks
+  it with rings that widen out from it. The tour, which opens by itself
+  the first time, walks through the workspace in nine steps, each with a
+  small animated picture, and its own Show me points at each part in
+  place
 - **Examples to try.** Open the examples, on the opening screen or in
   the Help menu, copies a small project into R Examples in your Documents
   folder and opens it: first steps, data frames, plots, a model, errors
@@ -245,8 +250,15 @@ buttons](docs/images/report-dark.png)
 introduction and two buttons, Take the tour and Open the example project.
 Below them, eleven topics sit in a grid of cards, each with a name and a
 short hint, from Running code to License and credits. The canvas topic is
-open under the grid, explaining the stage, the timeline, pinning, and the
+open under the grid, with Show me buttons for each part it describes,
+explaining the stage, the timeline, pinning, and the
 sheets](docs/images/help-dark.png)
+
+![The tour's third step over the example project in dark mode. A card in
+the middle of the window shows a small picture of bars rising on a chart,
+the title Plots fill the stage, two sentences about the stage, a row of
+dots for the nine steps with the third one long, and Back, Show me, and
+Next buttons](docs/images/tour-dark.png)
 
 ![The Import Data dialog. A semicolon separated survey file is chosen. The
 options on the left show the guessed separator, semicolon, and decimal

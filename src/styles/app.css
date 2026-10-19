@@ -291,62 +291,83 @@ kbd.on-accent {
 .start-actions {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  margin-top: 2rem;
-  width: min(28rem, 100%);
+  gap: 0.55rem;
+  margin-top: 1.8rem;
+  width: min(30rem, 100%);
 }
 
-.start-row {
+.start-heading {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.start-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: 0.55rem;
 }
 
+/* Each choice is a card: an icon on a soft tile, what it makes, a line
+   saying what that is, and its shortcut. */
 .start {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  min-height: 3.6rem;
-  padding: 0 1.1rem;
+  gap: 0.7rem;
+  min-height: 3.9rem;
+  padding: 0.55rem 0.8rem;
   border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
   background: var(--surface);
-  font-size: 1.04rem;
-  font-weight: 500;
-  cursor: pointer;
+  color: var(--text);
   text-align: left;
-}
-
-.start span {
-  flex: 1;
+  cursor: pointer;
 }
 
 .start:hover {
+  border-color: var(--accent);
   background: var(--hover);
 }
 
-.start.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+.start-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.6rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.start-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.start-text strong {
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.start.primary:hover {
-  background: var(--accent-hover);
+.start-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* The four smaller starts sit two by two, each an icon and a name on one
-   line, so the eye reads them as a list of choices below the main one. */
-.start.small {
-  gap: 0.65rem;
-  min-height: 3.3rem;
-  padding: 0 1rem;
-  font-size: 0.97rem;
-}
-
-.start.small svg {
-  color: var(--accent);
+.start kbd {
+  flex: none;
+  font-size: 0.74rem;
+  color: var(--text-muted);
 }
 
 .r-line {
@@ -4679,44 +4700,378 @@ legend {
   margin: 0;
 }
 
-/* The tour's card, in the corner over the workspace, which stays usable. */
-/* It sits at the bottom left, over the end of the script, where it covers
-   neither the canvas's prompt nor the Run button. */
+/* The tour: a card in the middle of the window, as in Tessera, with a
+   picture, a title, a few sentences, dots for where it is, and its
+   buttons. */
 .tour {
-  position: fixed;
-  left: 1.2rem;
-  bottom: 1.2rem;
-  z-index: 40;
-  width: min(23rem, calc(100vw - 2.4rem));
-  padding: 0.8rem 1rem 1rem;
-  border-radius: 1rem;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow);
+  position: relative;
+  width: min(30rem, 100%);
+  padding: 1.4rem 1.5rem 1.2rem;
+  text-align: center;
 }
 
-.tour-head {
-  display: flex;
+.tour-overlay {
   align-items: center;
-  justify-content: space-between;
+  padding-top: 1rem;
 }
 
-.tour-head .eyebrow {
-  margin: 0;
+.tour-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
 }
 
 .tour h2 {
-  margin: 0 0 0.4rem;
-  font-size: 1.1rem;
+  margin: 0.6rem 0 0.4rem;
+  font-size: 1.3rem;
 }
 
 .tour p {
-  margin: 0 0 0.8rem;
-  line-height: 1.5;
+  margin: 0 auto 0.9rem;
+  max-width: 26rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.tour-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.tour-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: width 200ms ease, background-color 200ms ease;
+}
+
+.tour-dot.is-done {
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.tour-dot.is-current {
+  width: 1.4rem;
+  background: var(--accent);
 }
 
 .tour-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+/* The pictures in the tour and on the empty stage. Shapes take the app's
+   colors from classes, so they match every appearance and palette. */
+.vignette {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 0.8rem;
+  background: var(--desk);
+}
+
+.v-card {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.v-card.is-input {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.v-line {
+  fill: var(--border-strong);
+}
+
+.v-line.is-on {
+  fill: var(--accent);
+}
+
+.v-band {
+  fill: var(--accent-soft);
+}
+
+.v-bar {
+  fill: var(--accent);
+}
+
+.v-axis {
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.v-arrow {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.v-chip {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+
+.v-select {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.v-badge {
+  fill: var(--accent);
+}
+
+.v-badge-text {
+  fill: var(--on-accent);
+  font: 700 14px "DM Sans Variable", system-ui, sans-serif;
+}
+
+.v-prompt,
+.v-code {
+  fill: var(--text);
+  font: 13px var(--code-font, "DM Mono", ui-monospace, monospace);
+}
+
+.v-prompt {
+  fill: var(--accent);
+}
+
+.vignette .grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: v-grow 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.vignette .fade {
+  animation: v-fade 450ms ease-out both;
+}
+
+.vignette .rise {
+  animation: v-rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.vignette .pulse {
+  animation: v-pulse 1.6s ease-in-out infinite;
+}
+
+.vignette .d1 { animation-delay: 150ms; }
+.vignette .d2 { animation-delay: 300ms; }
+.vignette .d3 { animation-delay: 450ms; }
+.vignette .d4 { animation-delay: 600ms; }
+.vignette .d5 { animation-delay: 750ms; }
+
+/* The stage following the cursor: the band moves between lines, and the
+   stage swaps between a plot and a table to match. */
+.vignette .follow {
+  animation: v-follow 4s ease-in-out infinite;
+}
+
+.vignette .swap-a {
+  animation: v-swap 4s steps(1) infinite;
+}
+
+.vignette .swap-b {
+  animation: v-swap 4s steps(1) infinite reverse;
+}
+
+/* The selection hopping along the timeline. */
+.vignette .hop {
+  animation: v-hop 4.8s ease-in-out infinite;
+}
+
+/* Typing at the prompt: the text is revealed letter by letter. */
+.vignette .type {
+  animation: v-type 1.6s steps(16) 200ms both;
+}
+
+@keyframes v-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes v-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes v-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes v-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+@keyframes v-follow {
+  0%, 40% { transform: translateY(0); }
+  50%, 90% { transform: translateY(48px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes v-swap {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes v-hop {
+  0%, 20% { transform: translateX(0); }
+  25%, 45% { transform: translateX(70px); }
+  50%, 70% { transform: translateX(140px); }
+  75%, 95% { transform: translateX(210px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes v-type {
+  from { width: 0; }
+  to { width: 150px; }
+}
+
+.stage-art {
+  max-width: 18rem;
+  margin-bottom: 1rem;
+}
+
+/* A line of status under the stage, such as where R started. */
+.stage-note {
+  flex: none;
+  margin: 0;
+  padding: 0 0.9rem 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* The rings that point at a part of the app: an outline around it, and
+   three circles that widen from its center and fade, one after another. */
+.beacon {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.beacon-outline {
+  position: fixed;
+  border-radius: 0.8rem;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 9px var(--accent-soft);
+  animation: beacon-outline 1.4s ease-in-out infinite;
+}
+
+.beacon-ring {
+  position: fixed;
+  border: 3px solid var(--accent);
+  border-radius: 999px;
+  opacity: 0;
+  animation: beacon-ring 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+.beacon-ring.r1 {
+  animation-delay: 0.6s;
+}
+
+.beacon-ring.r2 {
+  animation-delay: 1.2s;
+}
+
+.beacon-label {
+  position: fixed;
+  width: 11rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+@keyframes beacon-ring {
+  0% { opacity: 0.85; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+
+@keyframes beacon-outline {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* With motion reduced, the rings hold still as one steady circle. */
+[data-motion="reduce"] .beacon-ring.r0 {
+  opacity: 0.9;
+  transform: scale(1.4);
+}
+
+/* Show me: buttons that point at parts of the app from Help. */
+.show-me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.4rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.show-me-label {
+  margin-right: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.show-me-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--target);
+  padding: 0 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.show-me-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* A small ring on each chip, widening as it is pointed at, hinting at
+   what the press will do. */
+.show-me-dot {
+  position: relative;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.show-me-dot::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.show-me-chip:hover .show-me-dot::after,
+.show-me-chip:focus-visible .show-me-dot::after {
+  animation: beacon-ring 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
 }
 
 /* Sharing the stage, a pinned or current plot shrinks with its half. */
@@ -4728,4 +5083,9 @@ legend {
 .stage-pane:has(+ .stage-pane) .plot-figure-image,
 .stage-pane + .stage-pane .plot-figure-image {
   min-height: 5rem;
+}
+
+/* Held still, the picture of the stage following the cursor shows the plot. */
+[data-motion="reduce"] .vignette .swap-b {
+  opacity: 0;
 }

@@ -21,6 +21,7 @@ import {
   newFile,
   openDialog,
   openExamples,
+  openNewProject,
   openRecent,
   openRecentProject,
   openUrl,
@@ -33,7 +34,7 @@ import { keyLabel } from "../lib/commands";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { useStore } from "../lib/store";
 import type { RecentFile } from "../lib/types";
-import { ArrowIcon, CloseIcon, FileIcon, FolderIcon, PlusIcon, ReportIcon } from "./Icons";
+import { AppWindowIcon, ArrowIcon, CloseIcon, FileIcon, FolderIcon, PlusIcon, ReportIcon } from "./Icons";
 
 function group(recents: RecentFile[]) {
   const startOfToday = new Date();
@@ -54,6 +55,21 @@ function when(seconds: number) {
   if (date.toDateString() === today.toDateString()) return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   if (today.getTime() - date.getTime() < 7 * 86400 * 1000) return date.toLocaleDateString([], { weekday: "long" });
   return date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** One choice on the opening screen: what it makes, in a word and a line. */
+function StartButton({ label, Icon, title, hint, keys, onClick }: { label: string; Icon: typeof FileIcon; title: string; hint: string; keys?: string; onClick: () => void }) {
+  return (
+    <button type="button" className="start" aria-label={label} aria-description={hint} title={keys ? `${label}, ${keyLabel(keys)}` : label} onClick={onClick}>
+      <span className="start-icon" aria-hidden="true">
+        <Icon size={18} />
+      </span>
+      <span className="start-text">
+        <strong>{title}</strong>
+        <span className="start-hint">{hint}</span>
+      </span>
+    </button>
+  );
 }
 
 export function OpeningScreen() {
@@ -105,31 +121,22 @@ export function OpeningScreen() {
           </h1>
           <p className="tagline">Absolutely everything.</p>
           <p className="lede">Write R on the left. Everything it makes, values, tables, and plots, lands on the canvas beside it, each linked to the line that made it.</p>
+          {/* Starting and opening are two groups, each in the order of
+              what people make most: a script, a document, an app, then a
+              whole project. Each choice says what it makes in a line, so
+              nobody has to know the words first. */}
           <div className="start-actions">
-            <button type="button" className="start primary" onClick={() => openDialog("newProject")}>
-              <PlusIcon size={18} />
-              <span>New project</span>
-              <kbd className="on-accent">{keyLabel("⇧⌘N")}</kbd>
-            </button>
-            {/* Opening comes before starting in each pair, and projects before
-                files, the order people most often take on a return visit. */}
-            <div className="start-row">
-              <button type="button" className="start small" onClick={chooseAndOpenProject}>
-                <FolderIcon size={16} />
-                <span>Open project</span>
-              </button>
-              <button type="button" className="start small" onClick={chooseAndOpen}>
-                <FileIcon size={16} />
-                <span>Open script</span>
-              </button>
-              <button type="button" className="start small" onClick={newFile}>
-                <PlusIcon size={16} />
-                <span>New script</span>
-              </button>
-              <button type="button" className="start small" onClick={() => openDialog("newDocument")}>
-                <ReportIcon size={16} />
-                <span>New document</span>
-              </button>
+            <h2 className="start-heading">Start something new</h2>
+            <div className="start-grid">
+              <StartButton label="New script" Icon={FileIcon} title="Script" hint="A plain R file" keys="⌘N" onClick={newFile} />
+              <StartButton label="New report" Icon={ReportIcon} title="Report" hint="Quarto or R Markdown" keys="⌥⌘N" onClick={() => openDialog("newDocument")} />
+              <StartButton label="New Shiny app" Icon={AppWindowIcon} title="Shiny app" hint="An interactive web app" onClick={() => openNewProject("shiny")} />
+              <StartButton label="New project" Icon={PlusIcon} title="Project" hint="A folder with its own R" keys="⇧⌘N" onClick={() => openNewProject("analysis")} />
+            </div>
+            <h2 className="start-heading">Open</h2>
+            <div className="start-grid">
+              <StartButton label="Open script" Icon={FileIcon} title="Script" hint="An .R, .Rmd, or .qmd file" keys="⌘O" onClick={chooseAndOpen} />
+              <StartButton label="Open project" Icon={FolderIcon} title="Project" hint="A folder with an .Rproj file" keys="⇧⌘O" onClick={chooseAndOpenProject} />
             </div>
           </div>
           <RLine />
