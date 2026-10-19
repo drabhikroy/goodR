@@ -1342,7 +1342,7 @@ function AboutDialog() {
           Released under the PolyForm Noncommercial License 1.0.0. Copyright 2026 Abhik Roy.
         </p>
         <p className="hint">Includes ark by Posit Software, PBC, under the MIT License. Its license and notice are bundled with the app.</p>
-        <p className="hint">No accounts, and nothing is sent anywhere. Your work stays on your computer.</p>
+        <p className="hint">Your work stays on your computer, and you do not need an account.</p>
       </div>
       <div className="dialog-foot">
         <button type="button" className="button" onClick={() => openUrl("issues")}>
