@@ -104,8 +104,13 @@ const TOPICS: Topic[] = [
           text in a block that is easy to read. A new output takes the stage as it arrives, and putting the cursor on a line that made one brings that one back. The stage names the line, with a link to it.
         </p>
         <p>
-          Under the stage, the timeline holds every output of the session as a small preview, oldest on the left. Press one, or move along it with the arrow keys, to put it on the stage. Pin an output to keep it
-          on the stage above the current one, to compare two plots or a plot and a table. Full size shows a plot over the window, and Export saves it for a slide, a document, or a journal column.
+          Under the stage, the timeline holds every output of the session as a small preview, oldest on the left, grouped under the sections of your script. Press one, or move along it with the arrow keys, to
+          put it on the stage, and the script&#8217;s cursor goes to the line that made it. Clicking a line in the script works the other way: its output comes to the stage, and the line keeps a bar down its left
+          edge while it is there. Once a run makes more than a handful of outputs, filters above the timeline narrow it to plots, printed results, or problems.
+        </p>
+        <p>
+          Pin an output to keep it on the stage above the current one, to compare two plots or a plot and a table. Full size shows a plot over the window, and Export saves it for a slide, a document, or a
+          journal column.
         </p>
         <p>
           The chips along the top are the objects in R. A data frame opens in the data viewer, and anything else says what it is. The buttons at the top right open sheets over the canvas: R help, Packages,
@@ -122,11 +127,11 @@ const TOPICS: Topic[] = [
     id: "prompt",
     show: ["prompt"],
     label: "Typing R directly",
-    hint: "The prompt at the foot of the canvas",
+    hint: "The prompt under the script",
     body: () => (
       <>
         <p>
-          The box at the foot of the canvas runs whatever R you type, when you press Return. A statement that is not finished yet continues on the next line, as R shows with a plus sign. Shift Return adds a line
+          The box under the script runs whatever R you type, when you press Return, and what it prints takes the stage. A statement that is not finished yet continues on the next line, as R shows with a plus sign. Shift Return adds a line
           without running.
         </p>
         <p>
@@ -188,6 +193,15 @@ const TOPICS: Topic[] = [
           A Shiny app gets Run app above the script. The app runs in an R of its own beside the code, so the prompt stays free, and saving a file reloads it. Share makes a web page that runs the app entirely in
           the browser, R included, for anyone to open without installing anything.
         </p>
+        <p>
+          As you write an app, its code is read for the mistakes Shiny never points at: an output or input id spelled differently in the UI and the server, a reactive used as <code>data</code> instead of{" "}
+          <code>data()</code>, an input read outside a render function or reactive, a render function that does not suit its output, and an id used twice. Each is underlined at its line and listed above the
+          script, with Go to line and a one press fix where the fix is clear.
+        </p>
+        <p>
+          When something fails inside a running app, Shiny prints the function that failed and a trace that is hard to read. The App sheet reads that trace for you and says where it really happened: the line,
+          the function it was in, the render call that led there, and the output being made, with a button to go straight to it, and a fix when a name was misspelled.
+        </p>
       </>
     ),
   },
@@ -206,6 +220,7 @@ const TOPICS: Topic[] = [
           If R itself stops, your files stay open and safe, and Restart R brings it back. A script that uses a package you do not have says so before you run it, with a button to install it.
         </p>
         <p>With the assistant set up, Ask the assistant on a failed result explains the error in context and suggests a fix you can put in the script.</p>
+        <p>Packages, over the canvas or in the Packages menu, checks which installed packages have newer versions and updates them all at once, with the progress on the stage. Restart R afterward.</p>
       </>
     ),
   },

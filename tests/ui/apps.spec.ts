@@ -79,6 +79,11 @@ test("an error inside the running app is shown without stopping it", async ({ pa
   const problems = page.getByRole("group", { name: "Errors inside the app" });
   await expect(problems).toContainText("R could not find “bins”");
   await expect(problems).toContainText("The app is still running");
+  // Shiny's stack trace places the error at the line that failed and the
+  // output it was drawing, and the button goes straight there.
+  await expect(problems).toContainText("Where: line 4 of app.R, in renderPlot, while drawing output$p");
+  await problems.getByRole("button", { name: "Go to line 4" }).click();
+  await expect(page.locator(".editor-host .cm-activeLine")).toContainText("output$p <- renderPlot");
   await expect(page.frameLocator('iframe[title="The running app, app.R"]').getByRole("heading", { name: "Penguins" })).toBeVisible();
   await problems.getByRole("button", { name: "Dismiss" }).click();
   await expect(problems).toHaveCount(0);
@@ -134,4 +139,16 @@ test("sharing without shinylive explains it and offers to install it", async ({ 
   await expect(dialog).toContainText("The shinylive package is not installed yet");
   await dialog.getByRole("button", { name: "Install shinylive" }).click();
   await expect(page.getByRole("region", { name: "Stage" })).toContainText('install.packages(c("shinylive"))');
+});
+
+test("likely mistakes in an app are found as it is written, at their line, with a fix", async ({ page }) => {
+  await openApp(page);
+  await replaceScript(page, 'library(shiny)\nui <- fluidPage(\n  sliderInput("bins", "Bins", 5, 50, 20),\n  plotOutput("mass")\n)\nserver <- function(input, output) {\n  output$mas <- renderPlot(hist(penguins$body_mass, breaks = input$bins))\n}\nshinyApp(ui, server)\n');
+  const banner = page.getByRole("region", { name: "Likely problems in this app" });
+  await expect(banner).toContainText("1 likely problem in this app");
+  await expect(banner).toContainText("Line 7 output$mas has no place in the UI");
+  await expect(page.locator(".editor-host .cm-lint")).toHaveText("mas");
+  await banner.getByRole("button", { name: "Change to mass" }).click();
+  await expect(page.locator(".editor-host .cm-content")).toContainText("output$mass <- renderPlot");
+  await expect(banner).toHaveCount(0);
 });

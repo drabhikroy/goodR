@@ -9,13 +9,22 @@
 // When an app will not start, the failure is explained with the same plain
 // language rules as errors in the console, and the failing line is marked
 // in the editor. Errors inside a running app, such as a plot that fails,
-// are listed above the app without stopping it, as Shiny does.
+// are listed above the app without stopping it, as Shiny does, and placed
+// at the line where they really happened, read from the stack trace Shiny
+// prints after them, rather than at whatever the message seems to name.
+//
+// Before an app runs, and as it is written, its code is also read for
+// mistakes that Shiny never reports at their cause, such as an output id
+// spelled differently in the UI and the server (shinyCheck.ts).
 
 import { explainApp as explainWith, explainProblem, type AppAction, type AppExplained } from "./appErrors";
 import type { Backend } from "./backend";
 import * as editor from "./editor";
 import { announce, baseName, folderOf, installPackages, notify, openDialog, openFile, saveFile, showPanel, togglePane } from "./app";
-import { getState, setState, type ShinyAppState } from "./store";
+import { explainError } from "./errors";
+import { checkShinyApp, closestName, tokenize, type ShinyFinding, type ShinyFix } from "./shinyCheck";
+import { describePlace, parseFrame, placeOf } from "./shinyTrace";
+import { getState, setState, type AppProblem, type ShinyAppState } from "./store";
 import type { AppEvent, AppFailure, ExportEvent } from "./types";
 
 export type { AppAction, AppExplained };
@@ -66,12 +75,25 @@ function onEvent(event: AppEvent) {
       announce(`${baseName(run.file)} is running in the App pane.`);
       break;
     case "problem":
-      patch(event.id, (current) => ({ problems: [...current.problems, event.message].slice(-PROBLEM_LIMIT) }));
+      patch(event.id, (current) => ({ problems: [...current.problems, { message: event.message, frames: [], complete: false }].slice(-PROBLEM_LIMIT) }));
       announce(`The app hit an error. ${explainProblem(event.message).title}.`);
       break;
-    case "line":
-      patch(event.id, (current) => ({ log: [...current.log, event.text].slice(-LOG_LIMIT) }));
+    case "line": {
+      // The stack trace follows its error line by line. Each frame joins
+      // the latest error until a line that is not a frame ends it, and the
+      // spot is marked again as the place becomes clearer.
+      const frame = parseFrame(event.text);
+      patch(event.id, (current) => {
+        const last = current.problems[current.problems.length - 1];
+        const log = [...current.log, event.text].slice(-LOG_LIMIT);
+        if (!last || last.complete) return { log };
+        const updated: AppProblem = frame ? { ...last, frames: [...last.frames, frame] } : { ...last, complete: true };
+        return { log, problems: [...current.problems.slice(0, -1), updated] };
+      });
+      const latest = getState().shinyApp?.problems.at(-1);
+      if (frame && latest) markRuntimeProblem(latest);
       break;
+    }
     case "ended":
       patch(event.id, () => ({ status: "ended", url: null, failure: event.failure }));
       ended(run.file, event.failure);
@@ -135,6 +157,100 @@ export function stopApp() {
 export function reloadApp() {
   const run = getState().shinyApp;
   if (run) patch(run.id, (current) => ({ reloads: current.reloads + 1 }));
+}
+
+/** The spot on a line that an error names, as columns, when the error's
+ * own words point at something on it, such as a name that was not found.
+ * Otherwise the line's code, without its indent. */
+function spotOn(message: string, lineText: string): { from: number; to: number } {
+  const where = explainError(message, [], lineText).where;
+  if (where && where.to > where.from) return { from: where.from, to: where.to };
+  const start = lineText.search(/\S/);
+  return { from: Math.max(0, start), to: lineText.replace(/\s+$/, "").length };
+}
+
+/**
+ * Where an error inside the running app happened, in the app's own files:
+ * the file, the zero based line, the spot on it, the place in words, and a
+ * fix when a name was misspelled and the file has one close to it.
+ */
+export function locateProblem(problem: AppProblem) {
+  const place = placeOf(problem.frames);
+  if (!place.at) return null;
+  // R may write the path differently from how it was opened, as through a
+  // link to the folder, so a file beside the app with the same name is the
+  // same file.
+  const app = getState().shinyApp?.file;
+  const same = `${app ? folderOf(app) : ""}/${baseName(place.at.file)}`;
+  const file = getState().tabs.some((tab) => tab.path === place.at!.file) || !app ? place.at.file : same;
+  const line = place.at.line - 1;
+  const text = editor.getText(file) || "";
+  const lineText = text.split("\n")[line] ?? "";
+  const spot = spotOn(problem.message, lineText);
+  const missing = /object '([^']+)' not found|could not find function "([^"]+)"/.exec(problem.message);
+  const wanted = missing?.[1] ?? missing?.[2];
+  const names = wanted ? [...new Set(tokenize(text).filter((token) => token.kind === "ident" && token.text !== wanted).map((token) => token.text))] : [];
+  const near = wanted ? closestName(wanted, names) : undefined;
+  const fix: ShinyFix | undefined = near && lineText.slice(spot.from, spot.to) === wanted ? { label: `Change to ${near}`, file, line, from: spot.from, to: spot.to, text: near } : undefined;
+  return { file, line, ...spot, words: describePlace(place), place, fix };
+}
+
+/** Underlines where an error inside the running app happened. */
+function markRuntimeProblem(problem: AppProblem) {
+  const found = locateProblem(problem);
+  if (!found || !getState().tabs.some((tab) => tab.path === found.file)) return;
+  const lineText = editor.getText(found.file).split("\n")[found.line] ?? "";
+  editor.markProblem(found.file, found.line, lineText.slice(found.from, found.to), found.from, explainProblem(problem.message).title);
+}
+
+/** Opens a file at a zero based line, with the spot on it selected. */
+export async function goToAppLine(file: string, line: number, from = 0, to = 0) {
+  await openFile(file);
+  const lineText = editor.getText(file).split("\n")[line] ?? "";
+  if (to > from) editor.selectSpan(file, line, lineText.slice(from, to), from);
+  else editor.goToLine(file, line);
+}
+
+/** Makes a fix offered for an app: opens its file, replaces the spot, and
+ * reads the app again. The change is one step that Undo takes back. */
+export async function applyShinyFix(fix: ShinyFix) {
+  await openFile(fix.file);
+  editor.replaceRange(fix.file, fix.line, fix.from, fix.to, fix.text);
+  await checkShinyFile(fix.file);
+}
+
+// The files of an app that has more than one, read together: the UI, the
+// server, and global.R, which both can use.
+const SPLIT_FILES = ["ui.R", "server.R", "global.R"];
+
+/**
+ * Reads a Shiny app's code for likely mistakes and underlines them, for
+ * the file in front and the files beside it that make up the same app.
+ * Files that are not open are read from disk. Anything that is not a
+ * Shiny app clears what was found before.
+ */
+export async function checkShinyFile(path: string | null) {
+  if (!path || !isShinyApp(path, editor.getText(path))) {
+    if (getState().shinyCheck) setState({ shinyCheck: null });
+    return;
+  }
+  const name = baseName(path);
+  const folder = folderOf(path);
+  const paths = SPLIT_FILES.includes(name) ? SPLIT_FILES.map((file) => `${folder}/${file}`) : [path];
+  const files: { file: string; text: string }[] = [];
+  for (const file of paths) {
+    const open = getState().tabs.some((tab) => tab.path === file);
+    const text = open ? editor.getText(file) : await api.readText(file).catch(() => null);
+    if (text !== null && text !== undefined) files.push({ file, text });
+  }
+  const findings: ShinyFinding[] = checkShinyApp(files);
+  setState({ shinyCheck: { file: path, findings } });
+  for (const { file } of files) {
+    editor.setLintMarks(
+      file,
+      findings.filter((finding) => finding.file === file).map((finding) => ({ line: finding.line, from: finding.from, to: finding.to, note: finding.title })),
+    );
+  }
 }
 
 /** Opens the running app in the system's browser. */

@@ -18,6 +18,7 @@ import { isShinyApp, openShare, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
 import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
 import { Canvas, PlotViewer } from "./Canvas";
+import { Composer } from "./Composer";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
 import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
@@ -43,6 +44,7 @@ export function Workspace() {
                 {viewingData && active && <DataViewer key={active} name={active.slice(5)} />}
               </div>
             </div>
+            <Composer />
           </div>
           <Canvas />
         </div>

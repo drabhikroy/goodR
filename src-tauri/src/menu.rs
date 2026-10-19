@@ -170,6 +170,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("packages.install", "Install Packages").build(app)?)
         .item(&MenuItemBuilder::with_id("packages.installMissing", "Install Missing for This File").build(app)?)
         .separator()
+        .item(&MenuItemBuilder::with_id("packages.checkUpdates", "Check for Package Updates").build(app)?)
+        .item(&MenuItemBuilder::with_id("packages.updateAll", "Update All Packages...").build(app)?)
+        .separator()
         .item(&CheckMenuItemBuilder::with_id("packages.auto", "Install Missing Automatically").checked(state.auto_install).build(app)?)
         .build()?;
 

@@ -175,14 +175,15 @@ class RanMarker extends GutterMarker {
 const ranMarker = new RanMarker();
 const refreshMarkers = StateEffect.define<null>();
 
-// Lines worth pointing at: the statement R is running now, and the
-// statement whose result the pointer or focus is on. Each is a range of
+// Lines worth pointing at: the statement R is running now, the statement
+// whose result the pointer or focus is on, and the statement whose output
+// is on the stage, so the script always shows where the stage came from. Each is a range of
 // zero based line numbers, or null. They are short lived, so they are not
 // moved with edits.
-type Marks = { running: [number, number] | null; linked: [number, number] | null };
+type Marks = { running: [number, number] | null; linked: [number, number] | null; staged: [number, number] | null };
 const setMark = StateEffect.define<{ kind: keyof Marks; range: [number, number] | null }>();
 const markField = StateField.define<Marks>({
-  create: () => ({ running: null, linked: null }),
+  create: () => ({ running: null, linked: null, staged: null }),
   update(marks, transaction) {
     let next = marks;
     for (const effect of transaction.effects) if (effect.is(setMark)) next = { ...next, [effect.value.kind]: effect.value.range };
@@ -192,7 +193,7 @@ const markField = StateField.define<Marks>({
     EditorView.decorations.compute([field, "doc"], (state) => {
       const marks = state.field(field);
       const ranges: ReturnType<Decoration["range"]>[] = [];
-      for (const kind of ["linked", "running"] as const) {
+      for (const kind of ["staged", "linked", "running"] as const) {
         const range = marks[kind];
         if (!range) continue;
         const last = Math.min(state.doc.lines, range[1] + 1);
@@ -227,6 +228,28 @@ const problemField = StateField.define<DecorationSet>({
       transaction.changes.iterChangedRanges((fromA, toA) => touched.push([fromA, toA]));
       next = next.update({ filter: (from, to) => !touched.some(([a, b]) => a <= to && b >= from) });
       next = next.map(transaction.changes);
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+// Likely mistakes found by reading the code, such as a Shiny output id
+// that does not match the UI, before anything runs. They are underlined
+// with a dotted line in the warning color, quieter than a real error, and
+// replaced whenever the code is read again.
+const setLints = StateEffect.define<{ from: number; to: number; note: string }[]>();
+const lintField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, transaction) {
+    let next = marks.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (effect.is(setLints)) {
+        next = Decoration.set(
+          effect.value.filter((item) => item.to > item.from).map((item) => Decoration.mark({ class: "cm-lint", attributes: { title: item.note } }).range(item.from, item.to)),
+          true,
+        );
+      }
     }
     return next;
   },
@@ -528,6 +551,7 @@ function extensions(path: string): Extension[] {
     blockField,
     markField,
     problemField,
+    lintField,
     cells,
     // Statements that ran without printing anything get a check in this
     // gutter instead of an empty card, as in the design.
@@ -671,13 +695,38 @@ export function cursor(path: string): { line: number; column: number; selection:
   };
 }
 
-/** Puts the cursor at the start of a line and scrolls it into view. */
-export function goToLine(path: string, line: number) {
+/** Puts the cursor at the start of a line and scrolls it into view. With
+ * `focus` false, keyboard focus stays where it is, as when moving along
+ * the timeline with the arrow keys. */
+export function goToLine(path: string, line: number, focus = true) {
   const state = stateOf(path);
   if (!state) return;
   const target = state.doc.line(Math.min(state.doc.lines, Math.max(1, line + 1)));
   apply(path, { selection: EditorSelection.cursor(target.from), scrollIntoView: true });
-  if (path === shown) view?.focus();
+  if (focus && path === shown) view?.focus();
+}
+
+/** Replaces columns from to to on a zero based line with new text, as a
+ * single change that Undo takes back. */
+export function replaceRange(path: string, line: number, from: number, to: number, text: string) {
+  const state = stateOf(path);
+  if (!state || line >= state.doc.lines) return;
+  const row = state.doc.line(line + 1);
+  apply(path, { changes: { from: row.from + Math.min(from, row.length), to: row.from + Math.min(to, row.length), insert: text } });
+}
+
+/** Underlines likely mistakes in a file, replacing any underlined before.
+ * Lines count from zero; columns past a line's end are cut to it. */
+export function setLintMarks(path: string, items: { line: number; from: number; to: number; note: string }[]) {
+  const state = stateOf(path);
+  if (!state) return;
+  const marks = items
+    .filter((item) => item.line < state.doc.lines)
+    .map((item) => {
+      const row = state.doc.line(item.line + 1);
+      return { from: row.from + Math.min(item.from, row.length), to: row.from + Math.min(item.to, row.length), note: item.note };
+    });
+  apply(path, { effects: setLints.of(marks) });
 }
 
 /** Places a card under a line. */

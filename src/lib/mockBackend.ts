@@ -967,7 +967,19 @@ function mockApp(id: string, file: string, text: string) {
     apps.url = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><title>${title}</title></head><body style="font:16px system-ui;margin:1rem"><h2>${title}</h2><p>A stand-in for the running app.</p></body></html>`)}`;
     sendApp({ kind: "ready", id, url: apps.url });
     const failing = /stop\("([^"]*)"\)/.exec(text);
-    if (failing) setTimeout(() => apps.running === id && sendApp({ kind: "problem", id, message: failing[1] }), 150);
+    if (failing) {
+      // As Shiny does, the error is followed by its stack trace, innermost
+      // first, with the app's own calls marked by file and line.
+      const lines = text.split("\n");
+      const at = lines.findIndex((line) => line.includes(failing[0])) + 1;
+      const output = [...lines.slice(0, at)].reverse().map((line) => /output\$(\w+)\s*<-\s*(render\w+)/.exec(line)).find(Boolean);
+      const trace = ["  171: stop", `  170: ${output?.[2] ?? "renderPlot"} [${file}#${at}]`, "  128: drawPlot", `   83: output$${output?.[1] ?? "plot"}`, "    1: shiny::runApp"];
+      setTimeout(() => {
+        if (apps.running !== id) return;
+        sendApp({ kind: "problem", id, message: failing[1] });
+        for (const line of trace) sendApp({ kind: "line", id, text: line });
+      }, 150);
+    }
   }, 300);
 }
 

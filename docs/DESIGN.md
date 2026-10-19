@@ -437,10 +437,9 @@ Pinning keeps one output on the stage above the current one, since
 comparing two plots, or a plot and the table behind it, is otherwise a
 matter of memory.
 
-The R prompt is a box at the foot of the canvas, the way a message is
-typed at the bottom of a chat, so what it runs takes the stage just
-above it and joins the same timeline as results from the script, rather
-than printing in a separate drawer. The objects in R sit as chips along the canvas's top,
+The R prompt is a box under the script, and what it runs takes the stage
+and joins the same timeline as results from the script, rather than
+printing in a separate drawer. The objects in R sit as chips along the canvas's top,
 always in view without a pane of their own. R help, Packages, History,
 the assistant, and a rendered report or a running app are sheets that
 slide over the canvas from buttons beside the chips and close back to
@@ -534,6 +533,66 @@ Waiting for R after choosing a file was a delay at the exact moment the
 person wanted to begin. When a project then opens, an R that has not run
 anything yet moves into the project folder instead of restarting, so the
 person never sees R start twice.
+
+### The script and the stage, linked both ways
+
+Results are only useful next to the code that made them when the link
+can be followed in either direction without a search. Pressing an output
+in the timeline, or moving along it with the arrow keys, now puts the
+script's cursor on the statement that made it, and clicking a statement
+brings its output to the stage; while it is there, the statement keeps a
+bar down its left edge, so the two read as one (Palmer 1992, common
+region, applied across the two panels through a shared mark). The stage's
+own line label is a link to the same place.
+
+A long script makes many outputs, and a row of thirty previews is no
+easier to search than a scroll of them. The timeline now groups outputs
+under the sections of the script they came from, the same section
+comments the section menu uses, so the row reads as a few named groups.
+Past six outputs, filters narrow it to plots, printed results, or
+problems, each with a count, so finding the one plot or the one failure
+in a long run is one press (Shneiderman 1996: zoom and filter after the
+overview).
+
+The R prompt moved back under the script. It had moved to the foot of
+the canvas with the results, but in use it belongs where the code is
+being written: the eye is already on the left, and the stage still
+shows what the prompt runs.
+
+### Finding what really went wrong in a Shiny app
+
+Errors in Shiny apps are hard to place, and RStudio does little about
+it. Many mistakes give no error at all: an output id spelled one way in
+the UI and another in the server simply never appears, and an input read
+under the wrong name is always NULL. Others fail far from their cause, as
+a reactive used as data rather than data() does, with a message about
+closures. And when code fails inside a render function, Shiny prints
+the name of the function that failed and a stack trace that most people
+do not read, so the line they look at is often not the line that broke.
+
+Two things address this. First, the app's code is read as it is
+written, with no R needed, for the mistakes Shiny never reports at their
+cause: output and input ids that do not match between UI and server,
+with the closest id offered as a fix; reactives used without their
+parentheses; inputs read outside a render function, reactive, or
+observer; render functions that cannot fill the output they are paired
+with; and ids used twice. Each is underlined where it is, quieter than a
+real error, and listed above the script with Go to line and a fix where
+one is clear. An app split into ui.R and server.R is read as one. The
+reader stays quiet about apps built from modules or ids made with
+paste(), where it cannot be sure. Catching problems where they are made,
+rather than when their effects appear, is what makes them cheap to fix
+(Becker et al. 2019 on error messages that point at the cause).
+
+Second, when something fails inside a running app, the stack trace Shiny
+prints after the error is read for the place. Shiny marks each call in
+the app's own files with its file and line; the innermost one is where
+the error happened, the next is the render call or reactive that led
+there, and the frames name the output being made. The App sheet says
+all of that in one sentence, such as line 9 of app.R, in helper(),
+called from renderPlot on line 17, while drawing the plot output,
+underlines the spot, goes there in one press, and offers the closest
+name in the file when the error is a name that was not found.
 
 ### Help, a tour, and examples
 

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { dismissMissing, goToLine, installPackages, newFile, restartR } from "../lib/app";
 import * as editor from "../lib/editor";
+import { applyShinyFix, goToAppLine } from "../lib/shiny";
 import { getState, useStore } from "../lib/store";
 import { ChevronIcon, TriangleIcon, WarnIcon } from "./Icons";
 import { OutputCard } from "./OutputCard";
@@ -24,6 +25,7 @@ export function EditorPane() {
     <main className="editor-pane" aria-label="Editor">
       <RStatusBanner />
       <PackageBanner />
+      <ShinyBanner />
       <div className={`editor-area layout-${layout}`}>
         <div className="editor-host-wrap">
           <EditorHost />
@@ -137,6 +139,58 @@ function RStatusBanner() {
       <button type="button" className="button primary" onClick={restartR}>
         Restart R
       </button>
+    </div>
+  );
+}
+
+/**
+ * Likely mistakes in the Shiny app in front, read from its code as it is
+ * written: each one at its line, in a sentence, with Go to line and a fix
+ * where one is clear. It folds to its count, and opens by itself when a
+ * new kind of problem appears.
+ */
+function ShinyBanner() {
+  const check = useStore((state) => state.shinyCheck);
+  const active = useStore((state) => state.active);
+  const [open, setOpen] = useState(true);
+  const findings = check && active && (check.file === active || check.findings.some((item) => item.file === active)) ? check.findings : [];
+  if (!findings.length) return null;
+  const several = new Set(findings.map((item) => item.file)).size > 1;
+  return (
+    <div className="banner tone-warn shiny-check" role="region" aria-label="Likely problems in this app">
+      <WarnIcon size={16} />
+      <div className="banner-text">
+        <button type="button" className="shiny-check-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <strong>{findings.length === 1 ? "1 likely problem in this app" : `${findings.length} likely problems in this app`}</strong>
+          <span className="muted"> found by reading the code, before it runs</span>
+          <ChevronIcon size={12} open={open} />
+        </button>
+        {open && (
+          <ul className="shiny-check-list">
+            {findings.map((item) => (
+              <li key={`${item.file}:${item.line}:${item.from}:${item.title}`}>
+                <p className="shiny-check-title">
+                  <span className="shiny-check-line">
+                    {several ? `${item.file.split(/[\\/]/).pop()}, line ${item.line + 1}` : `Line ${item.line + 1}`}
+                  </span>{" "}
+                  {item.title}
+                </p>
+                <p className="shiny-check-detail">{item.detail}</p>
+                <div className="button-row">
+                  <button type="button" className="button small" onClick={() => goToAppLine(item.file, item.line, item.from, item.to)}>
+                    Go to line {item.line + 1}
+                  </button>
+                  {item.fix && (
+                    <button type="button" className="button small primary" onClick={() => applyShinyFix(item.fix!)}>
+                      {item.fix.label}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

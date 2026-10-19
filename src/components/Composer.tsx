@@ -1,9 +1,9 @@
-// The R prompt at the foot of the canvas: one box to type R straight
-// into, the way a message is typed at the bottom of a chat. What it runs
-// lands in the canvas above it, in the same feed as results from the
-// script, so there is one place to look for everything R has said. It
-// replaces the console drawer of earlier versions, whose record and input
-// sat apart from the plots and results they belonged with.
+// The R prompt under the script: one box to type R straight into, on the
+// same side as the script, where the eye already is while writing R. What
+// it runs takes the stage on the right and joins its timeline, beside the
+// results from the script, so there is one place to look for everything R
+// has said. It replaces the console drawer of earlier versions, whose
+// record sat apart from the plots and results it belonged with.
 //
 // The box is a small code editor, so typed R is colored as in the script,
 // brackets match, and Tab completes names. Return runs the input when it

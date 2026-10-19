@@ -12,8 +12,8 @@
 import { useState } from "react";
 import { baseName } from "../lib/app";
 import * as editor from "../lib/editor";
-import { clearProblems, explainApp, explainProblem, goToSpot, openAppInBrowser, openShare, reloadApp, runApp, runAppAction, stopApp } from "../lib/shiny";
-import { useStore, type ShinyAppState } from "../lib/store";
+import { applyShinyFix, clearProblems, explainApp, explainProblem, goToAppLine, goToSpot, locateProblem, openAppInBrowser, openShare, reloadApp, runApp, runAppAction, stopApp } from "../lib/shiny";
+import { useStore, type AppProblem, type ShinyAppState } from "../lib/store";
 import { AppWindowIcon, RestartIcon, StopIcon, TriangleIcon } from "./Icons";
 
 export function AppPane() {
@@ -107,11 +107,18 @@ function Running({ run }: { run: ShinyAppState }) {
   );
 }
 
-/** Errors inside the running app: the latest explained, the rest counted. */
-function Problems({ problems }: { problems: string[] }) {
+/**
+ * Errors inside the running app: the latest explained, the rest counted.
+ * The explanation says where the error really happened, read from the
+ * stack trace Shiny prints, with the line, the function it was in, the
+ * call in the app's code that led there, and the output being made, and
+ * a button to go straight there.
+ */
+function Problems({ problems }: { problems: AppProblem[] }) {
   const [showOriginal, setShowOriginal] = useState(false);
   const latest = problems[problems.length - 1];
-  const explained = explainProblem(latest);
+  const explained = explainProblem(latest.message);
+  const found = locateProblem(latest);
   const more = problems.length - 1;
   return (
     <div className="output-error app-problems" role="group" aria-label="Errors inside the app">
@@ -119,9 +126,24 @@ function Problems({ problems }: { problems: string[] }) {
         <TriangleIcon size={14} /> {more > 0 ? `The app hit ${problems.length} errors. The latest:` : "The app hit an error"}
       </p>
       <p className="error-title">{explained.title}</p>
+      {found && (
+        <p className="app-problem-where">
+          <strong>Where:</strong> {found.words}.
+        </p>
+      )}
       <p>{explained.detail}</p>
       <p className="muted">The app is still running. The part that failed shows an error in its place until the code is fixed and saved.</p>
       <div className="button-row">
+        {found && (
+          <button type="button" className="button primary" onClick={() => goToAppLine(found.file, found.line, found.from, found.to)}>
+            Go to line {found.line + 1}
+          </button>
+        )}
+        {found?.fix && (
+          <button type="button" className="button" onClick={() => applyShinyFix(found.fix!)}>
+            {found.fix.label}
+          </button>
+        )}
         <button type="button" className="button quiet" aria-expanded={showOriginal} onClick={() => setShowOriginal(!showOriginal)}>
           {showOriginal ? "Hide the R message" : "Show the R message"}
         </button>
@@ -129,7 +151,11 @@ function Problems({ problems }: { problems: string[] }) {
           Dismiss
         </button>
       </div>
-      {showOriginal && <pre className="output-text error-original">{problems.join("\n")}</pre>}
+      {showOriginal && (
+        <pre className="output-text error-original">
+          {problems.map((problem) => [problem.message, ...problem.frames.map((frame) => `  ${frame.call}${frame.file ? ` [${frame.file}#${frame.line}]` : ""}`)].join("\n")).join("\n\n")}
+        </pre>
+      )}
     </div>
   );
 }

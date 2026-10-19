@@ -43,16 +43,21 @@ to download Ollama and the models you choose.
   pointing at it lights the line up
 - **A timeline of everything, and pins to compare.** Under the stage, a
   timeline holds every output of the session as a small preview, oldest
-  on the left, one press or arrow key each. Pin an output to keep it on
+  on the left, grouped under the sections of your script, one press or
+  arrow key each. Pressing one puts the script's cursor on the line that
+  made it, and clicking a line brings its output to the stage, with a bar
+  down the line's edge while it is there. Past a handful of outputs,
+  filters narrow the timeline to plots, printed results, or problems.
+  Pin an output to keep it on
   the stage above the current one, to compare two plots, or a plot and
   the table behind it. Full size shows a plot over the window, and Export
   sits on the plot itself. Statements that print nothing, such as an
   assignment, get a small check in the gutter instead. A line that adds
   to a plot, such as `abline()` or `legend()`, redraws that plot in place
-- **Type R at the foot of the canvas.** The R prompt is a box at the
-  bottom of the canvas, the way a message is typed at the bottom of a
-  chat. What it runs takes the stage and joins the timeline, beside
-  results from the script.
+- **Type R under the script.** The R prompt is a box under the script,
+  on the same side, where the eye already is while writing R. What it
+  runs takes the stage and joins the timeline, beside results from the
+  script.
   It colors R as the script does, completes names with Tab, continues
   unfinished statements, walks back through what you typed with Up, and
   answers `readline()` prompts
@@ -144,8 +149,19 @@ to download Ollama and the models you choose.
   app and it reloads there by itself. An app that will not start is
   explained in the same plain words as any error, with the failing line
   marked in your script. An error inside a running app, such as a plot
-  that fails, is explained above the app without stopping it. Open in
+  that fails, is explained above the app without stopping it, at the
+  line where it really happened, read from Shiny's stack trace: the line,
+  the function it was in, the render call that led there, and the output
+  being made, with Go to line and a fix for a misspelled name. Open in
   browser gives the app a full window
+- **Shiny mistakes found before they run.** As you write an app, its
+  code is read for the mistakes Shiny never points at: an output or
+  input id spelled differently in the UI and the server, a reactive used
+  as `data` instead of `data()`, an input read outside a render function
+  or reactive, a render function that does not suit its output, and an
+  id used twice. Each is underlined at its line and listed above the
+  script with Go to line and a one press fix where the fix is clear. An
+  app split into ui.R and server.R is read as one
 - **Share an app as a web page.** Share as a web page, from the arrow
   beside Run app, makes a folder holding a page that runs the app in any
   browser, R included, so whoever opens it needs nothing installed. It is
@@ -194,7 +210,9 @@ to download Ollama and the models you choose.
   Choose a column for its details, sort by it, or plot it in one click.
   Rows load a hundred at a time, so large data stays quick
 - **Packages and history.** The Packages sheet lists what is installed and
-  attaches a package with a checkbox. The History sheet lists what was
+  attaches a package with a checkbox. Check for updates lists the
+  packages with newer versions on CRAN, and Update all updates them, with
+  the progress on the stage. The History sheet lists what was
   typed at the prompt and sends any of it back to the prompt or into the
   script
 - **Plots exported properly.** Export a plot for a slide, a document, or a
@@ -229,8 +247,16 @@ Below them, the stage shows the bar chart from lines 15 to 16 filling the
 space, with Pin, Full size, and Export. Under the stage, the timeline
 previews every output: the table from line 9, the confidence intervals
 from line 13, the chart, and line 19, which did not run because the
-package gt is not installed. The R prompt is a box at the foot of the
-canvas](docs/images/workspace-dark.png)
+package gt is not installed. The R prompt is a box under the script.
+Lines 15 and 16 carry a bar down their left edge, marking them as the
+source of what is on the stage](docs/images/workspace-dark.png)
+
+![A Shiny app in dark mode with three likely problems found by reading
+its code, listed above the script in a warning band. The first says that
+output$mas on line 11 has no place in the UI, which has mass instead, with
+Go to line 11 and Change to mass buttons. The second says that sizes on
+line 12 is a reactive, so it is read as sizes(). In the script, mas,
+sizes, and bin are underlined with dotted lines](docs/images/shiny-check-dark.png)
 
 ![The Code text section of Settings. A sample of R at the top shows the
 chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,

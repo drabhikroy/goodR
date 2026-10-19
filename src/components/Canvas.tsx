@@ -12,8 +12,10 @@
 // report or a running app now slide over the canvas as sheets, opened from
 // the buttons on its top bar, and close back to it.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  activateTab,
+  checkPackageUpdates,
   clearConsole,
   clearWorkspace,
   helpBack,
@@ -28,6 +30,7 @@ import {
   showPanel,
   showOnStage,
   showPlot,
+  updateAllPackages,
   updateSettings,
   viewData,
   viewPlot,
@@ -35,13 +38,13 @@ import {
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { cleanHelp } from "../lib/helpHtml";
-import { useStore, type ConsoleEntry, type Panel } from "../lib/store";
+import { getState, useStore, type Block, type ConsoleEntry, type Panel } from "../lib/store";
 import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
 import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
-import { Composer, HistoryList } from "./Composer";
+import { HistoryList } from "./Composer";
 import { DataViewer } from "./DataViewer";
 import { OutputCard, PlotFigure } from "./OutputCard";
 import { ReportPane } from "./ReportPane";
@@ -60,7 +63,7 @@ const REPORT: Sheet = { id: "report", name: "Report", Icon: ReportIcon };
 const APP: Sheet = { id: "app", name: "App", Icon: AppWindowIcon };
 const ASSISTANT: Sheet = { id: "assistant", name: "Assistant", Icon: SparkIcon };
 
-/** The canvas, when it is shown: its bar, its feed or a sheet, and the prompt. */
+/** The canvas, when it is shown: its bar, and its stage or a sheet. */
 export function Canvas() {
   const open = useStore((state) => state.ui.inspector);
   const width = useStore((state) => state.settings.inspectorWidth);
@@ -107,7 +110,6 @@ export function Canvas() {
       ) : (
         <StageArea />
       )}
-      {sheet?.id !== "assistant" && <Composer />}
     </aside>
   );
 }
@@ -255,6 +257,19 @@ function useOutputs(): Group[] {
   });
 }
 
+/** Puts the script's cursor on the statement that made an output, opening
+ * its file first when another is in front. Keyboard focus moves to the
+ * script only when asked, so moving along the timeline keeps it there. */
+function revealSource(key: string, focus: boolean) {
+  if (!key.startsWith("b:")) return;
+  const blockId = key.slice(2);
+  const block = getState().blocks[blockId];
+  if (!block) return;
+  if (getState().active !== block.file) activateTab(block.file);
+  const to = editor.blockLines(block.file).get(blockId) ?? block.toLine;
+  editor.goToLine(block.file, to - (block.toLine - block.fromLine), focus);
+}
+
 /** The data frame a statement shows when the statement is just its name,
  * such as `mass_by_species`, which the stage then shows as a table. */
 function useBareFrame(blockId: string) {
@@ -303,6 +318,18 @@ function StageArea() {
     // Only the cursor and the file in front decide this.
   }, [cursorLine, active]);
 
+  // The statement whose output is on the stage keeps a bar down its left
+  // edge in the script, so the two are always seen as one.
+  const staged = current?.type === "block" ? blocks[current.blockId] : undefined;
+  const stagedLine = staged && current?.type === "block" ? (editor.blockLines(staged.file).get(current.blockId) ?? staged.toLine) : -1;
+  useEffect(() => {
+    if (!staged) {
+      if (active) editor.markLines(active, "staged", null);
+      return;
+    }
+    editor.markLines(staged.file, "staged", [stagedLine - (staged.toLine - staged.fromLine), stagedLine]);
+  }, [staged?.id, staged?.file, stagedLine, active]);
+
   // New plots are rendered at the stage's own size and shape, so they
   // arrive filling it, sharp, with text in proportion.
   const body = useRef<HTMLDivElement>(null);
@@ -321,7 +348,7 @@ function StageArea() {
             <StageArt />
             <p className="feed-empty-title">Your plots and results appear here</p>
             <p className="muted">
-              Run a line with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Each plot, table, and printed result fills this space as it arrives, and every one stays in the timeline underneath.
+              Run a line with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box under the script. Each plot, table, and printed result fills this space as it arrives, and every one stays in the timeline underneath.
             </p>
           </div>
         )}
@@ -363,7 +390,17 @@ function StagePane({ group, pinned }: { group: Group; pinned: boolean }) {
   return (
     <div className={`stage-pane ${pinned ? "is-pinned" : ""}`} aria-label={pinned ? "Pinned output" : "Output"} role="group">
       <header className="stage-head">
-        <span className="stage-title">{pinned ? "Pinned: " : ""}<OutputLabel group={group} /></span>
+        {group.type === "block" ? (
+          <button type="button" className="stage-title is-link" title="Go to this line in the script" onClick={() => revealSource(key, true)}>
+            {pinned ? "Pinned: " : ""}
+            <OutputLabel group={group} />
+          </button>
+        ) : (
+          <span className="stage-title">
+            {pinned ? "Pinned: " : ""}
+            <OutputLabel group={group} />
+          </span>
+        )}
         <button type="button" className="button small quiet push-end" aria-pressed={pin === key} onClick={() => pinOnStage(pin === key ? null : key)}>
           <PinIcon size={14} /> {pin === key ? "Unpin" : "Pin"}
         </button>
@@ -421,54 +458,135 @@ function OutputLabel({ group }: { group: Group }) {
   return <>{span ? `Lines ${to - span + 1} to ${to + 1}` : `Line ${to + 1}`}</>;
 }
 
-/** Every output of the session as a small preview, oldest on the left. It
- * is a list box, so the arrow keys move along it and Home and End jump to
- * either end. */
+type Kind = "plots" | "printed" | "problems";
+type Filter = "all" | Kind;
+
+/** What an output mostly is, for the timeline's filters. */
+function kindOf(group: Group, blocks: Record<string, Block>): Kind {
+  if (group.type === "block") {
+    const block = blocks[group.blockId];
+    if (block?.items.some((item) => item.type === "plot")) return "plots";
+    if (block && (block.status === "error" || block.status === "skipped" || block.status === "stopped")) return "problems";
+    return "printed";
+  }
+  if (group.type === "typed") {
+    if (group.out.some((entry) => entry.kind === "plot")) return "plots";
+    if (group.out.some((entry) => entry.kind === "error")) return "problems";
+  }
+  return "printed";
+}
+
+const FILTERS: { id: Filter; name: string }[] = [
+  { id: "all", name: "All" },
+  { id: "plots", name: "Plots" },
+  { id: "printed", name: "Printed" },
+  { id: "problems", name: "Problems" },
+];
+
+// A long script makes many outputs, so past this many the timeline offers
+// filters. Below it they would only be clutter.
+const FILTER_FROM = 6;
+
+/**
+ * Every output of the session as a small preview, oldest on the left,
+ * divided by the sections of the script they came from, so a long script
+ * reads as a few named groups rather than one long row. Filters narrow it
+ * to plots, printed results, or problems. It is a list box, so the arrow
+ * keys move along it and Home and End jump to either end.
+ */
 function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: string | null; pinned: string | null }) {
   const list = useRef<HTMLDivElement>(null);
+  const blocks = useStore((state) => state.blocks);
+  const outline = useStore((state) => state.outline);
+  const active = useStore((state) => state.active);
+  const [filter, setFilter] = useState<Filter>("all");
+  const counts = { all: outputs.length, plots: 0, printed: 0, problems: 0 } as Record<Filter, number>;
+  for (const group of outputs) counts[kindOf(group, blocks)] += 1;
+  const shown = filter === "all" ? outputs : outputs.filter((group) => kindOf(group, blocks) === filter);
   // The one on the stage is kept in view as outputs are added.
   useEffect(() => {
     list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current, outputs.length]);
+  }, [current, outputs.length, filter]);
   if (!outputs.length) return null;
+
+  /** The section of the script an output came from, or its file's name. */
+  function sectionOf(group: Group): string {
+    if (group.type !== "block") return "Typed at the prompt";
+    const block = blocks[group.blockId];
+    if (!block) return "";
+    if (block.file !== active) return block.file.split(/[\\/]/).pop() ?? "";
+    const line = editor.blockLines(block.file).get(group.blockId) ?? block.toLine;
+    return [...outline].reverse().find((item) => item.line <= line)?.label ?? "Top of the script";
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const index = outputs.findIndex((group) => keyOf(group) === current);
+    const index = shown.findIndex((group) => keyOf(group) === current);
     let next = index;
-    if (event.key === "ArrowRight") next = Math.min(outputs.length - 1, index + 1);
+    if (event.key === "ArrowRight") next = Math.min(shown.length - 1, index + 1);
     else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
     else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = outputs.length - 1;
+    else if (event.key === "End") next = shown.length - 1;
     else return;
     event.preventDefault();
-    showOnStage(keyOf(outputs[next]));
+    if (!shown[next]) return;
+    showOnStage(keyOf(shown[next]));
+    revealSource(keyOf(shown[next]), false);
     setTimeout(() => list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.focus(), 0);
   }
+  let lastSection = "";
   return (
     <div className="timeline">
-      <div className="timeline-list" role="listbox" aria-label="Outputs" aria-orientation="horizontal" ref={list} onKeyDown={onKeyDown}>
-        {outputs.map((group) => {
-          const key = keyOf(group);
-          const selected = key === current;
-          return (
-            <div
-              key={key}
-              role="option"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              className={`timeline-item ${selected ? "is-current" : ""} ${key === pinned ? "is-pinned" : ""}`}
-              onClick={() => showOnStage(key)}
-            >
-              <Thumb group={group} />
-              <span className="timeline-label">
-                <OutputLabel group={group} />
-              </span>
-            </div>
-          );
-        })}
+      {outputs.length > FILTER_FROM && (
+        <div className="timeline-filters" role="radiogroup" aria-label="Show in the timeline">
+          {FILTERS.map((item) => (
+            <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} className={`timeline-filter ${filter === item.id ? "is-on" : ""}`} disabled={item.id !== "all" && !counts[item.id]} onClick={() => setFilter(item.id)}>
+              {item.name} <span className="timeline-count">{counts[item.id]}</span>
+            </button>
+          ))}
+          <button type="button" className="button small quiet timeline-clear" onClick={clearConsole}>
+            Clear
+          </button>
+        </div>
+      )}
+      <div className="timeline-row">
+        <div className="timeline-list" role="listbox" aria-label="Outputs" aria-orientation="horizontal" ref={list} onKeyDown={onKeyDown}>
+          {shown.map((group) => {
+            const key = keyOf(group);
+            const selected = key === current;
+            const section = sectionOf(group);
+            const divider = section !== lastSection;
+            lastSection = section;
+            return (
+              <Fragment key={key}>
+                {divider && (
+                  <span className="timeline-section" aria-hidden="true" title={section}>
+                    {section}
+                  </span>
+                )}
+                <div
+                  role="option"
+                  aria-selected={selected}
+                  aria-description={section}
+                  tabIndex={selected ? 0 : -1}
+                  className={`timeline-item ${selected ? "is-current" : ""} ${key === pinned ? "is-pinned" : ""}`}
+                  onClick={() => (showOnStage(key), revealSource(key, false))}
+                >
+                  <Thumb group={group} />
+                  <span className="timeline-label">
+                    <OutputLabel group={group} />
+                  </span>
+                </div>
+              </Fragment>
+            );
+          })}
+          {!shown.length && <span className="muted timeline-none">Nothing of this kind yet</span>}
+        </div>
+        {outputs.length <= FILTER_FROM && (
+          <button type="button" className="button small quiet timeline-clear" onClick={clearConsole}>
+            Clear
+          </button>
+        )}
       </div>
-      <button type="button" className="button small quiet timeline-clear" onClick={clearConsole}>
-        Clear
-      </button>
     </div>
   );
 }
@@ -672,6 +790,16 @@ function PackagesPane() {
         </label>
         <button type="button" className="button small" onClick={() => openDialog("install")}>
           <PlusIcon size={14} /> Install
+        </button>
+      </div>
+      {/* Keeping packages current: see what has a newer version, or
+          update them all at once, with progress on the stage. */}
+      <div className="pane-toolbar">
+        <button type="button" className="button small quiet" onClick={checkPackageUpdates}>
+          Check for updates
+        </button>
+        <button type="button" className="button small quiet" onClick={updateAllPackages}>
+          Update all
         </button>
       </div>
       {packages === null && <p className="muted pane-empty">Reading the installed packages from R</p>}

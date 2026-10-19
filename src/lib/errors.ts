@@ -290,6 +290,16 @@ const RULES: Rule[] = [
       fix: { kind: "install", name, label: `Install ${name}` },
     }),
   },
+  // Shiny: an input read where its changes cannot be followed.
+  {
+    // Shiny writes "Can" and "t" with either a straight or a curly quote.
+    test: /Can.t access reactive value '([^']+)' outside of reactive consumer/,
+    make: ([, name]) => ({
+      title: `input$${name} was read outside a reactive`,
+      detail: `Inputs change while the app runs, so they can only be read inside code that reruns when they do: a render function such as renderPlot, a reactive(), or an observe(). This one was read in the server function itself, which runs only once.`,
+      hint: `Move the line that reads input$${name} into the render function or reactive that needs it.`,
+    }),
+  },
   {
     test: /could not find function "([^"]+)"/,
     make: ([, name], { code }) => ({

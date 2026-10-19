@@ -66,6 +66,8 @@ export const COMMANDS: Command[] = [
   { id: "view.zoomIn", title: "Larger text", section: "View", keys: "⌘=", combo: "Mod+=" },
   { id: "view.zoomOut", title: "Smaller text", section: "View", keys: "⌘−", combo: "Mod+-" },
   { id: "packages.install", title: "Install packages", section: "Packages" },
+  { id: "packages.checkUpdates", title: "Check for package updates", section: "Packages" },
+  { id: "packages.updateAll", title: "Update all packages", section: "Packages" },
   { id: "packages.installMissing", title: "Install missing packages for this file", section: "Packages" },
   { id: "packages.auto", title: "Install missing packages automatically", section: "Packages" },
   { id: "focus.editor", title: "Move to the editor", section: "Window", keys: "⌃1", combo: "Ctrl+1" },

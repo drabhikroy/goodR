@@ -1364,8 +1364,22 @@ kbd.on-accent {
   font-weight: 700;
 }
 
+/* A likely mistake found by reading the code: a dotted underline in the
+   warning color, quieter than the wavy one for an error that happened. */
+.editor-host .cm-lint {
+  text-decoration: underline dotted var(--warn);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
 .editor-host .cm-line.cm-line-linked {
   background: var(--accent-soft);
+}
+
+/* The statement whose output is on the stage: a bar down its left edge,
+   so the script shows where the stage came from without covering code. */
+.editor-host .cm-line.cm-line-staged {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .cm-output-block {
@@ -2056,11 +2070,98 @@ body.is-resizing-columns * {
 .timeline {
   flex: none;
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.6rem 0.45rem 0.8rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.35rem 0.6rem 0.45rem 0.8rem;
   border-top: 1px solid var(--border);
   background: var(--panel);
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Filters for a long timeline, as small toggles with their counts. */
+.timeline-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.timeline-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--target);
+  padding: 0 0.65rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.timeline-filter:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.timeline-filter.is-on {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.timeline-filter:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.timeline-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+}
+
+.timeline-filters .timeline-clear {
+  margin-left: auto;
+}
+
+/* A section's name before its first output, set vertically so it takes
+   little room in the row. */
+.timeline-section {
+  flex: none;
+  align-self: stretch;
+  max-height: 5rem;
+  padding: 0.2rem 0.1rem;
+  /* The turn below flips the edge, so this border shows on the left. */
+  border-right: 2px solid var(--border-strong);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-none {
+  padding: 1rem 0.5rem;
+  font-size: 0.86rem;
+}
+
+.stage-title.is-link {
+  min-height: var(--target);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .timeline-list {
@@ -2226,11 +2327,15 @@ body.is-resizing-columns * {
 }
 
 /* The R prompt at the canvas's foot, a box like a message field. */
+/* The prompt sits under the script, where the eye already is when
+   writing R, as a panel of its own on the backdrop. */
 .composer {
   flex: none;
-  padding: 0.6rem 0.8rem 0.5rem;
-  border-top: 1px solid var(--border);
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.7rem 0.45rem;
+  border-radius: 14px;
   background: var(--panel);
+  box-shadow: 0 0 0 1px var(--panel-edge);
 }
 
 .composer .console-input {
@@ -5088,4 +5193,57 @@ legend {
 /* Held still, the picture of the stage following the cursor shows the plot. */
 [data-motion="reduce"] .vignette .swap-b {
   opacity: 0;
+}
+
+/* Likely problems in a Shiny app, above its code. The list scrolls when
+   it is long, so the script always keeps most of the room. */
+.shiny-check {
+  align-items: flex-start;
+}
+
+.shiny-check-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--target);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shiny-check-list {
+  max-height: 14rem;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.shiny-check-list li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.shiny-check-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.shiny-check-line {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.shiny-check-detail {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.app-problem-where {
+  margin: 0.2rem 0;
 }

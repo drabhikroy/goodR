@@ -7,6 +7,8 @@
 
 import { useSyncExternalStore } from "react";
 import type { GuideTarget } from "./guide";
+import type { ShinyFinding } from "./shinyCheck";
+import type { Frame } from "./shinyTrace";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
@@ -96,6 +98,10 @@ export type ReportState = {
 
 /** The latest Shiny app run: which file, where it answers, what it printed,
  * the errors inside it while it ran, and why it stopped. */
+/** An error inside a running app: R's message, and the stack trace lines
+ * Shiny printed after it, which say where it really happened. */
+export type AppProblem = { message: string; frames: Frame[]; complete: boolean };
+
 export type ShinyAppState = {
   id: string;
   file: string;
@@ -103,7 +109,7 @@ export type ShinyAppState = {
   url: string | null;
   log: string[];
   /** Errors inside the running app, newest last. The app keeps running. */
-  problems: string[];
+  problems: AppProblem[];
   failure: AppFailure | null;
   /** Changes when the person asks for a fresh load of the page. */
   reloads: number;
@@ -222,6 +228,8 @@ export type State = {
   report: ReportState | null;
   /** The latest Shiny app, running or not, or null before the first. */
   shinyApp: ShinyAppState | null;
+  /** Likely mistakes in the Shiny app in front, read from its code. */
+  shinyCheck: { file: string; findings: ShinyFinding[] } | null;
   /** Exporting an app as a web page, while the Share dialog is open. */
   share: ShareState | null;
   /** Every R session's own record, by key. The active session's record is
@@ -311,6 +319,7 @@ const initial: State = {
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
   report: null,
   shinyApp: null,
+  shinyCheck: null,
   share: null,
   sessions: {},
   activeSession: SCRATCH,

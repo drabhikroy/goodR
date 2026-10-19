@@ -490,8 +490,7 @@ test("the canvas never grows wider than the window allows, even at a size rememb
   // The window narrows, as it would on a smaller screen or a resize, with
   // no further change to the remembered width.
   await page.setViewportSize({ width: 760, height: 900 });
-  const narrow = await page.locator(".canvas").boundingBox();
-  expect(narrow?.width ?? 0).toBeLessThan((wide?.width ?? 0) - 100);
+  await expect.poll(async () => (await page.locator(".canvas").boundingBox())?.width ?? 0).toBeLessThan((wide?.width ?? 0) - 100);
 });
 
 test("a plot exports at a chosen size and format, redrawn by R", async ({ page }) => {
@@ -844,4 +843,51 @@ test("the search in the title bar looks names up in R help", async ({ page }) =>
   await page.getByRole("option", { name: /Look up sd in R help/ }).click();
   await expect(page.getByRole("button", { name: "R help" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("article").getByRole("heading", { name: "Standard Deviation" })).toBeVisible();
+});
+
+test("pressing an output in the timeline puts the cursor on its line, and the line shows where the stage came from", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "1 + 1\nplot(1:10)\n2 * 3\n");
+  await page.keyboard.press("Shift+Control+Enter");
+  await expect(feed(page)).toContainText("[1] 6");
+  await expect(page.locator(".editor-host .cm-line-staged")).toHaveText("2 * 3");
+  await timeline(page).getByRole("option").filter({ hasText: "Line 2" }).click();
+  await expect(page.locator(".editor-host .cm-activeLine")).toHaveText("plot(1:10)");
+  await expect(page.locator(".editor-host .cm-line-staged")).toHaveText("plot(1:10)");
+  // The stage's own line link goes there too.
+  await timeline(page).getByRole("option").filter({ hasText: "Line 1" }).click();
+  await feed(page).getByRole("button", { name: "Line 1", exact: true }).click();
+  await expect(page.locator(".editor-host .cm-activeLine")).toHaveText("1 + 1");
+});
+
+test("a long run's outputs can be filtered, and are grouped by section", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "# Numbers ----\n1 + 1\n2 + 2\n3 + 3\n# Pictures ----\nplot(1:3)\nplot(1:4)\nstop('no')\n4 + 4\n");
+  await page.keyboard.press("Shift+Control+Enter");
+  const filters = page.getByRole("radiogroup", { name: "Show in the timeline" });
+  await expect(filters).toBeVisible();
+  await expect(filters.getByRole("radio", { name: /Plots 2/ })).toBeVisible();
+  await filters.getByRole("radio", { name: /Plots/ }).click();
+  await expect(timeline(page).getByRole("option")).toHaveCount(2);
+  await filters.getByRole("radio", { name: /Problems/ }).click();
+  await expect(timeline(page).getByRole("option")).toHaveCount(2);
+  await filters.getByRole("radio", { name: /All/ }).click();
+  await expect(page.locator(".timeline-section")).toHaveText(["Numbers", "Pictures"]);
+});
+
+test("the R prompt sits under the script", async ({ page }) => {
+  await openExample(page);
+  const prompt = await page.locator(".composer").boundingBox();
+  const script = await page.locator(".sheet").boundingBox();
+  const canvas = await page.locator(".canvas").boundingBox();
+  expect(prompt!.x).toBeLessThan(canvas!.x);
+  expect(prompt!.y).toBeGreaterThan(script!.y + script!.height - 1);
+});
+
+test("package updates are checked and applied at the prompt", async ({ page }) => {
+  await openExample(page);
+  await page.getByRole("button", { name: "Packages", exact: true }).click();
+  await page.getByRole("button", { name: "Check for updates" }).click();
+  await expect(page.getByRole("button", { name: "Packages", exact: true })).toHaveAttribute("aria-pressed", "false");
+  expect(await appState<string[]>(page, "state.history")).toContainEqual(expect.stringContaining("old.packages(available = available)"));
 });

@@ -124,8 +124,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Type R at the bottom",
-    body: () => "The box at the foot of the canvas runs anything you type when you press Return, and its output takes the stage like any other. Up brings back what you typed before, and ?mean opens the help for mean.",
+    title: "Type R under the script",
+    body: () => "The box under the script runs anything you type when you press Return, and its output takes the stage like any other. Up brings back what you typed before, and ?mean opens the help for mean.",
     target: "prompt",
     art: (
       <>

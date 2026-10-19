@@ -7,7 +7,7 @@
 
 import { assistOnCode, initAssistant, openAssistantSetup } from "./assistant";
 import { initReports, renderReport, stopRender } from "./report";
-import { initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
+import { checkShinyFile, initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
 import { backend, type Backend } from "./backend";
 import * as editor from "./editor";
 import { describeProblem, explainError, type Explained } from "./errors";
@@ -938,6 +938,7 @@ export function activateTab(path: string) {
   api.setTitle(tab ? `${tab.name}, R: What Is It Good For?` : "R: What Is It Good For?").catch(() => {});
   updateOutline(path);
   checkPackages(path);
+  checkShinyFile(path);
   rememberTabs();
 }
 
@@ -1072,6 +1073,7 @@ function onDocumentChanged(path: string) {
   changeTimer = setTimeout(() => {
     updateOutline(path);
     checkPackages(path);
+    checkShinyFile(path);
   }, 1200);
   if (getState().live) {
     clearTimeout(liveTimer);
@@ -2030,6 +2032,33 @@ export function installPackages(names: string[]) {
   enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
 }
 
+// When R has no package source chosen yet, the update functions would stop
+// to ask for a mirror, so the cloud mirror RStudio also uses is set first.
+// A source the person chose themselves is left alone.
+const CRAN_SETUP = `if (identical(unname(getOption("repos")["CRAN"]), "@CRAN@")) options(repos = c(CRAN = "https://cloud.r-project.org"))`;
+
+/** Lists the installed packages with a newer version available, as a
+ * small table on the stage, or says that every one is up to date. */
+export function checkPackageUpdates() {
+  showPanel("canvas");
+  runInConsole(
+    `${CRAN_SETUP}\nlocal({\n  available <- suppressWarnings(tryCatch(available.packages(), error = function(e) NULL))\n  if (is.null(available) || nrow(available) == 0) return(cat("CRAN could not be reached to check for updates. Check the internet connection and try again.\\n"))\n  old <- old.packages(available = available)\n  if (is.null(old)) cat("Every installed package is up to date.\\n") else {\n    cat(nrow(old), "packages have newer versions. Update them with Packages, Update All.\\n")\n    print(data.frame(Installed = old[, "Installed"], Available = old[, "ReposVer"]), right = FALSE)\n  }\n})`,
+  );
+}
+
+/** Updates every installed package with a newer version, after asking,
+ * with the progress at the prompt. */
+export async function updateAllPackages() {
+  const sure = await api.confirm(
+    "Update every installed package that has a newer version? This can take a few minutes. Restart R afterward so the new versions are the ones in use.",
+    "Update All",
+  );
+  if (!sure) return;
+  showPanel("canvas");
+  notify("Updating packages. Progress is on the stage.");
+  runInConsole(`${CRAN_SETUP}\nupdate.packages(ask = FALSE, checkBuilt = TRUE)`);
+}
+
 /** Forgets cached answers for what was just installed and checks again. */
 function recheckAfterInstall() {
   if (!installing.length) return;
@@ -2117,6 +2146,8 @@ export function runCommand(id: string) {
     "run.clearOutput": clearOutput,
     "run.clearConsole": clearConsole,
     "packages.install": () => openDialog("install"),
+    "packages.checkUpdates": checkPackageUpdates,
+    "packages.updateAll": updateAllPackages,
     "packages.installMissing": installMissingForFile,
     "packages.auto": () => updateSettings({ missingPackages: getState().settings.missingPackages === "auto" ? "ask" : "auto" }),
     "focus.editor": editor.focusEditor,
