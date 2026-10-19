@@ -73,7 +73,9 @@ export function Canvas() {
   const width = useStore((state) => state.settings.inspectorWidth);
   const chosen = useStore((state) => state.ui.panel);
   const hasReport = useStore((state) => state.report !== null);
-  const hasApp = useStore((state) => state.shinyApp !== null);
+  // The App sheet appears once an app has run, and also whenever a Shiny
+  // app's code is in front, for the map of how it connects.
+  const hasApp = useStore((state) => state.shinyApp !== null || (state.shinyCheck !== null && state.shinyCheck.file === state.active));
   const sheets = [...SHEETS, ...(hasReport ? [REPORT] : []), ...(hasApp ? [APP] : []), ASSISTANT];
   const sheet = sheets.find((item) => item.id === chosen) ?? null;
   const { width: windowWidth } = useViewportSize();
@@ -447,7 +449,8 @@ function StagePane({ group, pinned }: { group: Group; pinned: boolean }) {
   // Undo shows on the result of the run it would undo, where the person
   // is already looking, and nowhere else on the stage.
   const batch = useStore((state) => (group.type === "block" ? state.blocks[group.blockId]?.batch : group.type === "typed" ? group.input?.batch : undefined));
-  const undoable = useStore((state) => Boolean(batch && state.undo[state.activeSession] === batch));
+  // Not while R is still running it, when there is nothing to undo yet.
+  const undoable = useStore((state) => Boolean(batch && state.undo[state.activeSession] === batch && state.r.status !== "busy"));
   return (
     <div className={`stage-pane ${pinned ? "is-pinned" : ""}`} aria-label={pinned ? "Pinned output" : "Output"} role="group">
       <header className="stage-head">

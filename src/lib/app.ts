@@ -15,10 +15,13 @@ import { findTarget, pointAt, TARGETS, type GuideTarget } from "./guide";
 import { referencedPackages } from "./packages";
 import { isSupportedR, OLDEST_R } from "./rversion";
 import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, isDocument, newDocumentText, sectionAt, type DocumentFormat, type DocumentKind } from "./chunks";
+import { writeLabels, type PlotLabels } from "./plotEdit";
+import { keyLabel } from "./commands";
+import { SNIPPETS } from "./snippets";
 import { statementAt, statementRanges } from "./statements";
 import { defaultSettings, dropSession, getState, isQuiet, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type Panel, type ConsoleEntry, type OutputItem, type Tab } from "./store";
 import { setCompleter } from "./completion";
-import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, RunProfile, RunScope, Settings } from "./types";
+import type { Brief, DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, RunProfile, RunScope, Settings } from "./types";
 import { applyTheme, plotColors, watchSystemAppearance } from "../theme/theme";
 
 // The backend is set once in init and used by every action below.
@@ -141,6 +144,7 @@ export async function init() {
   // Completion asks R only when it is free. While code runs, R cannot
   // answer, and a late list would appear after the moment has passed.
   setCompleter((line, cursor) => (getState().r.status === "ready" ? api.complete(activeKey(), line, cursor) : Promise.resolve(null)));
+  editor.setQuickHelp(quickHelpFor);
   editor.setEditorHooks({ onChange: onDocumentChanged, onCursor: trackCursor, runLine, runFile, runChunkAt, bindRunKeys: !api.native });
   await api.onREvent(handleEvent);
   await api.onMenu(runCommand);
@@ -164,6 +168,35 @@ export async function init() {
   if (sessionOf(SCRATCH).r.status === "none") startR(SCRATCH);
 }
 
+// Quick help for functions from packages, kept once read, since a
+// package's help does not change while the app runs.
+const briefs = new Map<string, Brief>();
+
+/**
+ * What quick help says about a name in the script. An object says what it
+ * holds, from the objects list, with no call to R. A function says what it
+ * is for and how it is called, read from R's help, but only while R is
+ * free, since a note that arrives after a long run would be out of place.
+ */
+async function quickHelpFor(name: string, call: boolean): Promise<editor.QuickHelp | null> {
+  const session = activeKey();
+  const object = sessionOf(session).objects.find((item) => item.name === name);
+  if (object && !(call && object.kind === "function")) {
+    return { heading: object.name, lines: [{ text: object.summary.charAt(0).toUpperCase() + object.summary.slice(1) }] };
+  }
+  if (!call || sessionOf(session).r.status !== "ready") return null;
+  const key = `${session}\u0000${name}`;
+  const brief = briefs.get(key) ?? (await api.brief(session, name).catch(() => null));
+  if (!brief?.found) return null;
+  const yours = !brief.package || brief.package === "R_GlobalEnv";
+  if (!yours) briefs.set(key, brief);
+  const lines: editor.QuickHelp["lines"] = [];
+  if (brief.title) lines.push({ text: brief.title });
+  if (brief.usage) lines.push({ text: brief.usage, code: true });
+  lines.push({ text: yours ? "A function made in this session." : "F1 opens its full help page." });
+  return { heading: yours ? name : `${name}, from ${brief.package}`, lines };
+}
+
 /** Reconnects to every R that kept running while the window reloaded. */
 async function reconnectR() {
   const running = await api.runningSessions().catch(() => []);
@@ -183,14 +216,18 @@ async function prepareSession(session: string) {
   refreshObjects(session);
 }
 
-// Unsaved work is copied to the window's session storage as it changes.
-// That storage survives a reload of the window but not a quit, so a reload
-// never loses an edit, and nothing lingers on disk afterward.
+// Unsaved work is copied to the app's own storage on this computer as it
+// changes, so neither a reload of the window nor a crash or a quit ever
+// loses an edit. A draft is kept only until its file is saved or closed,
+// so nothing lingers once the work is safe in its file.
 const DRAFTS_KEY = "goodfor.drafts";
+// Set for as long as the window is open, to tell a reload, which brings
+// drafts back quietly, from a new launch, which says so.
+const OPEN_KEY = "goodfor.open";
 
 function readDrafts(): Record<string, { name: string; text: string }> {
   try {
-    return JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? "{}");
+    return JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? sessionStorage.getItem(DRAFTS_KEY) ?? "{}");
   } catch {
     return {};
   }
@@ -207,7 +244,8 @@ function saveDrafts() {
       if (tab.kind !== "data" && (tab.dirty || (tab.untitled && editor.getText(tab.path)))) drafts[tab.path] = { name: tab.name, text: editor.getText(tab.path) };
     }
     try {
-      sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+      if (Object.keys(drafts).length) localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+      else localStorage.removeItem(DRAFTS_KEY);
     } catch {
       // Storage can be unavailable. Drafts are a safety net, not a store.
     }
@@ -218,15 +256,31 @@ function saveDrafts() {
  * and untitled scripts as new tabs. */
 function restoreDrafts() {
   const drafts = readDrafts();
+  let launched = false;
+  try {
+    launched = !sessionStorage.getItem(OPEN_KEY);
+    sessionStorage.setItem(OPEN_KEY, "1");
+  } catch {
+    // Without storage there are no drafts either.
+  }
+  const names: string[] = [];
   for (const [path, draft] of Object.entries(drafts)) {
     if (path.startsWith("untitled:")) {
       newFile();
       const active = getState().active;
       if (active) editor.replaceText(active, draft.text);
-    } else if (getState().tabs.some((tab) => tab.path === path)) {
+      names.push(draft.name);
+    } else if (getState().tabs.some((tab) => tab.path === path) && editor.getText(path) !== draft.text) {
       editor.replaceText(path, draft.text);
+      names.push(draft.name);
     }
   }
+  // After a crash or a quit, the person is told their work came back, and
+  // that it is not saved yet, so nothing seems to change by itself.
+  if (launched && names.length) {
+    notify(`Brought back unsaved changes to ${nameList(names)} from last time. Save to keep them.`);
+  }
+  saveDrafts();
 }
 
 /**
@@ -401,6 +455,19 @@ export function togglePane(pane: "inspector" | "sidebar") {
  */
 export function showStartScreen() {
   setState((state) => ({ ui: { ...state.ui, showStart: true } }));
+}
+
+/**
+ * Focus mode: the script and the result on the stage, and nothing else.
+ * The sidebar, the objects, the timeline, and the prompt step aside, and
+ * come back exactly as they were. The canvas shows, since the result is
+ * half of what there is to focus on.
+ */
+export function toggleFocus() {
+  const focus = !getState().ui.focus;
+  setState((state) => ({ ui: { ...state.ui, focus, inspector: focus ? true : state.ui.inspector, panel: focus ? "canvas" : state.ui.panel } }));
+  setTimeout(editor.requestMeasure, 50);
+  announce(focus ? "Focus mode is on. Only the script and the result show." : "Focus mode is off.");
 }
 
 /** Returns from the opening screen to the workspace, exactly as it was. */
@@ -952,6 +1019,7 @@ export function activateTab(path: string) {
     return;
   }
   editor.showDocument(path);
+  lastScript = path;
   const tab = getState().tabs.find((item) => item.path === path);
   api.setTitle(tab ? `${tab.name}, R: What Is It Good For?` : "R: What Is It Good For?").catch(() => {});
   updateOutline(path);
@@ -1024,7 +1092,7 @@ function rememberTabs() {
  * Saves a file. An untitled file, or Save As, asks for a name in the system
  * Save dialog first.
  */
-export async function saveFile(path: string | null = getState().active, saveAs = false) {
+export async function saveFile(path: string | null = getState().active, saveAs = false, automatic = false) {
   if (!path || path.startsWith("data:")) return;
   let target = path;
   if (path.startsWith("untitled:") || saveAs) {
@@ -1065,7 +1133,24 @@ export async function saveFile(path: string | null = getState().active, saveAs =
   checkPackages(target);
   rememberTabs();
   refreshProject();
-  announce(`Saved ${baseName(target)}`);
+  // Saving by itself is quiet. A save the person asked for is confirmed,
+  // and renders an open report again when that is on.
+  if (!automatic) {
+    announce(`Saved ${baseName(target)}`);
+    onSaved(target);
+  }
+}
+
+/**
+ * After a save the person asked for: a report rendered before renders
+ * again, when that is on, so its preview keeps up with the code. Word and
+ * PDF renders are slow and open in other apps, so only HTML follows.
+ */
+function onSaved(path: string) {
+  const { report, settings } = getState();
+  if (!settings.renderOnSave || !report || report.file !== path || report.status === "running") return;
+  if (report.target === "word" || report.target === "pdf" || report.outputs.some((output) => /\.(docx|pdf)$/i.test(output))) return;
+  renderReport(report.target, path, true);
 }
 
 /** Saves every tab with unsaved changes, one at a time. */
@@ -1080,6 +1165,7 @@ function setTabDirty(path: string, dirty: boolean) {
 }
 
 // Work that follows typing waits for a pause, so typing never stutters.
+let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 let changeTimer: ReturnType<typeof setTimeout> | undefined;
 let liveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -1087,6 +1173,14 @@ let liveTimer: ReturnType<typeof setTimeout> | undefined;
 function onDocumentChanged(path: string) {
   setTabDirty(path, editor.isDirty(path));
   saveDrafts();
+  // With saving automatically on, a file with a name saves a moment after
+  // typing stops. A new file still asks for its name with Save.
+  if (getState().settings.autosave && !path.startsWith("untitled:")) {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      if (editor.isDirty(path)) saveFile(path, false, true);
+    }, 1500);
+  }
   clearTimeout(changeTimer);
   changeTimer = setTimeout(() => {
     updateOutline(path);
@@ -1218,6 +1312,28 @@ export async function restartR() {
   appendConsole(session, { kind: "info", text: "Restarting R" });
   failQueued(session, "skipped");
   await startR(session);
+}
+
+/** The last line of the file that ran without an error, counting from
+ * one, or zero when none has. After R stops, running again up to here
+ * brings the objects back. */
+export function lastRanLine(path: string | null): number {
+  if (!path) return 0;
+  const lines = editor.blockLines(path);
+  let last = -1;
+  for (const block of Object.values(getState().blocks)) {
+    if (block.file !== path || block.status !== "ok" || block.undone) continue;
+    last = Math.max(last, lines.get(block.id) ?? block.toLine);
+  }
+  return last + 1;
+}
+
+/** Starts a fresh R and runs the file in front up to a line, as after R
+ * stopped, to bring back the objects the work had made. */
+export async function restartAndRunTo(line: number) {
+  const { active } = getState();
+  await restartR();
+  if (active && line > 0) runSpan(active, 0, line - 1);
 }
 
 /** Stops the running statement in the session on show and cancels
@@ -1998,6 +2114,84 @@ export function fileHasSections(path: string) {
   return hasSections(editor.getText(path));
 }
 
+/**
+ * Changes a plot's title, axis labels, or color by changing the line that
+ * drew it, then runs that line again, so the change is in the code and
+ * stays when the script runs from the top. The new plot replaces the old
+ * one, and Undo in the editor takes the change back.
+ */
+export function editPlotCode(blockId: string, labels: PlotLabels) {
+  const block = getState().blocks[blockId];
+  if (!block) return;
+  const to = editor.blockLines(block.file).get(blockId) ?? block.toLine;
+  const from = to - (block.toLine - block.fromLine);
+  const current = editor.getText(block.file).split("\n").slice(from, to + 1).join("\n");
+  const next = writeLabels(current, labels);
+  if (next === current) return;
+  if (getState().active !== block.file) activateTab(block.file);
+  editor.replaceLines(block.file, from, to, next);
+  editor.detachBlock(block.file, blockId);
+  setState((state) => ({ blockOrder: state.blockOrder.filter((id) => id !== blockId) }));
+  runSpan(block.file, from, from + next.split("\n").length - 1);
+  announce("Changed the plot in the code and drew it again.");
+}
+
+// The script the person last had in front, where changes made in the data
+// viewer go as lines of R.
+let lastScript: string | null = null;
+
+/**
+ * Changes a data frame from the data viewer by writing the line of R that
+ * does it into the script and running it, so the change is part of the
+ * analysis and runs again with it. The line goes after the statement the
+ * cursor is on, in the script last in front, and the notice says where.
+ */
+export function changeData(code: string, words: string) {
+  const session = activeKey();
+  const scripts = getState().tabs.filter((tab) => tab.kind !== "data" && tab.session === session);
+  let path = scripts.find((tab) => tab.path === lastScript)?.path ?? scripts[scripts.length - 1]?.path;
+  if (!path) {
+    newFile();
+    path = getState().active ?? "";
+    if (!path) return;
+  }
+  const lines = editor.getText(path).split("\n");
+  const cursorLine = editor.cursor(path).line;
+  let after: number;
+  if (isDocument(path)) {
+    // In a report, the line goes into the chunk the cursor is in, or the
+    // last chunk, never into the writing between chunks.
+    const chunks = chunksOf(editor.getText(path)).filter((chunk) => chunk.engine === "r");
+    const chunk = chunkAt(chunks, cursorLine) ?? chunks[chunks.length - 1];
+    if (!chunk) {
+      editor.insertText(path, `\n\`\`\`{r}\n${code}\n\`\`\`\n`);
+      const total = editor.getText(path).split("\n").length;
+      runSpan(path, total - 3, total - 3);
+      notify(`Added a chunk to the end of ${baseName(path)} and ran it: ${words}.`);
+      return;
+    }
+    after = Math.min(chunk.close - 1, Math.max(chunk.fence, statementAt(statementRanges(runnableText(path)), cursorLine)?.to ?? chunk.close - 1));
+  } else {
+    const range = statementAt(statementRanges(runnableText(path)), cursorLine);
+    after = range ? range.to : Math.max(0, lines.length - 1);
+    // Trailing blank lines are skipped, so the line joins the code.
+    while (!range && after > 0 && !lines[after].trim()) after -= 1;
+  }
+  editor.replaceLines(path, after, after, `${lines[after]}\n${code}`);
+  runSpan(path, after + 1, after + 1);
+  notify(`Added line ${after + 2} to ${baseName(path)} and ran it: ${words}. ${keyLabel("⌥⌘Z")} undoes the change to the data.`);
+}
+
+/** Puts a snippet's code at the cursor in the script in front, or in a
+ * new script when none is open, ready to fill in with Tab. */
+export function insertSnippetById(id: string) {
+  const found = SNIPPETS.find((item) => item.id === id);
+  if (!found) return;
+  const { active } = getState();
+  if (!active || active.startsWith("data:")) newFile();
+  setTimeout(() => editor.insertSnippet(found.code), 0);
+}
+
 /** Inserts an empty R chunk at the cursor, with the cursor inside it. In
  * a script, which has no chunks, it inserts a section comment instead. */
 export function insertChunk() {
@@ -2282,6 +2476,7 @@ export function runCommand(id: string) {
     "view.live": toggleLive,
     "view.inspector": () => togglePane("inspector"),
     "view.startScreen": showStartScreen,
+    "view.focus": toggleFocus,
     "view.history": showConsoleHistory,
     "view.layer.essentials": () => updateSettings({ layer: "essentials" }),
     "view.layer.everything": () => updateSettings({ layer: "everything" }),

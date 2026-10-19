@@ -6,7 +6,7 @@
 // undo history, selection, and scroll position when someone switches away
 // and back.
 
-import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap, completionKeymap, snippet } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, toggleLineComment } from "@codemirror/commands";
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { markdown } from "@codemirror/lang-markdown";
@@ -14,9 +14,12 @@ import { r } from "@codemirror/legacy-modes/mode/r";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type TransactionSpec } from "@codemirror/state";
 import {
+  closeHoverTooltips,
   Decoration,
   type DecorationSet,
   EditorView,
+  hoverTooltip,
+  placeholder,
   gutter,
   GutterMarker,
   highlightActiveLine,
@@ -518,6 +521,88 @@ const chunkBands = (path: string) =>
 
 /** Everything a document needs: line numbers, history, search, brackets,
  * the R language, colors, output cards, and keys. */
+/** What quick help says about a name: a heading, such as "mean, from
+ * base", and a few short lines under it. */
+export type QuickHelp = { heading: string; lines: { text: string; code?: boolean }[] };
+let quickHelp: (name: string, call: boolean) => Promise<QuickHelp | null> = async () => null;
+
+/** Sets where quick help comes from: R's help for functions, and the
+ * objects list for data. */
+export function setQuickHelp(source: typeof quickHelp) {
+  quickHelp = source;
+}
+
+/**
+ * Quick help when the pointer rests on a name in R code: what a function
+ * is for and how it is called, or what an object holds. It waits a little
+ * longer than usual before showing, so moving across the code does not
+ * flash notes. It stays while the pointer is over it, and Escape closes
+ * it, as WCAG 1.4.13 asks of content that appears on hover.
+ */
+const quickHelpTooltip = hoverTooltip(
+  async (view, pos) => {
+    const line = view.state.doc.lineAt(pos);
+    const masked = maskText(line.text);
+    const at = pos - line.from;
+    if (masked[at] === " " && line.text[at] !== " ") return null;
+    let start = at;
+    let end = at;
+    while (start > 0 && /[\w.]/.test(masked[start - 1])) start -= 1;
+    while (end < masked.length && /[\w.]/.test(masked[end])) end += 1;
+    const name = masked.slice(start, end);
+    if (!/^[A-Za-z.][\w.]*$/.test(name) || /^\.\d/.test(name) || /^(if|else|for|while|function|repeat|in|next|break|TRUE|FALSE|NULL|NA|Inf|NaN)$/.test(name)) return null;
+    // In a report, only code inside a chunk gets quick help, not the prose.
+    if (isDocument(shown ?? "")) {
+      const chunk = chunksOf(view.state.doc.toString()).find((item) => line.number - 1 > item.fence && line.number - 1 < item.close);
+      if (!chunk) return null;
+    }
+    const call = /^\s*\(/.test(masked.slice(end));
+    const help = await quickHelp(name, call).catch(() => null);
+    if (!help) return null;
+    return {
+      pos: line.from + start,
+      end: line.from + end,
+      above: true,
+      create: () => {
+        const dom = document.createElement("div");
+        dom.className = "quick-help";
+        const heading = document.createElement("p");
+        heading.className = "quick-help-heading";
+        heading.textContent = help.heading;
+        dom.append(heading);
+        for (const item of help.lines) {
+          const row = document.createElement(item.code ? "code" : "p");
+          row.textContent = item.text;
+          dom.append(row);
+        }
+        return { dom };
+      },
+    };
+  },
+  { hoverTime: 450 },
+);
+
+// Escape closes quick help, wherever the pointer is.
+const closeQuickHelp = keymap.of([
+  {
+    key: "Escape",
+    run: (view) => {
+      view.dispatch({ effects: closeHoverTooltips });
+      return false;
+    },
+  },
+]);
+
+/** Puts ready made code at the cursor, with its blanks to fill in turn by
+ * pressing Tab, as completions with blanks do. */
+export function insertSnippet(template: string) {
+  if (!view) return;
+  const { from, to } = view.state.selection.main;
+  const prefix = from > 0 && view.state.doc.lineAt(from).text.trim() ? "\n" : "";
+  snippet(prefix + template)(view, null, from, to);
+  view.focus();
+}
+
 function extensions(path: string): Extension[] {
   const isDoc = isDocument(path);
   const isR = !isDoc && (/\.(R|r|Rprofile)$/.test(path) || /^untitled:\d+$/.test(path));
@@ -546,6 +631,10 @@ function extensions(path: string): Extension[] {
     isR ? StreamLanguage.define(rMode) : [],
     isDoc ? [documentLanguage(), chunkBands(path)] : [],
     syntaxHighlighting(highlight),
+    quickHelpTooltip,
+    closeQuickHelp,
+    // An empty script says where ready made code is, for a first step.
+    placeholder(isDoc ? "" : `Type R here, or press ${/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K"} and type insert for ready made code`),
     copyWithResults,
     visibleWidth,
     blockField,

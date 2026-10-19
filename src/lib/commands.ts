@@ -64,6 +64,7 @@ export const COMMANDS: Command[] = [
   { id: "view.history", title: "Show past commands", section: "View", keys: "⇧⌘Y", combo: "Shift+Mod+y" },
   { id: "view.inspector", title: "Show or hide the canvas", section: "View", keys: "⌥⌘0", combo: "Alt+Mod+0" },
   { id: "view.startScreen", title: "Show the start screen", section: "View", keys: "⇧⌘H", combo: "Shift+Mod+h" },
+  { id: "view.focus", title: "Focus on the script and the result", section: "View", keys: "⌥⌘F", combo: "Alt+Mod+f" },
   { id: "view.layer.essentials", title: "Use the Essentials menus", section: "View" },
   { id: "view.layer.everything", title: "Use the Everything menus", section: "View" },
   { id: "view.zoomIn", title: "Larger text", section: "View", keys: "⌘=", combo: "Mod+=" },
@@ -163,4 +164,17 @@ export function keyLabel(keys: string, mac = IS_MAC): string {
   const rest = [...keys].filter((symbol) => !order.includes(symbol)).join("");
   const names = [...new Set(modifiers.map((symbol) => WORDS[symbol]))];
   return [...names, WORDS[rest] ?? rest].join("+");
+}
+
+/**
+ * Ready made code that matches a palette query, as Insert entries. They
+ * show only once something is typed, so the full command list stays as
+ * it was, and typing "insert" lists them all.
+ */
+export function searchSnippets(snippets: { id: string; title: string; words: string }[], query: string): Command[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return snippets
+    .filter((item) => words.every((word) => `insert ${item.title} ${item.words}`.toLowerCase().includes(word)))
+    .map((item) => ({ id: `snippet:${item.id}`, title: `Insert: ${item.title}`, section: "Insert" }));
 }

@@ -25,8 +25,9 @@ function opened(page: Page) {
 
 test("Run app shows only for Shiny apps, and the app runs beside the code", async ({ page }) => {
   await openApp(page);
-  // The App sheet appears with the first run, not before.
-  await expect(page.getByRole("button", { name: "App", exact: true })).toHaveCount(0);
+  // The App sheet is there for any Shiny app in front, with the map of how
+  // its parts connect, and running the app brings it forward.
+  await expect(page.getByRole("button", { name: "App", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Run app" }).click();
   await expect(page.getByRole("button", { name: "App", exact: true })).toHaveAttribute("aria-pressed", "true");
   const app = page.frameLocator('iframe[title="The running app, app.R"]');

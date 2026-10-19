@@ -144,6 +144,7 @@ function StartHere({ go }: { go: (id: string) => void }) {
           ["run", "How do I run a line?"],
           ["canvas", "Where did my plot go?"],
           ["wrong", "Something failed. What now?"],
+          ["undo", "How do I undo a run?"],
           ["shiny", "Why is my Shiny app not working?"],
           ["packages", "How do I install or update packages?"],
         ].map(([id, question]) => (
@@ -176,7 +177,7 @@ const TOPICS: Topic[] = [
     show: ["run", "results"],
     label: "Running code",
     summary: "Run a line, a selection, a chunk, or the whole file.",
-    words: "execute command enter line file stop",
+    words: "execute command enter line file stop slow progress time snippet insert ready made",
     body: () => (
       <>
         <p>
@@ -190,6 +191,14 @@ const TOPICS: Topic[] = [
           The Run button above the script does the same. Its arrow lets you pick a line, the chunk or section you are in, or the whole file, and it can remember your choice for each file.
         </p>
         <p>A line that runs but prints nothing, like an assignment, gets a small check mark in the margin.</p>
+        <p>
+          If a run takes more than a second, a slim bar over the results says which line is running and for how long, with Stop beside it. When it finishes, a run that took two seconds or more says
+          how long it took. Press that time to see where it went, function by function, or whether R was mostly waiting, for a download or a large file.
+        </p>
+        <p>
+          Not sure how to start? Press <kbd>{keyLabel("⌘K")}</kbd> and type <strong>insert</strong> for ready made code, such as reading a CSV file, a bar chart, or a t-test. It goes in at the cursor,
+          and Tab moves between the parts to fill in.
+        </p>
       </>
     ),
   },
@@ -199,7 +208,7 @@ const TOPICS: Topic[] = [
     show: ["prompt"],
     label: "Typing R directly",
     summary: "The box under your script, for quick one off commands.",
-    words: "console prompt history repl",
+    words: "console prompt history repl hover quick help",
     body: () => (
       <>
         <p>
@@ -210,6 +219,7 @@ const TOPICS: Topic[] = [
           for <code>mean</code>.
         </p>
         <p>If R asks you a question, the box says so and takes your answer.</p>
+        <p>Rest the pointer on a function in your script to see what it does and how it is called. Rest it on something you made, such as a data frame, to see what it holds.</p>
       </>
     ),
   },
@@ -233,6 +243,10 @@ const TOPICS: Topic[] = [
         </p>
         <p>Pin a result to keep it on the stage while you look at the next one, which is handy for comparing two plots. Full size shows a plot over the whole window, and Export saves it as a file.</p>
         <p>
+          Edit labels, under a plot from your script, changes its title and axis labels, and the color of a base R plot. The change is made in the code that drew it, so it stays when the script runs again.
+        </p>
+        <p>To see only your script and the result, press <kbd>{keyLabel("⌥⌘F")}</kbd> for focus mode. Leave focus, at the top right, brings everything back.</p>
+        <p>
           The chips along the top are the objects you have made. Press a data frame to look through it. The buttons at the top right open R help, Packages, History, and the Assistant. The arrow at the top left
           takes you back.
         </p>
@@ -248,7 +262,7 @@ const TOPICS: Topic[] = [
     show: ["objects"],
     label: "Data",
     summary: "Bring in a spreadsheet or CSV and look through it.",
-    words: "import csv excel spss stata sas data frame viewer table",
+    words: "import csv excel spss stata sas data frame viewer table filter rename remove column change",
     body: () => (
       <>
         <p>
@@ -258,6 +272,10 @@ const TOPICS: Topic[] = [
         <p>
           Press a data frame&#8217;s chip to open it. Each column shows its type, a small chart of its values, and how many are missing. You can sort by a column or plot it from its header. Big data stays quick,
           because rows load a hundred at a time.
+        </p>
+        <p>
+          Change the data, beside a column, keeps only some rows, renames the column, or removes it. Each change adds one line of R to your script and runs it, so it happens again every time the script runs,
+          and Undo the last run takes it back.
         </p>
       </>
     ),
@@ -288,7 +306,7 @@ const TOPICS: Topic[] = [
     group: "Making things",
     label: "Reports",
     summary: "Quarto and R Markdown documents, a chunk at a time.",
-    words: "quarto rmarkdown rmd qmd render knit chunk html pdf word",
+    words: "quarto rmarkdown rmd qmd render knit chunk html pdf word preview save",
     body: () => (
       <>
         <p>
@@ -296,6 +314,10 @@ const TOPICS: Topic[] = [
         </p>
         <p>
           Render makes the finished report, as a web page, a Word document, or a PDF, and shows it on the canvas next to your code. You can open it in your browser from there.
+        </p>
+        <p>
+          Once a report has been rendered, it renders again each time you save, so the preview keeps up with your writing, and it opens at the section you are working on. The switch on the Report sheet
+          turns that off.
         </p>
         <p>
           New report, on the opening screen, starts one for you. The examples include a short Quarto report and two R Markdown files to try.
@@ -309,7 +331,7 @@ const TOPICS: Topic[] = [
     group: "Making things",
     label: "Shiny apps",
     summary: "Run an app beside your code, and find its mistakes fast.",
-    words: "shiny app reactive input output server ui share error trace",
+    words: "shiny app reactive input output server ui share error trace map connects",
     body: () => (
       <>
         <p>
@@ -324,6 +346,10 @@ const TOPICS: Topic[] = [
         <p>
           When something breaks while the app is running, Shiny&#8217;s message often points at the wrong place. The App sheet reads Shiny&#8217;s trace for you and tells you where it really went wrong: the line,
           the function, and which output it was making, with a button to jump straight there.
+        </p>
+        <p>
+          The App sheet also shows how the app connects: inputs on the left, reactives in the middle, and outputs on the right, joined by lines. Choose any part to see what it uses and what uses it. An
+          output that uses nothing is easy to spot, and is often a mistake.
         </p>
         <p>The examples include a simple app, and one with a few mistakes on purpose so you can see the checks at work.</p>
         <ExamplesButton />
@@ -343,8 +369,33 @@ const TOPICS: Topic[] = [
           When a line fails, you get a short explanation of what went wrong, and the exact spot is underlined in your script. If the fix is clear, like a misspelled name or a missing package, there is a button that
           makes it for you. R&#8217;s original message is always one click away.
         </p>
-        <p>If R itself stops, your files stay open and safe. Restart R brings it back.</p>
+        <p>
+          A warning means the line ran, but R noticed something worth a look, such as values that could not become numbers. Warnings are explained the same way, marked with a round sign rather than the
+          triangle of an error.
+        </p>
+        <p>If R itself stops, your files stay open and safe. Restart and run brings R back and runs your script again up to where you were, so your objects return.</p>
         <p>If you have the assistant set up, Ask the assistant on a failed result explains the error and suggests a fix.</p>
+      </>
+    ),
+  },
+  {
+    id: "undo",
+    group: "When things go wrong",
+    show: ["run"],
+    label: "Undo and unsaved work",
+    summary: "Take back a run, and never lose what you typed.",
+    words: "undo revert back restore recover crash autosave save lost",
+    body: () => (
+      <>
+        <p>
+          Undo the last run, with <kbd>{keyLabel("⌥⌘Z")}</kbd> or the button above its result, puts your objects back as they were before you pressed Run. One press of Run is one run, so it takes back a
+          whole Run file at once. It tells you what it put back. Files the run saved, and packages it loaded, stay as they are.
+        </p>
+        <p><kbd>{keyLabel("⌘Z")}</kbd> on its own undoes typing in the script, as anywhere else.</p>
+        <p>
+          Whatever you type is kept safe as you go, even before you save. If the app closes unexpectedly, your changes come back the next time it opens, with a note saying so. To save files by themselves
+          as well, turn on Save files automatically in Settings, under Editor.
+        </p>
       </>
     ),
   },
@@ -359,6 +410,9 @@ const TOPICS: Topic[] = [
       <>
         <p>
           If a script uses a package you do not have, you will hear about it before you run it, with a button to install it.
+        </p>
+        <p>
+          If a package will not install because it needs other software on your computer, the message says which, and gives the command that installs it, ready to copy.
         </p>
         <p>
           Packages, on the canvas or in the Packages menu, lists what is installed. Check for updates tells you which packages have newer versions, and Update all brings them up to date, with the progress on the
@@ -407,12 +461,13 @@ const TOPICS: Topic[] = [
     group: "Reference",
     label: "Settings and accessibility",
     summary: "Make it look and behave the way you like.",
-    words: "theme dark light font size color blind contrast motion menus preferences",
+    words: "theme dark light paper font size color blind contrast motion menus preferences autosave focus",
     body: () => (
       <>
         <p>
           Settings, from the app menu or <kbd>{keyLabel("⌘,")}</kbd>, changes the look, the size of the text, the font and size of your code, how the editor behaves, and how results show.
         </p>
+        <p>Appearance offers Light, Dark, and Paper, a warm, softer page for long reading, or matches your computer.</p>
         <p>
           Accessibility has color palettes for each kind of color vision, and one in grays. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
         </p>

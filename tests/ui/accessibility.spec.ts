@@ -11,7 +11,7 @@ async function audit(page: Page) {
   expect(summary).toEqual([]);
 }
 
-for (const appearance of ["Light", "Dark"]) {
+for (const appearance of ["Light", "Dark", "Paper"]) {
   test(`opening screen and workspace pass in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
     await page.goto("/");
     await audit(page);
@@ -284,7 +284,7 @@ for (const appearance of ["Light", "Dark"]) {
   });
 }
 
-for (const appearance of ["Light", "Dark"]) {
+for (const appearance of ["Light", "Dark", "Paper"]) {
   test(`Help, the examples, and the tour pass in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Use this R" }).click();
@@ -306,5 +306,55 @@ for (const appearance of ["Light", "Dark"]) {
     await page.getByRole("button", { name: "Show me" }).click();
     await expect(page.locator(".beacon")).toBeVisible();
     await audit(page);
+  });
+}
+
+for (const appearance of ["Light", "Dark", "Paper"]) {
+  test(`warnings, undo, progress, data and plot changes, quick help, and the app map pass in ${appearance.toLowerCase()} appearance`, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Use this R" }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: appearance, exact: true }).check();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^penguins/ }).first().click();
+    await expectReady(page);
+    // A warning, explained, with Undo run above it.
+    await newFileWith(page, 'data(penguins)\nas.numeric(c("1", "x"))\nhist(penguins$body_mass)\nslow_fit(penguins)');
+    await runLine(page);
+    await runLine(page);
+    await expect(page.locator(".output-warning")).toBeVisible();
+    await page.locator(".output-warning").getByRole("button", { name: "Show the R message" }).click();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    // A plot, with its labels open for changing.
+    await runLine(page);
+    await page.getByRole("button", { name: "Edit labels" }).click();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    // A slow run in progress, then where its time went.
+    await runLine(page);
+    await expect(page.locator(".run-progress")).toBeVisible();
+    await audit(page);
+    await page.getByRole("button", { name: /see where the time went/ }).click({ timeout: 6000 });
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    // Quick help over a function.
+    await page.locator(".editor-host .cm-line", { hasText: "slow_fit" }).getByText("slow_fit").hover();
+    await page.mouse.move(0, 0);
+    // Changing the data, with a form open.
+    await page.locator("#object-chips").getByRole("button", { name: /^penguins / }).click();
+    const viewer = page.getByRole("region", { name: "Data viewer, penguins" }).first();
+    await viewer.getByRole("button", { name: /^bill_len/ }).click();
+    await viewer.getByRole("button", { name: "Keep only some rows" }).click();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    await viewer.getByRole("button", { name: "Rename" }).click();
+    await audit(page);
+    // The map of a Shiny app.
+    await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /^app\.R/ }).click();
+    await page.getByRole("button", { name: "App", exact: true }).click();
+    await page.getByRole("group", { name: "How the app connects" }).getByRole("button", { name: "output$mass" }).click();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
   });
 }

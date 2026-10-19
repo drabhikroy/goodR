@@ -1501,7 +1501,9 @@ kbd.on-accent {
 
 /* The time a slow run took, as a link that opens where the time went. */
 .output-meta.is-link {
-  min-height: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
   padding: 0;
   border: none;
   background: none;
@@ -1644,6 +1646,22 @@ kbd.on-accent {
 
 [data-motion="reduce"] .result-actions {
   transition: none;
+}
+
+/* On the stage the actions sit in the code row above the result. */
+.cell-in-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.result-actions.is-inline {
+  position: static;
+  margin-left: auto;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
 }
 
 .result-action {
@@ -3216,6 +3234,138 @@ body.is-resizing-columns * {
 
 .column-actions .button-row .button[aria-pressed="true"] {
   background: var(--accent-soft);
+}
+
+/* Changing a plot's labels, under the plot it changes. */
+.plot-labels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.6rem 0.8rem;
+  margin-top: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+}
+
+.plot-labels > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.plot-labels input:not([type="radio"]) {
+  min-height: var(--target);
+  padding: 0 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.plot-labels .hint,
+.plot-labels .button-row,
+.plot-colors {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.plot-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  padding: 0;
+  border: none;
+}
+
+.plot-colors legend {
+  margin-bottom: 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.plot-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--target);
+  font-size: 0.88rem;
+}
+
+.plot-swatch {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 0.3rem;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+/* Changing the data writes code, so it sits apart from looking at it. */
+.change-data {
+  margin-top: 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+.change-data h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.95rem;
+}
+
+.change-data > p {
+  margin: 0 0 0.5rem;
+  font-size: 0.86rem;
+}
+
+.change-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--sunken);
+}
+
+.change-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.change-row input,
+.change-row select {
+  min-height: var(--target);
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.change-row input[type="number"] {
+  width: 7rem;
+}
+
+.change-values {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.change-values legend {
+  margin-bottom: 0.3rem;
+}
+
+.change-form .hint {
+  margin: 0;
 }
 
 .data-foot {
@@ -5629,4 +5779,228 @@ legend {
 
 .app-problem-where {
   margin: 0.2rem 0;
+}
+
+/* Focus mode: the script and the result on the stage, nothing else. */
+.workspace.is-focus .composer,
+.workspace.is-focus .canvas-bar,
+.workspace.is-focus .timeline,
+.workspace.is-focus .stage-note,
+.workspace.is-focus .search-field,
+.workspace.is-focus .help-button {
+  display: none;
+}
+
+.leave-focus {
+  margin-right: 0.4rem;
+}
+
+/* Quick help: a short note above a name in the script. */
+.cm-tooltip.cm-tooltip-hover {
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--raised);
+  box-shadow: 0 6px 18px var(--card-shadow);
+}
+
+.quick-help {
+  max-width: 28rem;
+  padding: 0.5rem 0.7rem;
+  font-family: "DM Sans Variable", system-ui, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.quick-help p {
+  margin: 0 0 0.25rem;
+}
+
+.quick-help .quick-help-heading {
+  font-weight: 700;
+}
+
+.quick-help code {
+  display: block;
+  margin: 0.2rem 0 0.35rem;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.quick-help p:last-child {
+  margin-bottom: 0;
+  color: var(--text-muted);
+}
+
+/* The hint in an empty script. */
+.editor-host .cm-placeholder {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* A switch between two views of one sheet, as the timeline's filters. */
+.view-switch {
+  display: inline-flex;
+  gap: 0.15rem;
+  margin-left: auto;
+}
+
+.view-switch button {
+  min-height: var(--target);
+  padding: 0 0.7rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.view-switch button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.view-switch button.is-on {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.view-switch + .report-actions,
+.view-switch + .push-end {
+  margin-left: 0.4rem;
+}
+
+/* The map of a Shiny app: three columns, joined by lines behind them. */
+.shiny-map-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.6rem 0.9rem 1.2rem;
+}
+
+.shiny-map-intro {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+}
+
+.shiny-map {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4rem;
+}
+
+.shiny-map-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.shiny-map-lines path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.shiny-map-lines path.is-set {
+  stroke-dasharray: 5 4;
+}
+
+.shiny-map-lines path.is-linked {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.shiny-map-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.shiny-map-column h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.shiny-node {
+  min-height: var(--target);
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shiny-node code {
+  font-size: 0.86rem;
+  overflow-wrap: break-word;
+}
+
+/* Each kind of part has its own edge shape as well as its place, so the
+   columns read without color: inputs square, reactives round, outputs
+   with a bar. */
+.shiny-node.kind-reactive,
+.shiny-node.kind-observer {
+  border-radius: 999px;
+}
+
+.shiny-node.kind-observer {
+  border-style: dashed;
+}
+
+.shiny-node.kind-output {
+  box-shadow: inset 4px 0 0 var(--border-strong);
+}
+
+.shiny-node:hover {
+  background: var(--hover);
+}
+
+.shiny-node.is-linked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.shiny-node.is-chosen {
+  border-width: 2px;
+  padding: calc(0.35rem - 1px) calc(0.6rem - 1px);
+}
+
+.shiny-map-none {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.shiny-map-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--sunken);
+}
+
+.shiny-map-detail p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.report-follow {
+  margin: 0 0.9rem 0.4rem;
+  font-size: 0.88rem;
 }

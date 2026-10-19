@@ -9,7 +9,8 @@
 // full size view, and Word files always open there.
 
 import { useState } from "react";
-import { baseName, openFile } from "../lib/app";
+import { baseName, openFile, updateSettings } from "../lib/app";
+import { headingId } from "../lib/chunks";
 import * as editor from "../lib/editor";
 import { explainRender, openOutput, previewUrl, renderReport, runRenderAction, stopRender } from "../lib/report";
 import { useStore, type ReportState } from "../lib/store";
@@ -24,6 +25,7 @@ function formatOf(path: string) {
 
 export function ReportPane() {
   const report = useStore((state) => state.report);
+  const renderOnSave = useStore((state) => state.settings.renderOnSave);
   const platform = useStore((state) => state.info?.platform);
   const [showLog, setShowLog] = useState(false);
   if (!report) return null;
@@ -44,6 +46,15 @@ export function ReportPane() {
           </button>
         )}
       </div>
+      {/* Rendering after each save keeps the preview in step with the
+          code. It applies to web pages, which preview here; Word and PDF
+          files open in other apps, so they render only when asked. */}
+      {report.target !== "word" && report.target !== "pdf" && (
+        <label className="check report-follow">
+          <input type="checkbox" checked={renderOnSave} onChange={(event) => updateSettings({ renderOnSave: event.target.checked })} />
+          <span>Render again each time the file is saved</span>
+        </label>
+      )}
       {running && <Progress report={report} />}
       {report.status === "done" && <Finished report={report} platform={platform} />}
       {(report.status === "failed" || report.status === "stopped") && report.failure && <Problem report={report} />}
@@ -81,6 +92,10 @@ function Progress({ report }: { report: ReportState }) {
 /** The finished report: a preview of HTML or PDF, and Open for the rest. */
 function Finished({ report, platform }: { report: ReportState; platform?: string }) {
   const outputs = report.outputs;
+  const sectionHere = useStore((state) => {
+    if (state.active !== report.file) return null;
+    return [...state.outline].reverse().find((item) => item.line <= state.cursorLine && !item.label.endsWith("()"))?.label ?? null;
+  });
   const preferred = outputs.find((path) => formatOf(path) === "html") ?? outputs.find((path) => formatOf(path) === "pdf") ?? outputs[0];
   const [chosen, setChosen] = useState<string | null>(null);
   const shown = chosen && outputs.includes(chosen) ? chosen : preferred;
@@ -89,6 +104,9 @@ function Finished({ report, platform }: { report: ReportState; platform?: string
   }
   const format = formatOf(shown);
   const seconds = Math.max(1, Math.round((report.finished - report.started) / 1000));
+  // The preview opens at the section the cursor is in, by the id Pandoc
+  // gives each heading, so the part being edited is the part on show.
+  const section = format === "html" && sectionHere ? `#${headingId(sectionHere)}` : "";
   const reveal = platform === "macos" ? "Show in Finder" : "Show in folder";
   return (
     <div className="report-done">
@@ -121,7 +139,7 @@ function Finished({ report, platform }: { report: ReportState; platform?: string
           key={`${shown}-${report.finished}`}
           className="report-frame"
           title={`Preview of ${baseName(shown)}`}
-          src={previewUrl(shown)}
+          src={`${previewUrl(shown)}${section}`}
           sandbox={format === "html" ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : undefined}
         />
       ) : (

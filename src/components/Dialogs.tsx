@@ -3,10 +3,11 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName } from "../lib/app";
+import { openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
 import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
 import { explainApp, exportApp, previewExport, revealExport, stopExport } from "../lib/shiny";
-import { keyLabel, searchCommands, visibleCommands } from "../lib/commands";
+import { keyLabel, searchCommands, searchSnippets, visibleCommands } from "../lib/commands";
+import { SNIPPETS } from "../lib/snippets";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, useStore } from "../lib/store";
 import { FORMAT_NAMES, FORMAT_PACKAGE, firstLinesCode, formatOf, guessLayout, importCode, isValidName, objectName, pathForCode, previewCode, sheetsCode, type ImportOptions } from "../lib/importData";
@@ -18,6 +19,11 @@ import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
+  // The latest close action, read when a key is pressed. Callers often pass
+  // a new function on every render, and setting up focus again each time
+  // would bounce focus out of the dialog and back with every keystroke.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     // React applies autoFocus itself and leaves no attribute behind, so the
@@ -31,7 +37,7 @@ export function Modal({ title, onClose, children, wide = false, labelledBy, clas
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        closeRef.current();
       }
       if (event.key !== "Tab" || !box.current) return;
       const focusable = [...box.current.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex='0']")].filter((element) => !element.hasAttribute("disabled"));
@@ -50,7 +56,7 @@ export function Modal({ title, onClose, children, wide = false, labelledBy, clas
       document.removeEventListener("keydown", onKey);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={labelledBy ?? "dialog-title"} className={`dialog ${wide ? "wide" : ""} ${className}`}>
@@ -248,7 +254,7 @@ function CodePane() {
 /** How the script editor behaves as you type and read. */
 function EditorPrefsPane() {
   const settings = useStore((state) => state.settings);
-  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets", label: string, hint: string) => (
+  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets" | "autosave", label: string, hint: string) => (
     <label className="check">
       <input type="checkbox" checked={settings[key]} onChange={(event) => updateSettings({ [key]: event.target.checked })} />
       <span>
@@ -271,6 +277,16 @@ function EditorPrefsPane() {
       <fieldset>
         <legend>Typing</legend>
         <div className="checks">{toggle("closeBrackets", "Close brackets and quotes", "Typing ( adds the ) after the cursor")}</div>
+      </fieldset>
+      <fieldset>
+        <legend>Saving</legend>
+        <div className="checks">
+          {toggle(
+            "autosave",
+            "Save files automatically",
+            "A moment after you stop typing. Either way, unsaved changes are kept safe and come back if the app closes unexpectedly.",
+          )}
+        </div>
       </fieldset>
       <fieldset>
         <legend>Indent width</legend>
@@ -1381,12 +1397,13 @@ function CommandPalette() {
   const [selected, setSelected] = useState(0);
   // A query that could be the name of an R function also offers its help
   // page after any matching commands, so the one search field finds both.
-  const results = useMemo(() => {
-    const found = searchCommands(visibleCommands(layer), query);
-    const name = query.trim().replace(/^\?+/, "");
+  const resultsFor = (text: string) => {
+    const found = [...searchCommands(visibleCommands(layer), text), ...searchSnippets(SNIPPETS, text)];
+    const name = text.trim().replace(/^\?+/, "");
     const lookup = /^[A-Za-z.][\w.]*(::[A-Za-z.][\w.]*)?$/.test(name) ? [{ id: `help:${name}`, title: `Look up ${name} in R help`, section: "R help", keys: "" }] : [];
     return [...found, ...lookup];
-  }, [layer, query]);
+  };
+  const results = useMemo(() => resultsFor(query), [layer, query]);
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => setSelected(0), [query]);
@@ -1397,6 +1414,10 @@ function CommandPalette() {
   function run(id: string) {
     togglePalette();
     // The palette closes first so a command that opens a dialog gets focus.
+    if (id.startsWith("snippet:")) {
+      setTimeout(() => insertSnippetById(id.slice(8)), 0);
+      return;
+    }
     if (id.startsWith("help:")) {
       const [pkg, topic] = id.slice(5).includes("::") ? id.slice(5).split("::") : ["", id.slice(5)];
       setTimeout(() => openHelp(topic, pkg), 0);
@@ -1427,9 +1448,16 @@ function CommandPalette() {
               } else if (event.key === "ArrowUp") {
                 event.preventDefault();
                 setSelected((index) => Math.max(0, index - 1));
-              } else if (event.key === "Enter" && results[selected]) {
+              } else if (event.key === "Enter") {
+                // What is typed now decides, even when Enter comes before
+                // the list has caught up with the last key.
                 event.preventDefault();
-                run(results[selected].id);
+                const typed = event.currentTarget.value;
+                // A highlight left past the end of a list that just got
+                // shorter falls back to the first match, so Enter always
+                // does something when anything matches.
+                const choice = (typed === query ? results[selected] : undefined) ?? resultsFor(typed)[0];
+                if (choice) run(choice.id);
               }
             }}
           />

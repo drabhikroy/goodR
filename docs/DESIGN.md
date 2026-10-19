@@ -853,7 +853,7 @@ Aesthetic quality affects how usable an interface is perceived to be
 (Tractinsky, Katz, and Ikar 2000), which is a reason to care about it, not a
 replacement for testing.
 
-Every color pairing passes WCAG 2.2 AA in both appearances and all five
+Every color pairing passes WCAG 2.2 AA in all three appearances and all five
 color vision palettes, checked by `npm run audit:contrast`. Every pointer
 target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
 

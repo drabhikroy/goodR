@@ -3,11 +3,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { dismissMissing, goToLine, installPackages, newFile, restartR } from "../lib/app";
+import { dismissMissing, goToLine, installPackages, lastRanLine, newFile, restartAndRunTo, restartR } from "../lib/app";
 import * as editor from "../lib/editor";
 import { applyShinyFix, goToAppLine } from "../lib/shiny";
 import { getState, useStore } from "../lib/store";
-import { ChevronIcon, TriangleIcon, WarnIcon } from "./Icons";
+import { AlertIcon, ChevronIcon, TriangleIcon, WarnIcon } from "./Icons";
 import { OutputCard } from "./OutputCard";
 
 // Output cards inside the editor are separate React roots, mounted into the
@@ -123,6 +123,9 @@ function RStatusBanner() {
   const status = useStore((state) => state.r.status);
   const message = useStore((state) => state.r.message);
   const log = useStore((state) => state.r.log);
+  // After R stops, the objects the work made are gone. Running the script
+  // again up to where it had got brings them back in one press.
+  const upTo = useStore((state) => (state.r.status === "stopped" ? lastRanLine(state.active) : 0));
   if (status !== "stopped" && status !== "failed") return null;
   return (
     <div className="banner tone-danger" role="alert">
@@ -136,9 +139,20 @@ function RStatusBanner() {
           </details>
         )}
       </div>
-      <button type="button" className="button primary" onClick={restartR}>
-        Restart R
-      </button>
+      {upTo > 0 ? (
+        <>
+          <button type="button" className="button primary" onClick={() => restartAndRunTo(upTo)}>
+            Restart and run to line {upTo}
+          </button>
+          <button type="button" className="button" onClick={restartR}>
+            Restart R
+          </button>
+        </>
+      ) : (
+        <button type="button" className="button primary" onClick={restartR}>
+          Restart R
+        </button>
+      )}
     </div>
   );
 }
@@ -158,7 +172,7 @@ function ShinyBanner() {
   const several = new Set(findings.map((item) => item.file)).size > 1;
   return (
     <div className="banner tone-warn shiny-check" role="region" aria-label="Likely problems in this app">
-      <WarnIcon size={16} />
+      <AlertIcon size={16} />
       <div className="banner-text">
         <button type="button" className="shiny-check-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <strong>{findings.length === 1 ? "1 likely problem in this app" : `${findings.length} likely problems in this app`}</strong>

@@ -15,20 +15,53 @@ import * as editor from "../lib/editor";
 import { applyShinyFix, clearProblems, explainApp, explainProblem, goToAppLine, goToSpot, locateProblem, openAppInBrowser, openShare, reloadApp, runApp, runAppAction, stopApp } from "../lib/shiny";
 import { useStore, type AppProblem, type ShinyAppState } from "../lib/store";
 import { AppWindowIcon, RestartIcon, StopIcon, TriangleIcon } from "./Icons";
+import { ShinyMap } from "./ShinyMap";
 
 export function AppPane() {
   const run = useStore((state) => state.shinyApp);
+  const check = useStore((state) => state.shinyCheck);
+  const active = useStore((state) => state.active);
   const [showLog, setShowLog] = useState(false);
-  if (!run) return null;
+  const [view, setView] = useState<"app" | "map">("app");
+  // The map is for the app whose code is in front, and before an app has
+  // run it is all the sheet shows, beside a way to run it.
+  const graph = check && (!run || check.file === run.file || check.file === active) ? check.graph : null;
+  if (!run) {
+    if (!check) return null;
+    return (
+      <section className="report-pane app-pane" aria-label="App">
+        <div className="pane-toolbar">
+          <span className="report-name truncate">
+            <AppWindowIcon size={14} /> How {baseName(check.file)} connects
+          </span>
+          <button type="button" className="button small push-end" onClick={() => runApp(check.file)}>
+            <AppWindowIcon size={13} /> Run app
+          </button>
+        </div>
+        <ShinyMap graph={check.graph} />
+      </section>
+    );
+  }
   const live = run.status !== "ended";
   // A preview of the web version says so, since it runs without R.
   const title = run.preview ? `Web version of ${baseName(run.file)}` : baseName(run.file);
+  const showMap = view === "map" && graph;
   return (
     <section className="report-pane app-pane" aria-label="App">
       <div className="pane-toolbar">
         <span className="report-name truncate">
           <AppWindowIcon size={14} /> {title}
         </span>
+        {graph && (
+          <div className="view-switch" role="radiogroup" aria-label="Show">
+            <button type="button" role="radio" aria-checked={view === "app"} className={view === "app" ? "is-on" : ""} onClick={() => setView("app")}>
+              App
+            </button>
+            <button type="button" role="radio" aria-checked={view === "map"} className={view === "map" ? "is-on" : ""} onClick={() => setView("map")}>
+              How it connects
+            </button>
+          </div>
+        )}
         {live ? (
           <span className="report-actions push-end">
             {run.status === "running" && (
@@ -56,9 +89,10 @@ export function AppPane() {
           </button>
         )}
       </div>
-      {run.status === "starting" && <Starting run={run} />}
-      {run.status === "running" && <Running run={run} />}
-      {run.status === "ended" && <Ended run={run} />}
+      {showMap && <ShinyMap graph={graph} />}
+      {!showMap && run.status === "starting" && <Starting run={run} />}
+      {!showMap && run.status === "running" && <Running run={run} />}
+      {!showMap && run.status === "ended" && <Ended run={run} />}
       {run.log.length > 0 && (
         <div className="report-log">
           <button type="button" className="button small quiet" aria-expanded={showLog} onClick={() => setShowLog(!showLog)}>

@@ -125,6 +125,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("view.inspector", "Show or Hide the Canvas").accelerator("CmdOrCtrl+Alt+0").build(app)?)
         .item(&MenuItemBuilder::with_id("view.history", "Show Past Commands").accelerator("CmdOrCtrl+Shift+Y").build(app)?)
         .item(&MenuItemBuilder::with_id("view.startScreen", "Show Start Screen").accelerator("CmdOrCtrl+Shift+H").build(app)?)
+        .item(&MenuItemBuilder::with_id("view.focus", "Focus on the Script").accelerator("CmdOrCtrl+Alt+F").build(app)?)
         .separator()
         .item(&CheckMenuItemBuilder::with_id("view.layer.essentials", "Essentials").checked(!everything).build(app)?)
         .item(&CheckMenuItemBuilder::with_id("view.layer.everything", "Everything").checked(everything).build(app)?)

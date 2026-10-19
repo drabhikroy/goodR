@@ -150,3 +150,17 @@ export function documentFileName(kind: DocumentKind, title: string): string {
   const base = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "untitled";
   return `${base}.${kind === "quarto" ? "qmd" : "Rmd"}`;
 }
+
+/** The id Pandoc, and so Quarto and R Markdown, gives a heading: lower
+ * case, with spaces as hyphens, punctuation left out, and anything before
+ * the first letter dropped. */
+export function headingId(text: string) {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_.-]/gu, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/^[^\p{L}]+/u, "") || "section"
+  );
+}

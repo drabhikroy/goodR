@@ -106,7 +106,9 @@ to download Ollama and the models you choose.
   six typefaces, each shown in a live sample, a size from 11 to 24 points,
   three line spacings, and joined symbols for typefaces that have them.
   Line numbers, the current line band, wrapping, closing brackets,
-  brackets colored by depth, and indent width are each one switch
+  brackets colored by depth, and indent width are each one switch. Light,
+  Dark, and Paper, a warm page for long reading, each pass the same
+  contrast checks
 - **Completion and help from R.** Names, a function's arguments, and a data
   frame's columns complete in the script and at the prompt, from the
   engine R ships for its own console. Typing ?mean, searching in the title
@@ -143,7 +145,9 @@ to download Ollama and the models you choose.
   you edit. Render as HTML, Word, or PDF from the arrow beside the button.
   PDF is made with Typst, which comes with Quarto, so no LaTeX install is
   needed. When a chunk fails, the report says why in the same plain words
-  as everywhere else and underlines the failing line in your script
+  as everywhere else and underlines the failing line in your script. Once
+  rendered, a report renders again each time you save it, and the preview
+  opens at the section you are working on
 - **Shiny apps beside the code.** A Shiny app, whether app.R, ui.R and
   server.R, or any script that ends with `shinyApp()`, gets a Run app
   button. The app runs in its own R, so the prompt stays free while it is
@@ -163,7 +167,9 @@ to download Ollama and the models you choose.
   or reactive, a render function that does not suit its output, and an
   id used twice. Each is underlined at its line and listed above the
   script with Go to line and a one press fix where the fix is clear. An
-  app split into ui.R and server.R is read as one
+  app split into ui.R and server.R is read as one. The App sheet maps how
+  the app connects, inputs to reactives to outputs, so an output that
+  reads nothing, often a mistake, stands out
 - **Share an app as a web page.** Share as a web page, from the arrow
   beside Run app, makes a folder holding a page that runs the app in any
   browser, R included, so whoever opens it needs nothing installed. It is
@@ -182,6 +188,28 @@ to download Ollama and the models you choose.
   Go to the Spot selects it. A misspelled name gets a one click fix with the
   name you probably meant. Errors at the prompt get the same treatment. R's own
   message is one click away
+- **Warnings in plain words too.** A warning, such as values that would not
+  turn into numbers or rows a plot left out, is explained the same way,
+  with a round mark instead of an error's triangle. A package that fails to
+  install says which software it needs on your computer, with the command
+  that installs it ready to copy
+- **Undo the last run.** Option Command Z, or Undo run above a result, puts
+  your objects back as they were before you pressed Run, and says what it
+  put back. One press of Run is one run, so a whole Run file undoes at once
+- **Progress, and why a run was slow.** A run longer than a second shows a
+  slim bar over the results with the line, the time so far, and Stop. A
+  run of two seconds or more can show where its time went, function by
+  function, from R's own sampling while it ran
+- **Nothing lost.** Unsaved changes are kept as you type and come back after
+  a crash or a quit, with a note saying so. Saving automatically is a
+  choice in Settings. If R stops, one press restarts it and runs the script
+  again up to where you were
+- **Quick help and ready made code.** Rest the pointer on a function to see
+  what it does and how it is called, or on an object to see what it holds.
+  In the search, type insert for common tasks, such as reading a CSV file
+  or a t-test, with the parts to fill in selected in turn by Tab
+- **Focus mode.** Option Command F leaves only the script and the result on
+  the stage, with Leave focus always in view
 - **An optional assistant on your own computer.** Set it up in three
   steps: use the Ollama already on your Mac or a private copy kept inside
   the app, let the app check your Mac's memory and disk if you wish, and
@@ -210,7 +238,9 @@ to download Ollama and the models you choose.
   in a tab. Every column header shows its type, a small chart of its
   values, its range or most common value, and how many values are missing.
   Choose a column for its details, sort by it, or plot it in one click.
-  Rows load a hundred at a time, so large data stays quick
+  Keep only some rows, rename a column, or remove it, and the line of R
+  that does it goes into your script and runs. Rows load a hundred at a
+  time, so large data stays quick
 - **Packages and history.** The Packages sheet lists what is installed and
   attaches a package with a checkbox. Check for updates lists the
   packages with newer versions on CRAN, and Update all updates them, with
@@ -309,7 +339,8 @@ sort buttons.](docs/images/data-viewer.png)
 - It does not install R. It finds the R you have and points you to CRAN when
   there is none
 - It does not change your files on its own. Saving, installing, and
-  running are always your choice
+  running are always your choice, unless you turn on Save files
+  automatically
 
 ## Planned
 
@@ -453,6 +484,12 @@ kept in one file,
 `~/Library/Application Support/app.goodfor.ide/settings.json` on the Mac. A
 damaged settings file is set aside under a new name rather than deleted.
 
+Unsaved changes are copied to the app's own storage on this computer as you
+type, so a crash never loses them, and each copy is removed once its file
+is saved or closed. For Undo, R keeps references to your objects as they
+were before the last run, in memory only, until the next run. Timing a
+run writes R's samples to a temporary file that R removes when it quits.
+
 The data viewer asks R for one page of rows at a time and keeps nothing
 after the tab closes. Exporting a plot runs the code that drew it in a
 scratch environment, so nothing it assigns reaches your workspace, and puts
@@ -511,8 +548,8 @@ and does not belong in the script.
 ## Accessibility
 
 - Five color vision palettes, standard, deuteranopia, protanopia,
-  tritanopia, and monochrome, each in light and dark. An automated audit
-  runs 670 checks of WCAG 2.2 AA contrast, and confirms that
+  tritanopia, and monochrome, each in Light, Dark, and Paper. An automated
+  audit runs over 1,000 checks of WCAG 2.2 AA contrast, and confirms that
   states such as warning and error stay distinguishable under simulated
   color vision deficiency. Plots follow the chosen palette
 - Meaning never depends on color alone. Each state also carries its own
@@ -535,7 +572,7 @@ and does not belong in the script.
   streaming assistant answer is announced once, when it is finished, rather
   than word by word. Controls carry names and roles for screen readers,
   and every screen passes automated WCAG 2.2 A and AA checks with axe in
-  both appearances
+  every appearance
 
 Automated checks catch a great deal but not everything. Reports from people
 using VoiceOver or other assistive technology are especially welcome.
@@ -717,7 +754,7 @@ machine that lacks them. The continuous integration machines have all of
 them, and shiny too.
 
 `npm run test:ui` runs the interface tests in Chromium, including axe
-accessibility checks in both appearances and the 44 pixel target check on
+accessibility checks in every appearance and the 44 pixel target check on
 every screen, every Settings section, and every state of the Report
 pane. The preference tests check that
 the code typeface, size, and spacing reach the editor, that editor

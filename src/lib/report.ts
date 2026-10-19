@@ -61,7 +61,7 @@ const TARGET_WORDS: Record<RenderTarget, string> = { asWritten: "", html: " as H
  * Render button renders it as its header says. The Render menu can ask for
  * HTML, Word, or PDF instead.
  */
-export async function renderReport(target: RenderTarget = "asWritten", file: string | null = getState().active) {
+export async function renderReport(target: RenderTarget = "asWritten", file: string | null = getState().active, background = false) {
   let active = file;
   const { report } = getState();
   if (!active || !isReport(active)) {
@@ -74,21 +74,28 @@ export async function renderReport(target: RenderTarget = "asWritten", file: str
   }
   // The render reads the file from disk, so unsaved changes are saved. A
   // new document is saved for the first time, which asks for its name.
+  // These saves are part of rendering, so they do not count as a save that
+  // starts another render.
   if (active.startsWith("untitled:")) {
-    await saveFile(active);
+    await saveFile(active, false, true);
     const saved = getState().active;
     if (!saved || saved.startsWith("untitled:")) return;
     active = saved;
   } else if (editor.isDirty(active)) {
-    await saveFile(active);
+    await saveFile(active, false, true);
     if (editor.isDirty(active)) return;
   }
   editor.clearProblems(active);
   const id = crypto.randomUUID();
   setState({ report: { id, file: active, target, status: "running", progress: null, log: [], outputs: [], failure: null, started: Date.now(), finished: 0 } });
-  if (!getState().ui.inspector) togglePane("inspector");
-  showPanel("report");
-  announce(`Rendering ${baseName(active)}${TARGET_WORDS[target]}.`);
+  // A render the person asked for brings the report forward. One that
+  // follows a save happens in the background, so whatever they are
+  // looking at stays in front, and the Report button shows it working.
+  if (!background) {
+    if (!getState().ui.inspector) togglePane("inspector");
+    showPanel("report");
+    announce(`Rendering ${baseName(active)}${TARGET_WORDS[target]}.`);
+  }
   try {
     const result = await api.renderStart(id, active, target);
     patch(id, () => ({ status: result.status, outputs: result.outputs, failure: result.failure, finished: Date.now() }));

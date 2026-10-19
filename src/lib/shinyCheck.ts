@@ -81,9 +81,9 @@ export function tokenize(text: string): Token[] {
 }
 
 // Shiny's functions that make an input, by the id they are given first.
-const INPUT_MAKERS = /^(\w*Input|actionButton|actionLink|radioButtons|checkboxGroupInput|selectizeInput|varSelectInput|submitButton|\w+Picker|\w+Switch)$/;
+export const INPUT_MAKERS = /^(\w*Input|actionButton|actionLink|radioButtons|checkboxGroupInput|selectizeInput|varSelectInput|submitButton|\w+Picker|\w+Switch)$/;
 // Functions that show an output, by the id they are given first.
-const OUTPUT_MAKERS = /^\w*(Output|OutputUI)$|^DTOutput$|^downloadButton$|^downloadLink$/;
+export const OUTPUT_MAKERS = /^\w*(Output|OutputUI)$|^DTOutput$|^downloadButton$|^downloadLink$/;
 // Which output functions each render function can fill. A pair missing
 // from here is not judged.
 const PAIRS: Record<string, string[]> = {
@@ -101,7 +101,7 @@ const PAIRS: Record<string, string[]> = {
 // input$x can be read.
 const CONSUMERS = /^(render\w*|reactive|eventReactive|observe|observeEvent|isolate|bindEvent|reactivePoll|downloadHandler|withProgress)$/;
 // Ways to make a reactive that is read by calling it, as name().
-const REACTIVE_MAKERS = new Set(["reactive", "eventReactive", "reactiveVal", "reactivePoll", "reactiveFileReader"]);
+export const REACTIVE_MAKERS = new Set(["reactive", "eventReactive", "reactiveVal", "reactivePoll", "reactiveFileReader"]);
 // Apps built from modules, or with ids made in code, give ids that cannot
 // be read from the text, so the id checks stay quiet for them.
 const DYNAMIC_IDS = /\b(NS|moduleServer|callModule|insertUI)\s*\(|\b(inputId|outputId)\s*=\s*paste/;

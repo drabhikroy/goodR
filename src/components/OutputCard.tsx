@@ -13,13 +13,15 @@
 
 import { useLayoutEffect, useState } from "react";
 import type { RunProfile } from "../lib/types";
-import { applyFix, copyResult, installPackages, openExportPlot, runBlockAgain, showPlot, toggleResult, viewPlot } from "../lib/app";
+import { plotKind, readLabels, type PlotKind, type PlotLabels } from "../lib/plotEdit";
+import { plotColors } from "../theme/theme";
+import { applyFix, copyResult, editPlotCode, installPackages, openExportPlot, runBlockAgain, showPlot, toggleResult, viewPlot } from "../lib/app";
 import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
 import { isQuiet, SLOW_MS, useStore, type Block, type OutputItem } from "../lib/store";
 import { StreamText } from "./StreamText";
-import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon, UndoIcon } from "./Icons";
+import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, PencilIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon, UndoIcon } from "./Icons";
 
 function seconds(ms: number) {
   if (ms < 1000) return `${(ms / 1000).toFixed(2)} s`;
@@ -79,9 +81,15 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
     >
       {showLine && (
         <div className="cell-in">
-          <button type="button" className="cell-line" onClick={() => editor.goToLine(block.file, line)}>
-            Go to {label.toLowerCase()}
-          </button>
+          {/* On the stage there is room, so Run again, Copy, and Hide sit
+              in this row, always in view, rather than floating over the
+              result, where they would cover a plot. */}
+          <div className="cell-in-head">
+            <button type="button" className="cell-line" onClick={() => editor.goToLine(block.file, line)}>
+              Go to {label.toLowerCase()}
+            </button>
+            {done && !quiet && <ResultActions blockId={blockId} block={block} inline />}
+          </div>
           <pre className="cell-code">{block.code.split("\n").slice(0, 4).join("\n") + (block.code.split("\n").length > 4 ? "\n..." : "")}</pre>
         </div>
       )}
@@ -104,7 +112,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
           </header>
         )}
         {slow && block.profile && showTime && <TimeSpent profile={block.profile} duration={block.duration} />}
-        {done && !quiet && <ResultActions blockId={blockId} block={block} />}
+        {done && !quiet && !showLine && <ResultActions blockId={blockId} block={block} />}
         {block.paused && (
           <div className="output-paused">
             <PauseIcon size={14} />
@@ -167,10 +175,10 @@ function TimeSpent({ profile, duration }: { profile: RunProfile; duration: numbe
  * is inside it, so they cost nothing to look at the rest of the time and
  * are never more than one move away.
  */
-function ResultActions({ blockId, block }: { blockId: string; block: Block }) {
+function ResultActions({ blockId, block, inline = false }: { blockId: string; block: Block; inline?: boolean }) {
   const hasText = block.items.some((item) => item.type !== "plot");
   return (
-    <div className="result-actions" role="group" aria-label="Result actions">
+    <div className={`result-actions ${inline ? "is-inline" : ""}`} role="group" aria-label="Result actions">
       <button type="button" className="result-action" aria-label="Run again" title="Run again" onClick={() => runBlockAgain(blockId)}>
         <PlayIcon size={12} />
       </button>
@@ -204,7 +212,7 @@ function Item({ item, blockId, large }: { item: OutputItem; blockId: string; lar
       // On the stage a plot fills the space it has. Under a line of the
       // script it is a small copy, so a tall picture never pushes the
       // rest of the script out of view. Either opens full size.
-      if (large) return <PlotFigure index={item.plot} png={item.png} />;
+      if (large) return <PlotFigure index={item.plot} png={item.png} blockId={blockId} />;
       return (
         <button type="button" className="output-plot" onClick={() => viewPlot(item.plot)} aria-label={`Plot ${item.plot + 1}, view full size`}>
           <img src={`data:image/png;base64,${item.png}`} alt="" />
@@ -218,9 +226,14 @@ function Item({ item, blockId, large }: { item: OutputItem; blockId: string; lar
   }
 }
 
-/** A plot at the canvas's width, with the two things done with a plot,
- * looking closer and exporting, on its own bar. */
-export function PlotFigure({ index, png }: { index: number; png: string }) {
+/** A plot at the canvas's width, with the things done with a plot,
+ * looking closer, changing its labels, and exporting, on its own bar.
+ * Labels can be changed only for a plot from the script whose code this
+ * can read, since the change is made in that code. */
+export function PlotFigure({ index, png, blockId }: { index: number; png: string; blockId?: string }) {
+  const code = useStore((state) => (blockId ? (state.blocks[blockId]?.code ?? "") : ""));
+  const kind = code ? plotKind(code) : null;
+  const [editing, setEditing] = useState(false);
   return (
     <figure className="plot-figure">
       <button type="button" className="plot-figure-image" onClick={() => viewPlot(index)} aria-label={`Plot ${index + 1}, view full size`}>
@@ -228,14 +241,81 @@ export function PlotFigure({ index, png }: { index: number; png: string }) {
       </button>
       <figcaption className="plot-figure-bar">
         <span className="muted">Plot {index + 1}</span>
-        <button type="button" className="button small quiet push-end" onClick={() => viewPlot(index)}>
+        {kind && blockId && (
+          <button type="button" className="button small quiet push-end" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+            <PencilIcon size={14} /> Edit labels
+          </button>
+        )}
+        <button type="button" className={`button small quiet ${kind && blockId ? "" : "push-end"}`} onClick={() => viewPlot(index)}>
           <ExpandIcon size={14} /> Full size
         </button>
         <button type="button" className="button small quiet" onClick={() => (showPlot(index), openExportPlot())}>
           <SaveIcon size={14} /> Export
         </button>
       </figcaption>
+      {editing && kind && blockId && <PlotLabelsForm blockId={blockId} code={code} kind={kind} onDone={() => setEditing(false)} />}
     </figure>
+  );
+}
+
+/**
+ * The title, the axis labels, and for a base R plot the color, as fields
+ * filled in from the code. Apply changes the code and draws the plot
+ * again. An empty field goes back to the plot's own default.
+ */
+function PlotLabelsForm({ blockId, code, kind, onDone }: { blockId: string; code: string; kind: PlotKind; onDone: () => void }) {
+  const palette = useStore((state) => state.settings.palette);
+  const [labels, setLabels] = useState<PlotLabels>(() => readLabels(code));
+  const colors = plotColors(palette);
+  const set = (key: keyof PlotLabels) => (event: React.ChangeEvent<HTMLInputElement>) => setLabels({ ...labels, [key]: event.target.value });
+  return (
+    <form
+      className="plot-labels"
+      aria-label="Plot labels"
+      onSubmit={(event) => {
+        event.preventDefault();
+        editPlotCode(blockId, labels);
+        onDone();
+      }}
+    >
+      <label>
+        <span>Title</span>
+        <input value={labels.title} onChange={set("title")} autoFocus />
+      </label>
+      <label>
+        <span>Horizontal axis</span>
+        <input value={labels.x} onChange={set("x")} />
+      </label>
+      <label>
+        <span>Vertical axis</span>
+        <input value={labels.y} onChange={set("y")} />
+      </label>
+      {kind.kind === "base" && kind.colorEditable && (
+        <fieldset className="plot-colors">
+          <legend>Color</legend>
+          <label className="plot-color">
+            <input type="radio" name={`color-${blockId}`} checked={!labels.color} onChange={() => setLabels({ ...labels, color: "" })} />
+            <span>As it is now</span>
+          </label>
+          {colors.map((color, at) => (
+            <label key={color} className="plot-color">
+              <input type="radio" name={`color-${blockId}`} checked={labels.color.toLowerCase() === color.toLowerCase()} onChange={() => setLabels({ ...labels, color })} />
+              <span className="plot-swatch" style={{ background: color }} aria-hidden="true" />
+              <span className="visually-hidden">Color {at + 1} of the palette, {color}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <p className="hint">{kind.kind === "ggplot" ? "This changes labs() in the code that drew the plot, then draws it again." : "This changes the code that drew the plot, then draws it again."}</p>
+      <div className="button-row">
+        <button type="submit" className="button primary">
+          Apply
+        </button>
+        <button type="button" className="button quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 

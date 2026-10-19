@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react";
 import type { GuideTarget } from "./guide";
 import type { ShinyFinding } from "./shinyCheck";
+import type { ShinyGraph } from "./shinyGraph";
 import type { Frame } from "./shinyTrace";
 import type { RunProfile } from "./types";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
@@ -258,6 +259,8 @@ export type State = {
      * anything, as a browser's home button would. Work keeps running
      * behind it, and any open or new file returns to it. */
     showStart: boolean;
+    /** Hides everything but the script and the result on the stage. */
+    focus: boolean;
   };
   /** The help page on show, with the pages before and after it. */
   help: { page: HelpView | null; back: HelpRef[]; forward: HelpRef[]; query: string; loading: boolean; missing: string };
@@ -273,7 +276,7 @@ export type State = {
   /** The latest Shiny app, running or not, or null before the first. */
   shinyApp: ShinyAppState | null;
   /** Likely mistakes in the Shiny app in front, read from its code. */
-  shinyCheck: { file: string; findings: ShinyFinding[] } | null;
+  shinyCheck: { file: string; findings: ShinyFinding[]; graph: ShinyGraph } | null;
   /** Exporting an app as a web page, while the Share dialog is open. */
   share: ShareState | null;
   /** Every R session's own record, by key. The active session's record is
@@ -359,7 +362,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false, focus: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

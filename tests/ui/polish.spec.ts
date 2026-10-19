@@ -88,3 +88,156 @@ test("a run that mostly waited says so instead of listing functions", async ({ p
   await stage(page).getByRole("button", { name: /see where the time went/ }).click({ timeout: 6000 });
   await expect(stage(page).getByRole("group", { name: "Where the time went" })).toContainText("waiting rather than working");
 });
+
+test("unsaved work comes back after the app closes unexpectedly, and says so", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "kept <- 42\n");
+  await page.waitForTimeout(600);
+  // A new launch, as after a crash, rather than a reload of the window.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  const useR = page.getByRole("button", { name: "Use this R" });
+  if (await useR.isVisible().catch(() => false)) await useR.click();
+  await expect(page.locator(".notice")).toContainText("Brought back unsaved changes to Untitled");
+  await expect(page.locator(".editor-host .cm-content")).toContainText("kept <- 42");
+});
+
+test("files can save by themselves after typing stops, when that is chosen", async ({ page }) => {
+  await openExample(page);
+  await page.keyboard.press("Control+,");
+  await page.getByRole("button", { name: "Editor", exact: true }).click();
+  await page.getByRole("checkbox", { name: /Save files automatically/ }).check();
+  await page.keyboard.press("Escape");
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("\n# saved by itself\n");
+  await expect(page.getByRole("tab", { name: /analysis\.R/ })).toContainText("edited");
+  await expect(page.getByRole("tab", { name: /analysis\.R/ })).not.toContainText("edited", { timeout: 4000 });
+});
+
+test("after R stops, one press restarts it and runs the script back to where it was", async ({ page }) => {
+  await openExample(page);
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+Home");
+  for (let line = 0; line < 3; line += 1) await page.keyboard.press("ArrowDown");
+  // Run to the cursor, on line 4, data(penguins).
+  await page.keyboard.press("Alt+Control+b");
+  await expect(page.locator("#object-chips").getByRole("button", { name: /^penguins / })).toBeVisible();
+  await typeAtPrompt(page, "quit()");
+  const banner = page.getByRole("alert");
+  await expect(banner).toContainText("R quit.");
+  await banner.getByRole("button", { name: "Restart and run to line 4" }).click();
+  await expectReady(page);
+  await expect(page.locator("#object-chips").getByRole("button", { name: /^penguins / })).toBeVisible();
+});
+
+test("resting the pointer on a function or an object shows quick help, and Escape closes it", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "data(penguins)\nmean(penguins$body_mass)");
+  await runLine(page);
+  await expect(page.locator("#object-chips").getByRole("button", { name: /^penguins / })).toBeVisible();
+  await page.locator(".editor-host .cm-line", { hasText: "mean(" }).getByText("mean", { exact: true }).hover();
+  const tip = page.locator(".quick-help");
+  await expect(tip).toContainText("mean, from base");
+  await expect(tip).toContainText("Arithmetic Mean");
+  await expect(tip.locator("code")).toHaveText("mean(x, trim = 0, na.rm = FALSE, ...)");
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  // An object says what it holds, without asking R.
+  await page.mouse.move(0, 0);
+  // "penguins" starts five characters in, after "mean(", and every
+  // character of code is the same width.
+  const box = (await page.locator(".editor-host .cm-line", { hasText: "mean(" }).getByText("mean", { exact: true }).boundingBox())!;
+  const width = box.width / 4;
+  await page.mouse.move(box.x + width * 7, box.y + box.height / 2);
+  await expect(tip).toContainText("Data frame, 344 rows, 8 columns");
+});
+
+test("ready made code is in the search under Insert, with its blanks selected in turn", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "");
+  await expect(page.locator(".editor-host .cm-placeholder")).toContainText("type insert for ready made code");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("insert csv");
+  const option = page.getByRole("option", { name: /Insert: Read a CSV file/ });
+  await expect(option).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".editor-host .cm-content")).toContainText('data <- read.csv("data.csv")');
+  // The first blank is selected, so typing replaces it.
+  await page.keyboard.type("penguins.csv");
+  await expect(page.locator(".editor-host .cm-content")).toContainText('read.csv("penguins.csv")');
+});
+
+test("focus mode leaves the script and the result, and the way out stays in view", async ({ page }) => {
+  await openExample(page);
+  await expect(page.locator(".composer")).toBeVisible();
+  await page.keyboard.press("Alt+Control+f");
+  await expect(page.locator(".composer")).toBeHidden();
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(page.locator(".canvas-bar")).toBeHidden();
+  await expect(stage(page)).toBeVisible();
+  await page.getByRole("button", { name: "Leave focus" }).click();
+  await expect(page.locator(".composer")).toBeVisible();
+  await expect(page.locator(".sidebar")).toBeVisible();
+});
+
+test("Paper is an appearance of its own", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: "Paper" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "paper");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim())).toBe("#FBF8F2");
+});
+
+test("keeping some rows from the data viewer writes the line into the script and runs it", async ({ page }) => {
+  await openExample(page);
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+Home");
+  for (let line = 0; line < 3; line += 1) await page.keyboard.press("ArrowDown");
+  await runLine(page);
+  await page.locator("#object-chips").getByRole("button", { name: /^penguins / }).click();
+  const viewer = page.getByRole("region", { name: "Data viewer, penguins" }).first();
+  await viewer.getByRole("button", { name: /^bill_len/ }).click();
+  await viewer.getByRole("button", { name: "Keep only some rows" }).click();
+  await viewer.getByLabel("Comparison").selectOption({ label: "more than" });
+  await viewer.getByLabel("Value").fill("40");
+  await viewer.getByRole("button", { name: "Keep these rows" }).click();
+  await expect(page.locator(".notice")).toContainText(/Added line \d+ to analysis\.R and ran it: kept the rows where bill_len is more than 40/);
+  await page.getByRole("tab", { name: /analysis\.R/ }).click();
+  await expect(page.locator(".editor-host .cm-content")).toContainText("penguins <- subset(penguins, bill_len > 40)");
+  await expect(page.locator("#object-chips").getByRole("button", { name: /^penguins data frame, 120 rows/ })).toBeVisible();
+});
+
+test("a plot's labels can be changed from the stage, in the code that drew it", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "hist(penguins$body_mass)");
+  await runLine(page);
+  await stage(page).getByRole("button", { name: "Edit labels" }).click();
+  const form = stage(page).getByRole("form", { name: "Plot labels" });
+  await form.getByLabel("Title").fill("Body mass");
+  await form.getByLabel("Horizontal axis").fill("Grams");
+  await form.getByRole("radio", { name: /Color 1 of the palette/ }).check();
+  await form.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".editor-host .cm-content")).toContainText('hist(penguins$body_mass, main = "Body mass", xlab = "Grams", col = "#');
+  await expect(stage(page).locator(".plot-figure")).toBeVisible();
+  // The old picture is replaced, not kept beside the new one.
+  await expect(page.getByRole("listbox", { name: "Outputs" }).getByRole("option")).toHaveCount(1);
+});
+
+test("a Shiny app's App sheet maps how its parts connect, before and while it runs", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use this R" }).click();
+  await page.getByRole("button", { name: "Open the examples" }).click();
+  await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: "app.R" }).first().click();
+  await page.getByRole("button", { name: "App", exact: true }).click();
+  const map = page.getByRole("group", { name: "How the app connects" });
+  await expect(map).toBeVisible();
+  await map.getByRole("button", { name: "output$waiting_plot" }).click();
+  await expect(page.locator(".shiny-map-detail")).toContainText("output$waiting_plot reads input$bins.");
+  await expect(map.getByRole("button", { name: "input$bins" })).toHaveClass(/is-linked/);
+  // Once the app runs, the map is one switch away from the app itself.
+  await page.getByRole("button", { name: "Run app", exact: true }).first().click();
+  await page.getByRole("radio", { name: "How it connects" }).click();
+  await expect(map).toBeVisible();
+});

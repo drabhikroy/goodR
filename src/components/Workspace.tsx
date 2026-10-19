@@ -10,7 +10,7 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showHelpScreen, showStartScreen, stop, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showHelpScreen, showStartScreen, stop, toggleFocus, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -25,11 +25,14 @@ import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, 
 import { Sidebar } from "./Sidebar";
 
 export function Workspace() {
-  const sidebar = useStore((state) => state.ui.sidebar && state.project !== null);
+  const focus = useStore((state) => state.ui.focus);
+  const sidebar = useStore((state) => state.ui.sidebar && state.project !== null && !state.ui.focus);
   const active = useStore((state) => state.active);
   const viewingData = Boolean(active?.startsWith("data:"));
+  // Focus mode hides the rest with styles rather than removing it, so the
+  // prompt keeps what was typed and the timeline its place.
   return (
-    <div className="workspace">
+    <div className={`workspace ${focus ? "is-focus" : ""}`}>
       {sidebar && <Sidebar />}
       <div className="workspace-main">
         <TitleBar besideSidebar={sidebar} />
@@ -99,6 +102,7 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       </button>
       <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">
+        <LeaveFocus />
         <RStatus />
         <PanelToggle />
       </div>
@@ -115,6 +119,18 @@ function SearchField() {
       <SearchIcon size={14} />
       <span>Search help and commands</span>
       <kbd>{keyLabel("⌘K")}</kbd>
+    </button>
+  );
+}
+
+/** While focus mode is on, the way out stays in view, so it is never a
+ * mode someone is stuck in. */
+function LeaveFocus() {
+  const focus = useStore((state) => state.ui.focus);
+  if (!focus) return null;
+  return (
+    <button type="button" className="button small leave-focus" onClick={toggleFocus} title={`Leave focus mode, ${keyLabel("⌥⌘F")}`}>
+      Leave focus
     </button>
   );
 }
@@ -490,7 +506,7 @@ function RunButton() {
   const elapsed = useElapsed();
   const active = useStore((state) => state.active);
   const scope = useStore((state) => runScopeFor(state.active));
-  const undoable = useStore((state) => Boolean(state.undo[state.activeSession]));
+  const undoable = useStore((state) => Boolean(state.undo[state.activeSession]) && state.r.status !== "busy");
   const { open, setOpen, box } = usePopover();
   if (busy) {
     return (

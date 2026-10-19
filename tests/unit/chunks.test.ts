@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, newDocumentText, sectionAt } from "../../src/lib/chunks";
+import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, headingId, newDocumentText, sectionAt } from "../../src/lib/chunks";
 import { statementRanges } from "../../src/lib/statements";
 
 // Line numbers below count from zero, as the editor does.
@@ -89,5 +89,14 @@ describe("new documents", () => {
     expect(chunksOf(text).map((chunk) => chunk.label)).toEqual(["setup", "summary", "speed-plot"]);
     expect(documentFileName("rmarkdown", "My First Report!")).toBe("my-first-report.Rmd");
     expect(documentFileName("quarto", "  ")).toBe("untitled.qmd");
+  });
+});
+
+describe("headingId", () => {
+  it("gives a heading the id Pandoc gives it, for opening the preview there", () => {
+    expect(headingId("Body mass by species")).toBe("body-mass-by-species");
+    expect(headingId("1. First steps, again!")).toBe("first-steps-again");
+    expect(headingId("Größe & Gewicht")).toBe("größe-gewicht");
+    expect(headingId("!!!")).toBe("section");
   });
 });

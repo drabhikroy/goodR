@@ -407,7 +407,9 @@ export function createMockBackend(): Backend {
     const assign = /^([A-Za-z.][\w.]*)\s*<-/.exec(trimmed);
     if (assign) {
       const name = assign[1];
-      if (/lm\(/.test(trimmed)) setObject(r, { name, kind: "model", class: "lm", summary: "linear model, R squared 0.76", columns: [] });
+      const before = r.objects.find((object) => object.name === name);
+      if (/subset\(/.test(trimmed) && before) setObject(r, { ...before, summary: before.summary.replace(/\d+ rows/, "120 rows") });
+      else if (/lm\(/.test(trimmed)) setObject(r, { name, kind: "model", class: "lm", summary: "linear model, R squared 0.76", columns: [] });
       else if (/aggregate|data\.frame|na\.omit/.test(trimmed)) setObject(r, { name, kind: "data", class: "data.frame", summary: "data frame, 3 rows, 2 columns", columns: ["species", "body_mass"] });
       else setObject(r, { name, kind: "value", class: "numeric", summary: "numeric, 1 value", columns: [] });
       return true;

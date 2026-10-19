@@ -144,6 +144,14 @@ export const RestartIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** A pencil, for changing something. */
+export const PencilIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M10.5 2.5l3 3L5.5 13.5H2.5v-3z" />
+    <path d="M9 4l3 3" />
+  </Svg>
+);
+
 /** Undo: an arrow curving back to the left. */
 export const UndoIcon = (props: IconProps) => (
   <Svg {...props}>

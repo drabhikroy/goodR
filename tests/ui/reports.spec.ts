@@ -87,3 +87,26 @@ test("a long render can be stopped, and says so", async ({ page }) => {
   await expect(pane).toContainText("Rendering stopped");
   await expect(page.getByRole("button", { name: "Render", exact: true })).toBeVisible();
 });
+
+test("a rendered report renders again after each save, opening at the section being edited", async ({ page }) => {
+  await openReport(page);
+  await page.getByRole("button", { name: "Render", exact: true }).click();
+  const pane = page.getByRole("region", { name: "Report" });
+  await expect(pane).toContainText("report.html, rendered in");
+  await expect(pane.getByRole("checkbox", { name: "Render again each time the file is saved" })).toBeChecked();
+  const first = await page.evaluate(() => (window as unknown as { goodfor: { getState: () => { report: { finished: number } } } }).goodfor.getState().report.finished);
+  // Back on the canvas, the next render happens without taking it over.
+  await page.getByRole("button", { name: "Back to the canvas" }).click();
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("\nMore words.\n");
+  await page.keyboard.press("Control+s");
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { goodfor: { getState: () => { report: { finished: number; status: string } } } }).goodfor.getState().report.finished))
+    .toBeGreaterThan(first);
+  await expect(page.getByRole("button", { name: "Report", exact: true })).toHaveAttribute("aria-pressed", "false");
+  // The cursor is in the section "Body mass by species", so the preview
+  // opens there.
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await expect(page.locator('iframe[title="Preview of report.html"]')).toHaveAttribute("src", /#body-mass-by-species$/);
+});

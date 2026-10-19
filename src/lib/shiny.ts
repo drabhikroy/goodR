@@ -22,6 +22,7 @@ import type { Backend } from "./backend";
 import * as editor from "./editor";
 import { announce, baseName, folderOf, installPackages, notify, openDialog, openFile, saveFile, showPanel, togglePane } from "./app";
 import { explainError } from "./errors";
+import { shinyGraph } from "./shinyGraph";
 import { checkShinyApp, closestName, tokenize, type ShinyFinding, type ShinyFix } from "./shinyCheck";
 import { describePlace, parseFrame, placeOf } from "./shinyTrace";
 import { getState, setState, type AppProblem, type ShinyAppState } from "./store";
@@ -244,7 +245,8 @@ export async function checkShinyFile(path: string | null) {
     if (text !== null && text !== undefined) files.push({ file, text });
   }
   const findings: ShinyFinding[] = checkShinyApp(files);
-  setState({ shinyCheck: { file: path, findings } });
+  // The map of how the app's parts connect is read from the same files.
+  setState({ shinyCheck: { file: path, findings, graph: shinyGraph(files) } });
   for (const { file } of files) {
     editor.setLintMarks(
       file,
