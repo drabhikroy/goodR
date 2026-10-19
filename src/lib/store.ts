@@ -191,6 +191,10 @@ export type State = {
     panel: Panel;
     /** The plot shown full size over the window, or null. */
     plotView: number | null;
+    /** The output on the stage, by its key, or null to show the latest. */
+    stage: string | null;
+    /** An output kept on the stage above the current one, for comparing. */
+    stagePin: string | null;
     /** Shows the app's own help over everything, without closing anything. */
     showHelp: boolean;
     /** The step of the tour on show, or null when it is not running. */
@@ -291,7 +295,7 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, showHelp: false, tour: null, showStart: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, showHelp: false, tour: null, showStart: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,

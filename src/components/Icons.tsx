@@ -248,6 +248,13 @@ export const ExpandIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** A pin, for keeping an output on the stage. */
+export const PinIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5" />
+  </Svg>
+);
+
 /** A prompt: the mark for code going in. */
 export const CodeIcon = (props: IconProps) => (
   <Svg {...props}>

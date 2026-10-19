@@ -133,5 +133,5 @@ test("sharing without shinylive explains it and offers to install it", async ({ 
   await dialog.getByRole("button", { name: "Choose a folder and make it" }).click();
   await expect(dialog).toContainText("The shinylive package is not installed yet");
   await dialog.getByRole("button", { name: "Install shinylive" }).click();
-  await expect(page.getByRole("log")).toContainText('install.packages(c("shinylive"))');
+  await expect(page.getByRole("region", { name: "Stage" })).toContainText('install.packages(c("shinylive"))');
 });

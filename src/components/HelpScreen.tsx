@@ -77,15 +77,16 @@ const TOPICS: Topic[] = [
   {
     id: "canvas",
     label: "The canvas",
-    hint: "Where everything R makes appears",
+    hint: "The stage, the timeline, and pinning",
     body: () => (
       <>
         <p>
-          The canvas, beside the script, is one feed of everything R makes, newest at the bottom: printed values, tables, messages, and plots. A result from the script is a card with a link back to the line
-          that made it. Point at the card and that line lights up.
+          The canvas, beside the script, has a stage for one output at a time, as large as the space allows: a plot scaled to fill it, a data frame shown by its name as a table you can sort, and printed
+          text in a block that is easy to read. A new output takes the stage as it arrives, and putting the cursor on a line that made one brings that one back. The stage names the line, with a link to it.
         </p>
         <p>
-          A plot fills the card&#8217;s width. Full size shows it over the window, where the arrow keys move between every plot of the session, and Export saves it for a slide, a document, or a journal column.
+          Under the stage, the timeline holds every output of the session as a small preview, oldest on the left. Press one, or move along it with the arrow keys, to put it on the stage. Pin an output to keep it
+          on the stage above the current one, to compare two plots or a plot and a table. Full size shows a plot over the window, and Export saves it for a slide, a document, or a journal column.
         </p>
         <p>
           The chips along the top are the objects in R. A data frame opens in the data viewer, and anything else says what it is. The buttons at the top right open sheets over the canvas: R help, Packages,

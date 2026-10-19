@@ -21,24 +21,28 @@ import {
   openDialog,
   openExportPlot,
   openHelp,
+  pinOnStage,
   refreshPackages,
   setPackageAttached,
   setPlotArea,
   showPanel,
+  showOnStage,
   showPlot,
   updateSettings,
   viewData,
   viewPlot,
 } from "../lib/app";
 import { keyLabel } from "../lib/commands";
+import * as editor from "../lib/editor";
 import { cleanHelp } from "../lib/helpHtml";
 import { useStore, type ConsoleEntry, type Panel } from "../lib/store";
 import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
-import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
+import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
 import { Composer, HistoryList } from "./Composer";
+import { DataViewer } from "./DataViewer";
 import { OutputCard, PlotFigure } from "./OutputCard";
 import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
@@ -101,7 +105,7 @@ export function Canvas() {
           {sheet.id === "assistant" && <AssistantPane />}
         </div>
       ) : (
-        <Feed />
+        <StageArea />
       )}
       {sheet?.id !== "assistant" && <Composer />}
     </aside>
@@ -212,7 +216,7 @@ function ObjectChips() {
   );
 }
 
-/** A stretch of the feed: one script result, one note, or one command
+/** A stretch of the record: one script result, one note, or one command
  * typed at the prompt with everything it printed. */
 type Group = { type: "block"; id: number; blockId: string } | { type: "note"; entry: ConsoleEntry } | { type: "typed"; id: number; input: ConsoleEntry | null; out: ConsoleEntry[] };
 
@@ -229,113 +233,241 @@ function groupFeed(entries: ConsoleEntry[]): Group[] {
   return groups;
 }
 
-/** The feed of results, newest at the bottom. It follows new results only
- * while the reader is already at the bottom, so scrolling up to read an
- * earlier one is never yanked away. */
-function Feed() {
+/** Each group's key on the stage and in the timeline. */
+function keyOf(group: Group) {
+  return group.type === "block" ? `b:${group.blockId}` : group.type === "note" ? `n:${group.entry.id}` : `t:${group.id}`;
+}
+
+/** Everything the session has made, oldest first, without script results
+ * that printed nothing or that a rerun has since replaced. */
+function useOutputs(): Group[] {
   const entries = useStore((state) => state.console);
   const order = useStore((state) => state.blockOrder);
   const blocks = useStore((state) => state.blocks);
   const inline = useStore((state) => state.settings.outputLayout === "inline");
-  const box = useRef<HTMLDivElement>(null);
-  const stuck = useRef(true);
   const live = new Set(order);
-  // A script result that printed nothing is shown by its gutter check
-  // alone, and a result since replaced by a rerun is gone.
-  const groups = groupFeed(entries).filter((group) => {
+  return groupFeed(entries).filter((group) => {
     if (group.type !== "block") return true;
     // Under each line, script results sit in the script itself.
     if (inline) return false;
     const block = blocks[group.blockId];
     return live.has(group.blockId) && block && !(block.status === "ok" && block.items.length === 0 && !block.paused);
   });
+}
 
-  const hasResults = groups.some((group) => group.type !== "note");
+/** The data frame a statement shows when the statement is just its name,
+ * such as `mass_by_species`, which the stage then shows as a table. */
+function useBareFrame(blockId: string) {
+  const code = useStore((state) => state.blocks[blockId]?.code.trim() ?? "");
+  return useStore((state) => state.objects.find((object) => object.name === code && object.kind === "data" && object.class !== "matrix")?.name ?? null);
+}
 
-  useLayoutEffect(() => {
-    if (stuck.current && box.current) box.current.scrollTop = box.current.scrollHeight;
-  });
+/**
+ * The stage and the timeline under it. The stage shows one output at a
+ * time, as large as the space allows: a plot scaled to fill it, a data
+ * frame as a table, printed text in a block that is easy to read. It
+ * follows the work: a new output takes the stage as it arrives, and moving
+ * the cursor onto a line that made one brings that one back. The timeline
+ * holds every output of the session as a small preview, to go back to any
+ * of them, and one can be pinned to stay on the stage above the current
+ * one, to compare the two.
+ */
+function StageArea() {
+  const outputs = useOutputs();
+  const chosen = useStore((state) => state.ui.stage);
+  const pin = useStore((state) => state.ui.stagePin);
+  const active = useStore((state) => state.active);
+  const cursorLine = useStore((state) => state.cursorLine);
+  const blocks = useStore((state) => state.blocks);
+  const results = outputs.filter((group) => group.type !== "note");
+  const current = outputs.find((group) => keyOf(group) === chosen) ?? results[results.length - 1] ?? outputs[outputs.length - 1] ?? null;
+  const pinned = pin && pin !== (current && keyOf(current)) ? (outputs.find((group) => keyOf(group) === pin) ?? null) : null;
 
-  // Plots and long output settle after the first paint, as images load and
-  // text streams in, and the feed itself gets shorter when the row of
-  // object chips above it wraps. Either way it keeps to its bottom, for as
-  // long as the reader has not scrolled up.
-  const content = useRef<HTMLDivElement>(null);
+  // Moving the cursor onto a line that made an output brings it to the
+  // stage. Only a move counts, so a choice made in the timeline stays
+  // until the cursor moves again.
   useEffect(() => {
-    if (!content.current || !box.current) return;
-    const observer = new ResizeObserver(() => {
-      if (stuck.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+    if (!active) return;
+    const lines = editor.blockLines(active);
+    const here = outputs.find((group) => {
+      if (group.type !== "block") return false;
+      const block = blocks[group.blockId];
+      const to = lines.get(group.blockId);
+      return block?.file === active && to !== undefined && cursorLine >= to - (block.toLine - block.fromLine) && cursorLine <= to;
     });
-    observer.observe(content.current);
-    observer.observe(box.current);
-    return () => observer.disconnect();
-  }, []);
+    if (here) showOnStage(keyOf(here));
+    // Only the cursor and the file in front decide this.
+  }, [cursorLine, active]);
 
-  // New plots are drawn at the feed's width, so they arrive sharp and
-  // with readable text rather than being shrunk to fit.
+  // New plots are rendered at the stage's own size and shape, so they
+  // arrive filling it, sharp, with text in proportion.
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!box.current) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width - 40;
-      setPlotArea(width, Math.round(width * 0.62));
-    });
-    observer.observe(box.current);
+    if (!body.current) return;
+    const observer = new ResizeObserver(([entry]) => setPlotArea(entry.contentRect.width - 32, entry.contentRect.height - 120));
+    observer.observe(body.current);
     return () => observer.disconnect();
   }, []);
 
   return (
-    <div
-      className="feed"
-      id="canvas-feed"
-      ref={box}
-      role="log"
-      aria-label="Results"
-      aria-live="off"
-      // Focusable so keyboard users can scroll back through results.
-      tabIndex={0}
-      // The feed lets go of the bottom only when the reader moves up: a
-      // wheel or trackpad turn, a key, or the scroll bar. The browser also
-      // scrolls on its own as content grows and shrinks, and that never
-      // counts. Reaching the bottom again takes hold of it once more.
-      onWheel={(event) => event.deltaY < 0 && (stuck.current = false)}
-      onKeyDown={(event) => ["ArrowUp", "PageUp", "Home"].includes(event.key) && (stuck.current = false)}
-      onPointerDown={(event) => event.target === event.currentTarget && (stuck.current = false)}
-      onScroll={(event) => {
-        const element = event.currentTarget;
-        if (element.scrollHeight - element.scrollTop - element.clientHeight < 8) stuck.current = true;
-      }}
-    >
-      <div className="feed-content" ref={content}>
-        {hasResults && (
-          <div className="feed-tools">
-            <button type="button" className="button small quiet" onClick={clearConsole}>
-              Clear
-            </button>
-          </div>
-        )}
-        {groups.map((group) =>
-          group.type === "block" ? (
-            <OutputCard key={`b${group.id}`} blockId={group.blockId} showLine />
-          ) : group.type === "note" ? (
-            <p key={`n${group.entry.id}`} className="feed-note">
-              {group.entry.text.replace(/\n$/, "")}
-            </p>
-          ) : (
-            <TypedCard key={`t${group.id}`} input={group.input} out={group.out} />
-          ),
-        )}
-        {/* Until something has run, the feed says what will appear here. */}
-        {!hasResults && (
+    <>
+      <section className="stage" aria-label="Stage" ref={body}>
+        {!current && (
           <div className="feed-empty">
-            <p className="feed-empty-title">Results appear here</p>
+            <p className="feed-empty-title">Outputs appear here</p>
             <p className="muted">
-              Run a line of your script with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Plots, tables, and values land here in order, each with the line it came from.
+              Run a line of your script with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box below. Each plot, table, and printed result shows here as large as it fits, and every one stays in the timeline below.
             </p>
           </div>
         )}
+        {pinned && <StagePane group={pinned} pinned />}
+        {current && <StagePane group={current} pinned={false} />}
+      </section>
+      <Timeline outputs={outputs} current={current ? keyOf(current) : null} pinned={pin} />
+    </>
+  );
+}
+
+/** One output on the stage, under a line that names where it came from. */
+function StagePane({ group, pinned }: { group: Group; pinned: boolean }) {
+  const key = keyOf(group);
+  const pin = useStore((state) => state.ui.stagePin);
+  return (
+    <div className={`stage-pane ${pinned ? "is-pinned" : ""}`} aria-label={pinned ? "Pinned output" : "Output"} role="group">
+      <header className="stage-head">
+        <span className="stage-title">{pinned ? "Pinned: " : ""}<OutputLabel group={group} /></span>
+        <button type="button" className="button small quiet push-end" aria-pressed={pin === key} onClick={() => pinOnStage(pin === key ? null : key)}>
+          <PinIcon size={14} /> {pin === key ? "Unpin" : "Pin"}
+        </button>
+      </header>
+      <div className="stage-body">
+        {group.type === "block" && <StageBlock blockId={group.blockId} />}
+        {group.type === "typed" && <TypedCard input={group.input} out={group.out} />}
+        {group.type === "note" && <p className="feed-note">{group.entry.text.replace(/\n$/, "")}</p>}
       </div>
     </div>
   );
+}
+
+/** A script result on the stage: a data frame as a table, anything else
+ * as its card, with the printed version of a table one press away. */
+function StageBlock({ blockId }: { blockId: string }) {
+  const frame = useBareFrame(blockId);
+  const [printed, setPrinted] = useState(false);
+  if (frame && !printed) {
+    return (
+      <div className="stage-table">
+        <div className="stage-table-bar">
+          <button type="button" className="button small quiet" onClick={() => setPrinted(true)}>
+            Show as printed
+          </button>
+        </div>
+        <div className="stage-table-frame">
+          <DataViewer name={frame} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      {frame && (
+        <div className="stage-table-bar">
+          <button type="button" className="button small quiet" onClick={() => setPrinted(false)}>
+            Show as a table
+          </button>
+        </div>
+      )}
+      <OutputCard blockId={blockId} showLine />
+    </>
+  );
+}
+
+/** Where an output came from, in a few words. */
+function OutputLabel({ group }: { group: Group }) {
+  const block = useStore((state) => (group.type === "block" ? state.blocks[group.blockId] : undefined));
+  if (group.type === "note") return <>Note</>;
+  if (group.type === "typed") return <>Typed at the prompt</>;
+  if (!block) return <>Result</>;
+  const to = editor.blockLines(block.file).get(group.blockId) ?? block.toLine;
+  const span = block.toLine - block.fromLine;
+  return <>{span ? `Lines ${to - span + 1} to ${to + 1}` : `Line ${to + 1}`}</>;
+}
+
+/** Every output of the session as a small preview, oldest on the left. It
+ * is a list box, so the arrow keys move along it and Home and End jump to
+ * either end. */
+function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: string | null; pinned: string | null }) {
+  const list = useRef<HTMLDivElement>(null);
+  // The one on the stage is kept in view as outputs are added.
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current, outputs.length]);
+  if (!outputs.length) return null;
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const index = outputs.findIndex((group) => keyOf(group) === current);
+    let next = index;
+    if (event.key === "ArrowRight") next = Math.min(outputs.length - 1, index + 1);
+    else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = outputs.length - 1;
+    else return;
+    event.preventDefault();
+    showOnStage(keyOf(outputs[next]));
+    setTimeout(() => list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.focus(), 0);
+  }
+  return (
+    <div className="timeline">
+      <div className="timeline-list" role="listbox" aria-label="Outputs" aria-orientation="horizontal" ref={list} onKeyDown={onKeyDown}>
+        {outputs.map((group) => {
+          const key = keyOf(group);
+          const selected = key === current;
+          return (
+            <div
+              key={key}
+              role="option"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              className={`timeline-item ${selected ? "is-current" : ""} ${key === pinned ? "is-pinned" : ""}`}
+              onClick={() => showOnStage(key)}
+            >
+              <Thumb group={group} />
+              <span className="timeline-label">
+                <OutputLabel group={group} />
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className="button small quiet timeline-clear" onClick={clearConsole}>
+        Clear
+      </button>
+    </div>
+  );
+}
+
+/** The small preview of one output in the timeline. */
+function Thumb({ group }: { group: Group }) {
+  const block = useStore((state) => (group.type === "block" ? state.blocks[group.blockId] : undefined));
+  const plots = useStore((state) => state.plots);
+  if (group.type === "note") return <span className="thumb thumb-text muted">{group.entry.text.split("\n")[0]}</span>;
+  if (group.type === "typed") {
+    const plot = group.out.find((entry) => entry.kind === "plot" && entry.plot !== undefined && plots[entry.plot]);
+    if (plot) return <img className="thumb thumb-plot" src={`data:image/png;base64,${plots[plot.plot!].png}`} alt="" />;
+    const error = group.out.find((entry) => entry.kind === "error");
+    if (error) return <span className="thumb thumb-error">{error.text.split("\n")[0]}</span>;
+    const text = group.out.find((entry) => entry.text.trim())?.text ?? group.input?.text ?? "";
+    return <code className="thumb thumb-text">{text.trim().split("\n")[0]}</code>;
+  }
+  if (!block) return <span className="thumb" />;
+  const plot = [...block.items].reverse().find((item) => item.type === "plot");
+  if (plot && plot.type === "plot") return <img className="thumb thumb-plot" src={`data:image/png;base64,${plot.png}`} alt="" />;
+  if (block.status === "error") return <span className="thumb thumb-error">Did not run</span>;
+  if (block.status === "running") return <span className="thumb thumb-text muted">Running</span>;
+  if (block.status === "queued") return <span className="thumb thumb-text muted">Waiting</span>;
+  if (block.status === "skipped") return <span className="thumb thumb-text muted">Not run</span>;
+  if (block.status === "stopped") return <span className="thumb thumb-text muted">Stopped</span>;
+  const text = block.items.find((item) => item.type === "value" || item.type === "stream");
+  return <code className="thumb thumb-text">{text && (text.type === "value" || text.type === "stream") ? text.text.trim().split("\n")[0] : block.code.split("\n")[0]}</code>;
 }
 
 /** A command typed at the prompt, and what it printed. */

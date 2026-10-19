@@ -1,9 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appState, expectReady, newFileWith, openExample, runLine } from "./helpers";
 
-/** The canvas's feed, where results land by default. */
+/** The stage, where the output in front is shown. */
 function feed(page: Page) {
-  return page.locator("#canvas-feed");
+  return page.getByRole("region", { name: "Stage" });
+}
+
+/** The timeline of every output under the stage. */
+function timeline(page: Page) {
+  return page.getByRole("listbox", { name: "Outputs" });
 }
 
 /** Chooses where results appear from the Results menu. */
@@ -45,7 +50,7 @@ test("a script outside any project gets its own R, in its own folder, and says s
   await expect(feed(page).getByText("[1] 3")).toBeVisible();
   expect(await appState<string>(page, "state.r.workingDir")).toBe("/Users/demo/Desktop");
   expect(await appState<string>(page, "state.activeSession")).toBe("file:/Users/demo/Desktop/quick.R");
-  await expect(page.getByRole("log")).toContainText("started in ~/Desktop, for quick.R on its own");
+  expect(await appState<string[]>(page, "state.console.map(e => e.text)")).toContainEqual(expect.stringContaining("started in ~/Desktop, for quick.R on its own"));
 });
 
 test("a recent script can be removed from the list without touching the file", async ({ page }) => {
@@ -68,7 +73,7 @@ test("Home shows the opening screen without closing anything, and Continue worki
   await newFileWith(page, "mass_by_species <- aggregate(body_mass ~ species,\n  data = penguins, FUN = mean)\nmass_by_species\n");
   await runLine(page);
   await runLine(page);
-  await expect(feed(page).getByText("Gentoo")).toBeVisible();
+  await expect(feed(page).getByRole("cell", { name: "Gentoo" })).toBeVisible();
   expect(await appState<number>(page, "state.tabs.length")).toBe(2);
   // The objects list is read from R a short moment after the run finishes.
   await expect.poll(() => appState<number>(page, "state.objects.length")).toBeGreaterThan(0);
@@ -82,7 +87,7 @@ test("Home shows the opening screen without closing anything, and Continue worki
 
   await page.getByRole("button", { name: "Continue working" }).click();
   await expect(page.getByRole("tab", { name: "Untitled 1" })).toHaveAttribute("aria-selected", "true");
-  await expect(feed(page).getByText("Gentoo")).toBeVisible();
+  await expect(feed(page).getByRole("cell", { name: "Gentoo" })).toBeVisible();
 
   // The keyboard shortcut does the same, and Escape returns the same way
   // as Continue working.
@@ -111,7 +116,7 @@ test("run line sends the whole statement under the cursor and moves on", async (
   await expect(page.locator(".cm-ran-marker")).toHaveCount(1);
   // The cursor moved to the next statement, so pressing again prints it.
   await runLine(page);
-  await expect(feed(page).getByText("Gentoo")).toBeVisible();
+  await expect(feed(page).getByRole("cell", { name: "Gentoo" })).toBeVisible();
 });
 
 test("pointing at a result lights up the lines that made it", async ({ page }) => {
@@ -119,6 +124,7 @@ test("pointing at a result lights up the lines that made it", async ({ page }) =
   await newFileWith(page, "mass_by_species <- aggregate(body_mass ~ species,\n  data = penguins, FUN = mean)\nmass_by_species\n");
   await runLine(page);
   await runLine(page);
+  await feed(page).getByRole("button", { name: "Show as printed" }).click();
   await feed(page).locator(".output-card").filter({ hasText: "Gentoo" }).hover();
   await expect(page.locator(".cm-line-linked")).toHaveCount(1);
   await expect(page.locator(".cm-line-linked")).toHaveText("mass_by_species");
@@ -129,7 +135,10 @@ test("run file stops at the first error and marks the rest as not run", async ({
   await newFileWith(page, "x <- 1\nstop('boom')\ny <- 2\n");
   await page.keyboard.press("Shift+Control+Enter");
   await expect(page.locator(".output-card.status-error").getByText("This line did not run")).toBeVisible();
-  await expect(page.locator(".output-card").getByText("Did not run, because an earlier line stopped")).toBeVisible();
+  const skipped = timeline(page).getByRole("option").filter({ hasText: /^Not run/ });
+  await expect(skipped).toHaveCount(1);
+  await skipped.click();
+  await expect(feed(page).getByText("Did not run, because an earlier line stopped")).toBeVisible();
 });
 
 test("a misspelled column gets a plain explanation and a working fix", async ({ page }) => {
@@ -151,7 +160,7 @@ test("missing packages are offered for install before anyone hits the error", as
   const banner = page.getByRole("status").filter({ hasText: "Line 19 uses gt, which is not installed yet." });
   await expect(banner).toBeVisible();
   await banner.getByRole("button", { name: "Install gt" }).click();
-  await expect(page.getByRole("log")).toContainText('install.packages(c("gt"))');
+  await expect(feed(page)).toContainText('install.packages(c("gt"))');
   await expect(banner).toHaveCount(0);
 });
 
@@ -177,7 +186,7 @@ test("a readline prompt is answered from the console", async ({ page }) => {
   await expect(asking).toBeFocused();
   await asking.fill("Ada");
   await asking.press("Enter");
-  await expect(page.getByRole("log")).toContainText("hi Ada");
+  await expect(feed(page)).toContainText("hi Ada");
 });
 
 test("results from the script land in the canvas as a card with a link back to their line", async ({ page }) => {
@@ -387,24 +396,35 @@ test("names complete from R in the editor and the console", async ({ page }) => 
   await expect(page.getByRole("option", { name: /^summary/ })).toBeVisible();
 });
 
-test("a plot fills its card in the canvas and opens full size, with every plot a press away", async ({ page }) => {
+test("a plot fills the stage and opens full size, with every plot a press away in the timeline", async ({ page }) => {
   await openExample(page);
   await newFileWith(page, "x <- 1:10\nplot(x)\nhist(x)\n");
   await page.keyboard.press("Shift+Control+Enter");
-  // Both plots are cards in the feed, as wide as the canvas.
-  const figures = feed(page).locator(".plot-figure");
-  await expect(figures).toHaveCount(2);
-  const box = await figures.first().boundingBox();
+  // The latest plot is on the stage, as wide as the canvas allows.
+  const figure = feed(page).locator(".plot-figure");
+  await expect(figure).toHaveCount(1);
+  await expect(feed(page)).toContainText("Line 3");
+  const box = await figure.boundingBox();
   const canvas = await page.getByRole("complementary", { name: "Canvas" }).boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan((canvas?.width ?? 0) * 0.8);
+  expect(box?.height ?? 0).toBeGreaterThan(300);
+  // Both plots are in the timeline, and choosing the first shows it.
+  const items = timeline(page).getByRole("option").filter({ has: page.locator("img") });
+  await expect(items).toHaveCount(2);
+  await items.first().click();
+  await expect(feed(page)).toContainText("Line 2");
+  await expect(items.first()).toHaveAttribute("aria-selected", "true");
+  // The arrow keys move along the timeline.
+  await items.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(feed(page)).toContainText("Line 3");
   // The objects sit as chips along the canvas's top.
   await expect(page.getByRole("region", { name: "Objects in R" }).getByRole("button", { name: /^x / })).toBeVisible();
   // Full size, with the arrows moving between plots.
-  await figures.first().getByRole("button", { name: "Full size", exact: true }).click();
-  const viewer = page.getByRole("dialog", { name: /Plot 1 of 2/ });
-  await expect(viewer).toBeVisible();
-  await page.keyboard.press("ArrowRight");
+  await figure.getByRole("button", { name: "Full size", exact: true }).click();
   await expect(page.getByRole("dialog", { name: /Plot 2 of 2/ })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("dialog", { name: /Plot 1 of 2/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The title bar's toggle hides and brings back the whole canvas.
@@ -414,6 +434,36 @@ test("a plot fills its card in the canvas and opens full size, with every plot a
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
   await expect(page.getByRole("complementary", { name: "Canvas" })).toBeVisible();
+});
+
+test("the stage follows the cursor, and a pinned output stays for comparing", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "1 + 1\nplot(1:10)\n2 * 3\n");
+  await page.keyboard.press("Shift+Control+Enter");
+  await expect(feed(page)).toContainText("[1] 6");
+  // Moving the cursor onto the plot's line brings the plot back.
+  await page.locator(".editor-host .cm-content").click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowDown");
+  await expect(feed(page).locator(".plot-figure")).toBeVisible();
+  // Pinned, it stays above whatever the cursor shows next.
+  await feed(page).getByRole("button", { name: "Pin" }).click();
+  await page.locator(".editor-host .cm-content").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(feed(page).getByRole("group", { name: "Pinned output" }).locator(".plot-figure")).toBeVisible();
+  await expect(feed(page).getByRole("group", { name: "Output", exact: true })).toContainText("[1] 2");
+  await feed(page).getByRole("button", { name: "Unpin" }).click();
+  await expect(feed(page).getByRole("group", { name: "Pinned output" })).toHaveCount(0);
+});
+
+test("a data frame shown by its name is a table on the stage", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "mass_by_species <- aggregate(body_mass ~ species,\n  data = penguins, FUN = mean)\nmass_by_species\n");
+  await runLine(page);
+  await runLine(page);
+  await expect(feed(page).getByRole("region", { name: /Data viewer, mass_by_species/ })).toContainText("3 rows");
+  await feed(page).getByRole("button", { name: "Show as printed" }).click();
+  await expect(feed(page).locator(".output-card")).toContainText("Gentoo");
 });
 
 test("under each line, a plot is a small preview that opens full size", async ({ page }) => {
@@ -546,7 +596,7 @@ test("the Packages pane lists installed packages and attaches through the consol
   // The sheet stays open, and the command is in the feed behind it.
   await expect(pane).toBeVisible();
   await page.getByRole("button", { name: "Back to the canvas" }).click();
-  await expect(page.getByRole("log", { name: "Results" })).toContainText("library(dplyr)");
+  await expect(feed(page)).toContainText("library(dplyr)");
 });
 
 test("RStudio's insert shortcuts type a pipe, an assignment, and a section", async ({ page }) => {
@@ -588,7 +638,7 @@ test("Import data previews a file through R, writes the code, and runs it", asyn
   await dialog.getByRole("textbox", { name: "Name in R" }).fill("birds");
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("log")).toContainText('birds <- read.csv("data/penguins.csv", sep = ";"');
+  await expect(feed(page)).toContainText('birds <- read.csv("data/penguins.csv", sep = ";"');
   // The code also went into the script, so the import reruns with it.
   await expect(page.locator(".editor-host .cm-content")).toContainText("birds <- read.csv(");
 });
@@ -671,7 +721,7 @@ test("a console error is written in plain words with carets under the failing pa
   // The stand-in R fails on a bare unknown name, as real R does.
   await page.keyboard.type("nosuchthing");
   await page.keyboard.press("Enter");
-  const log = page.getByRole("log");
+  const log = feed(page);
   await expect(log).toContainText("R could not find “nosuchthing”");
   await expect(log).toContainText("^^^^^^^^^^^");
   await expect(log).toContainText("Try this:");

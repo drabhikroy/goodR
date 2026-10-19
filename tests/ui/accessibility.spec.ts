@@ -48,8 +48,8 @@ for (const appearance of ["Light", "Dark"]) {
     await newFileWith(page, "plot(1:10)\n");
     await page.keyboard.press("Shift+Control+Enter");
     // A plot shows at full width in its card in the canvas.
-    await expect(page.locator(".plot-figure").last().getByRole("button", { name: "Export" })).toBeVisible();
-    await page.locator(".plot-figure").last().getByRole("button", { name: "Full size", exact: true }).click();
+    await expect(page.locator(".stage .plot-figure").last().getByRole("button", { name: "Export" })).toBeVisible();
+    await page.locator(".stage .plot-figure").last().getByRole("button", { name: "Full size", exact: true }).click();
     await audit(page);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+Shift+e");
@@ -139,12 +139,12 @@ test("every pointer target is at least 44 pixels tall", async ({ page }) => {
   await page.keyboard.press("Escape");
   await newFileWith(page, "plot(1:10)\n");
   await page.keyboard.press("Shift+Control+Enter");
-  await expect(page.locator(".plot-figure").last().getByRole("button", { name: "Export" })).toBeVisible();
+  await expect(page.locator(".stage .plot-figure").last().getByRole("button", { name: "Export" })).toBeVisible();
   await page.keyboard.press("Control+Shift+e");
   await expect(page.getByRole("dialog", { name: "Export plot" })).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
   await page.keyboard.press("Escape");
-  await page.locator(".plot-figure").last().getByRole("button", { name: "Full size", exact: true }).click();
+  await page.locator(".stage .plot-figure").last().getByRole("button", { name: "Full size", exact: true }).click();
   expect(await smallTargets(page)).toEqual([]);
   await page.keyboard.press("Escape");
   for (const sheet of ["R help", "Packages", "History", "Assistant"]) {

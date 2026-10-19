@@ -32,19 +32,26 @@ to download Ollama and the models you choose.
 
 ## What it does
 
-- **Two surfaces: the script and the canvas.** There is no console
-  drawer and no column of tabs. Everything R makes, printed values,
-  tables, messages, and plots, lands in one feed on the canvas beside the
-  script, newest at the bottom. A result from the script is a card with
-  a link back to its line, and pointing at it lights the line up. A plot
-  fills the canvas's width the moment it is made; Full size shows it over
-  the window, where the arrow keys move between every plot, and Export
+- **A stage for every output.** There is no console drawer and no column
+  of tabs. The canvas beside the script shows one output at a time on a
+  stage, as large as the space allows: a plot scaled to fill it, a data
+  frame shown by its name as a table you can sort, and printed text in a
+  block that is easy to read. A new output takes the stage as it arrives,
+  and putting the cursor on a line brings back what that line made, so
+  the stage follows your reading of the script. It names the line, and
+  pointing at it lights the line up
+- **A timeline of everything, and pins to compare.** Under the stage, a
+  timeline holds every output of the session as a small preview, oldest
+  on the left, one press or arrow key each. Pin an output to keep it on
+  the stage above the current one, to compare two plots, or a plot and
+  the table behind it. Full size shows a plot over the window, and Export
   sits on the plot itself. Statements that print nothing, such as an
   assignment, get a small check in the gutter instead. A line that adds
   to a plot, such as `abline()` or `legend()`, redraws that plot in place
 - **Type R at the foot of the canvas.** The R prompt is a box at the
   bottom of the canvas, the way a message is typed at the bottom of a
-  chat. What it runs lands in the same feed as results from the script.
+  chat. What it runs takes the stage and joins the timeline, beside
+  results from the script.
   It colors R as the script does, completes names with Tab, continues
   unfinished statements, walks back through what you typed with Up, and
   answers `readline()` prompts
@@ -53,7 +60,7 @@ to download Ollama and the models you choose.
   and anything else says what it is. R help, Packages, History, the
   assistant, and a rendered report or a running app slide over the canvas
   as sheets from the buttons beside the chips, and close back to it.
-  Running code brings the feed back from under a sheet, so results are
+  Running code brings the stage back from under a sheet, so results are
   always seen
 - **Run what you mean.** Run is a split button. It runs a line in a
   script and a chunk in a document, and its arrow lists every way to run,
@@ -213,10 +220,12 @@ the sidebar on the left. The script sits on one raised panel under a bar
 holding its folder, the section menu, Results, and a Run line split
 button. On the right, the canvas shows the objects in R as chips along its
 top, beside buttons for R help, Packages, History, and the Assistant.
-Below them, in the canvas's feed, a bar chart fills a card with Full size
-and Export beneath it, and under it a card for line 19 explains that the
-package gt is not installed, with an Install gt button. The R prompt is a
-box at the foot of the canvas](docs/images/workspace-dark.png)
+Below them, the stage shows the bar chart from lines 15 to 16 filling the
+space, with Pin, Full size, and Export. Under the stage, the timeline
+previews every output: the table from line 9, the confidence intervals
+from line 13, the chart, and line 19, which did not run because the
+package gt is not installed. The R prompt is a box at the foot of the
+canvas](docs/images/workspace-dark.png)
 
 ![The Code text section of Settings. A sample of R at the top shows the
 chosen typeface, JetBrains Mono, at 17 points. Below are six typefaces,
@@ -236,7 +245,7 @@ buttons](docs/images/report-dark.png)
 introduction and two buttons, Take the tour and Open the example project.
 Below them, eleven topics sit in a grid of cards, each with a name and a
 short hint, from Running code to License and credits. The canvas topic is
-open under the grid, explaining the feed, plots, the object chips, and the
+open under the grid, explaining the stage, the timeline, pinning, and the
 sheets](docs/images/help-dark.png)
 
 ![The Import Data dialog. A semicolon separated survey file is chosen. The

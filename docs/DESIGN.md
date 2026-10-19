@@ -411,24 +411,40 @@ across the window, and a stage showing one result at a time, and is the
 first of them.
 
 The window now has two surfaces. The script is on the left. The canvas
-on the right is one feed of everything R makes, in the order it was
-made, newest at the bottom: a result from the script is a card that
-names its line and lights it up when pointed at, a plot fills the card's
-width, and a command typed at the prompt is a card with what it printed.
-Placing related material together rather than apart helps people
-connect it (Ginns 2006), and a single chronological record is what
-notebook users rebuild by hand when output is scattered (Kery et al.
-2018). Plots are drawn at the canvas's width, so their text is readable
-where they land, and every earlier plot is a scroll above.
+on the right holds everything R makes, in the order it was made. Placing
+related material together rather than apart helps people connect it
+(Ginns 2006), and a single chronological record is what notebook users
+rebuild by hand when output is scattered (Kery et al. 2018).
+
+The first version of the canvas was a feed of cards, newest at the
+bottom, with each plot as wide as the canvas. In use on a laptop, plots
+were still hard to see: a feed shares its height among every result, so
+a plot was a short strip between text, and a long run pushed it out of
+view. The canvas now has a stage and a timeline, the third of the
+sketches, chosen over a set of separate windows and a full screen
+results page. The stage shows one output at a time, as large as the
+space allows: a plot scaled to fill its height as well as its width,
+rendered by R at the stage's own size so its text is in proportion; a data
+frame shown by its name as the data viewer's table, which can be sorted;
+and printed text in a block that is easy to read. This is focus plus
+context (Card, Mackinlay, and Shneiderman 1999): one item at full size,
+with every other item still in view as a small preview in the timeline
+underneath, one press or arrow key away, rather than recalled by
+scrolling (Nielsen 1994). A new output takes the stage as it arrives,
+and moving the cursor onto a line brings back what that line made, so
+the stage follows the person's reading of the script without a press.
+Pinning keeps one output on the stage above the current one, since
+comparing two plots, or a plot and the table behind it, is otherwise a
+matter of memory.
 
 The R prompt is a box at the foot of the canvas, the way a message is
-typed at the bottom of a chat, so what it runs appears directly above
-it, in the same feed as results from the script, rather than in a
-separate drawer. The objects in R sit as chips along the canvas's top,
+typed at the bottom of a chat, so what it runs takes the stage just
+above it and joins the same timeline as results from the script, rather
+than printing in a separate drawer. The objects in R sit as chips along the canvas's top,
 always in view without a pane of their own. R help, Packages, History,
 the assistant, and a rendered report or a running app are sheets that
 slide over the canvas from buttons beside the chips and close back to
-it. Running code brings the feed back from under a sheet, so a result is
+it. Running code brings the stage back from under a sheet, so a result is
 never hidden behind one, except a report or an app, which people watch
 while they work. A search field in the title bar opens the command
 palette, which now also looks names up in R's help, so one field finds
@@ -783,11 +799,14 @@ target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
   the pane simple and leaves no app running unnoticed. People building two
   apps that talk to each other would need more, and how common that is
   among the people this app is for is not known.
-- The canvas puts every result in one feed, which is easy to follow
-  while working but long after a big run. Whether people want to filter
-  it, to plots only for example, or pin a result in place while the feed
-  moves on, is open. A help page and a plot are also not on screen
-  together, since R help is a sheet over the canvas.
+- The stage shows one output at a time, which suits a plot or a table
+  but not reading several short printed results in a row; the timeline
+  covers that one press at a time. Whether people want a mode that shows
+  the session's printed text as one continuous page, or a filter on the
+  timeline, plots only for example, is open. A separate window for
+  outputs, for a second display, was one of the sketches and is not
+  built yet. A help page and a plot are also not on screen together,
+  since R help is a sheet over the canvas.
 - The sheet buttons on the canvas are icons with names on pointing and
   for screen readers, not words, to leave the bar for the objects.
   Labeled icons are found faster than bare ones (Wiedenbeck 1999), so
@@ -815,6 +834,10 @@ in Computer Science Education* (pp. 177-210). ACM.
 Becker, B. A., Glanville, G., Iwashima, R., McDonnell, C., Goslin, K., and
 Mooney, C. (2016). Effective compiler error message enhancement for novice <!-- standards: title of a cited work -->
 programming students. *Computer Science Education, 26*(2-3), 148-175.
+
+Card, S. K., Mackinlay, J. D., and Shneiderman, B. (Eds.). (1999).
+*Readings in Information Visualization: Using Vision to Think*. Morgan
+Kaufmann.
 
 Carroll, J. M., and Rosson, M. B. (1987). Paradox of the active user. In
 J. M. Carroll (Ed.), *Interfacing Thought: Cognitive Aspects of

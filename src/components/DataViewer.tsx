@@ -62,7 +62,7 @@ export function DataViewer({ name }: { name: string }) {
         setMeta(next);
         setError("");
       })
-      .catch(() => current && setError(`${name} is not in R right now. Run the code that creates it, then open it again from the Objects list.`));
+      .catch(() => current && setError(`${name} is not in R right now. Run the code that creates it, then open it again from its chip on the canvas.`));
     return () => {
       current = false;
     };

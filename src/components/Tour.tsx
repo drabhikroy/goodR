@@ -17,16 +17,16 @@ const STEPS: Step[] = [
   {
     title: "Two surfaces",
     body: () =>
-      "The script is on the left and the canvas is on the right. Everything R makes, values, tables, messages, and plots, lands on the canvas, newest at the bottom. The example project's scripts are in the sidebar.",
+      "The script is on the left and the canvas is on the right. Everything R makes shows on the canvas's stage, one output at a time, as large as it fits, and every output stays in the timeline under it. The example project's scripts are in the sidebar.",
   },
   {
     title: "Run a line",
     body: () =>
-      `Click in the script and press ${keyLabel("⌘↩")}. The statement under the cursor runs, and its result appears as a card on the canvas with a link back to its line. ${keyLabel("⇧⌘↩")} runs the whole file.`,
+      `Click in the script and press ${keyLabel("⌘↩")}. The statement under the cursor runs, and its output takes the stage, naming its line. Move the cursor back onto a line and its output comes back. ${keyLabel("⇧⌘↩")} runs the whole file.`,
   },
   {
-    title: "Plots at full width",
-    body: () => "A plot fills its card. Press it to see it full size, where the arrow keys move between plots, and Export saves it at the size a slide or a journal needs. Try 03-plots.R.",
+    title: "Plots that fill the stage",
+    body: () => "A plot fills the stage. Press it to see it full size, Pin it to compare it with the next one, and Export it at the size a slide or a journal needs. Every plot is a press away in the timeline. Try 03-plots.R.",
   },
   {
     title: "Type R at the bottom",

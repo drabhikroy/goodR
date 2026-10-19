@@ -682,6 +682,16 @@ export function showConsoleHistory() {
   setTimeout(() => document.querySelector<HTMLElement>("#history-search")?.focus(), 30);
 }
 
+/** Puts an output on the stage by its key, or null to follow the latest. */
+export function showOnStage(key: string | null) {
+  setState((state) => (state.ui.stage === key ? {} : { ui: { ...state.ui, stage: key } }));
+}
+
+/** Keeps an output on the stage above the current one, or lets it go. */
+export function pinOnStage(key: string | null) {
+  setState((state) => ({ ui: { ...state.ui, stagePin: key } }));
+}
+
 /** Shows a plot full size over the window, or closes it with null. */
 export function viewPlot(index: number | null) {
   if (index !== null) showPlot(index);
@@ -1274,6 +1284,10 @@ export function clearConsole() {
 /** Appends output to a card, joining text that streams in pieces. */
 function addItem(blockId: string | undefined, item: OutputItem) {
   if (!blockId) return;
+  // A result's first output takes the stage, so what was just run is what
+  // is on show, in its own session.
+  const before = getState().blocks[blockId];
+  if (before && before.items.length === 0 && sessionOfFile(before.file) === activeKey()) showOnStage(`b:${blockId}`);
   updateBlock(blockId, (block) => {
     const last = block.items[block.items.length - 1];
     if (item.type === "stream" && last?.type === "stream" && last.name === item.name) {
@@ -1640,6 +1654,8 @@ function revealFeed() {
  * walks there. */
 function echo(session: string, code: string) {
   appendConsole(session, { kind: "input", text: code });
+  // What was typed is followed on the stage as its output arrives.
+  if (session === activeKey()) showOnStage(null);
   patchSession(session, (state) => ({ history: [...state.history.filter((item) => item !== code), code].slice(-200) }));
 }
 

@@ -82,10 +82,12 @@ test("results go to the canvas by default, and a failing line is still marked in
   await newFileWith(page, "1 + 1\nnosuchthing\n");
   await page.keyboard.press("Control+Enter");
   await page.keyboard.press("Control+Enter");
-  const feed = page.getByRole("log", { name: "Results" });
-  await expect(feed).toContainText("[1] 2");
-  await expect(feed).toContainText("nosuchthing");
-  await expect(feed).toContainText("R could not find");
+  const stage = page.getByRole("region", { name: "Stage" });
+  await expect(stage).toContainText("nosuchthing");
+  await expect(stage).toContainText("R could not find");
+  // The earlier result is in the timeline.
+  await page.getByRole("listbox", { name: "Outputs" }).getByRole("option").filter({ hasText: "Line 1" }).click();
+  await expect(stage).toContainText("[1] 2");
   await expect(page.locator(".editor-host .output-card")).toHaveCount(0);
   await expect(page.locator(".editor-host .cm-cell-error, .editor-host .cm-problem")).not.toHaveCount(0);
 });

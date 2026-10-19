@@ -158,7 +158,7 @@ function Item({ item, blockId, large }: { item: OutputItem; blockId: string; lar
     case "value":
       return <pre className="output-text">{item.text}</pre>;
     case "plot":
-      // In the canvas a plot fills the card's width. Under a line of the
+      // On the stage a plot fills the space it has. Under a line of the
       // script it is a small copy, so a tall picture never pushes the
       // rest of the script out of view. Either opens full size.
       if (large) return <PlotFigure index={item.plot} png={item.png} />;

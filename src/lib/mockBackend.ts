@@ -142,6 +142,21 @@ function penguinsRows(offset: number, count: number, sortBy: string, descending:
   return order.slice(offset, offset + count).map(({ row, index }) => ({ n: index + 1, values: keys.map((key) => row[key] ?? ""), na: keys.map((key) => row[key] === null) }));
 }
 
+// The example's three row summary, for the data viewer and the stage.
+const MASS_ROWS = [
+  ["Adelie", "3700.662"],
+  ["Chinstrap", "3733.088"],
+  ["Gentoo", "5076.016"],
+];
+const MASS_META: DataMeta = {
+  name: "mass_by_species",
+  rows: 3,
+  columns: [
+    { name: "species", type: "fct", missing: 0, summary: "3 levels", bars: [100, 100, 100], stats: {}, top: MASS_ROWS.map(([value]) => ({ value, count: 1 })) },
+    { name: "body_mass", type: "num", missing: 0, summary: "3700.662 to 5076.016", bars: [100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50], stats: { mean: 4169.92, median: 3733.088, sd: 785, min: 3700.662, max: 5076.016 }, top: [] },
+  ],
+};
+
 /** The paths the Open dialog returns next. Tests set this to choose files,
  * standing in for a person clicking in the system dialog. */
 declare global {
@@ -681,12 +696,17 @@ export function createMockBackend(): Backend {
     setPalette: async () => {},
     // Only the example data frame can be viewed, and only once R has it.
     dataMeta: async (session, name) => {
-      if (name !== "penguins" || !fake(session).objects.some((object) => object.name === name)) throw new Error(`object '${name}' not found`);
+      if (!["penguins", "mass_by_species"].includes(name) || !fake(session).objects.some((object) => object.name === name)) throw new Error(`object '${name}' not found`);
       await delay(60);
-      return penguinsMeta();
+      return name === "penguins" ? penguinsMeta() : MASS_META;
     },
-    dataRows: async (_session, _name, offset, count, sortBy, descending) => {
+    dataRows: async (_session, name, offset, count, sortBy, descending) => {
       await delay(40);
+      if (name === "mass_by_species") {
+        const rows = MASS_ROWS.map((values, index) => ({ n: index + 1, values, na: [false, false] }));
+        if (sortBy === "body_mass") rows.sort((a, b) => (Number(a.values[1]) - Number(b.values[1])) * (descending ? -1 : 1));
+        return rows.slice(offset, offset + count);
+      }
       return penguinsRows(offset, count, sortBy, descending);
     },
     setWorkingDir: async (session, file) => {
