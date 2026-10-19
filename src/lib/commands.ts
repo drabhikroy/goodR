@@ -22,6 +22,9 @@ export const COMMANDS: Command[] = [
   { id: "run.chunk", title: "Run chunk or section", section: "Run", keys: "⌥⌘C", combo: "Alt+Mod+c" },
   { id: "run.toHere", title: "Run to here", section: "Run", keys: "⌥⌘B", combo: "Alt+Mod+b", advanced: true },
   { id: "run.stop", title: "Stop", section: "Run", keys: "⌘.", combo: "Mod+." },
+  // Command Z undoes typing in the script. Undoing a run is a different
+  // thing, so it has its own shortcut, one key away.
+  { id: "run.undo", title: "Undo the last run", section: "Run", keys: "⌥⌘Z", combo: "Alt+Mod+z" },
   { id: "run.restart", title: "Restart R", section: "Run", keys: "⇧⌘0", combo: "Shift+Mod+0" },
   { id: "run.restartRunAll", title: "Restart R and run file", section: "Run", advanced: true },
   { id: "run.chooseR", title: "Choose R version", section: "Run" },

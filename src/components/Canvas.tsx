@@ -30,6 +30,8 @@ import {
   showPanel,
   showOnStage,
   showPlot,
+  stop,
+  undoLastRun,
   updateAllPackages,
   updateSettings,
   viewData,
@@ -38,10 +40,11 @@ import {
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { cleanHelp } from "../lib/helpHtml";
-import { getState, useStore, type Block, type ConsoleEntry, type Panel } from "../lib/store";
+import { getState, isQuiet, useStore, type Block, type ConsoleEntry, type Panel } from "../lib/store";
 import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
-import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, TableIcon, ValueIcon } from "./Icons";
+import { firstWarningTitle } from "../lib/warnings";
+import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, StopIcon, TableIcon, UndoIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
 import { HistoryList } from "./Composer";
@@ -49,6 +52,7 @@ import { DataViewer } from "./DataViewer";
 import { OutputCard, PlotFigure } from "./OutputCard";
 import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
+import { StreamText } from "./StreamText";
 
 type Sheet = { id: Exclude<Panel, "canvas">; name: string; Icon: typeof TableIcon };
 
@@ -253,7 +257,7 @@ function useOutputs(): Group[] {
   return groupFeed(entries).filter((group) => {
     if (group.type !== "block") return true;
     const block = blocks[group.blockId];
-    return live.has(group.blockId) && block && !(block.status === "ok" && block.items.length === 0 && !block.paused);
+    return live.has(group.blockId) && block && !isQuiet(block);
   });
 }
 
@@ -342,6 +346,7 @@ function StageArea() {
 
   return (
     <>
+      <RunProgress />
       <section className="stage" aria-label="Stage" ref={body}>
         {!current && (
           <div className="feed-empty">
@@ -362,6 +367,58 @@ function StageArea() {
       )}
       <Timeline outputs={results} current={current ? keyOf(current) : null} pinned={pin} />
     </>
+  );
+}
+
+/** How long R has been running the current statement, in milliseconds,
+ * updated twice a second while it runs, or null when it is not running. */
+export function useElapsed(): number | null {
+  const running = useStore((state) => state.r.status === "busy" && state.r.runStarted > 0);
+  const started = useStore((state) => state.r.runStarted);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [running, started]);
+  return running ? Math.max(0, now - started) : null;
+}
+
+/** Seconds in words for progress: "14 s", or "2 min 5 s". */
+export function elapsedWords(ms: number) {
+  const total = Math.floor(ms / 1000);
+  return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`;
+}
+
+/**
+ * Progress for a run that takes a while. Under a second, most runs are
+ * done before anyone wonders, so nothing shows. After that, a slim bar
+ * across the top of the stage says which line is running, how far through
+ * a run of several lines it is, and for how long, with Stop beside it. The
+ * time counts up in plain text. Only the start is announced to screen
+ * readers, so the count does not interrupt them every second.
+ */
+function RunProgress() {
+  const elapsed = useElapsed();
+  const label = useStore((state) => state.r.runLabel);
+  const index = useStore((state) => state.r.runIndex);
+  const total = useStore((state) => state.r.runTotal);
+  if (elapsed === null || elapsed < 1000) return null;
+  const where = total > 1 ? `${label}, ${index} of ${total}` : label;
+  return (
+    <div className="run-progress">
+      <span className="run-progress-bar" aria-hidden="true" />
+      <span className="visually-hidden" role="status">
+        Still running {label}
+      </span>
+      <span className="run-progress-text">
+        Running {where}, <span className="run-progress-time">{elapsedWords(elapsed)}</span>
+      </span>
+      <button type="button" className="button small quiet push-end" onClick={stop}>
+        <StopIcon size={11} /> Stop
+      </button>
+    </div>
   );
 }
 
@@ -387,6 +444,10 @@ function StageArt() {
 function StagePane({ group, pinned }: { group: Group; pinned: boolean }) {
   const key = keyOf(group);
   const pin = useStore((state) => state.ui.stagePin);
+  // Undo shows on the result of the run it would undo, where the person
+  // is already looking, and nowhere else on the stage.
+  const batch = useStore((state) => (group.type === "block" ? state.blocks[group.blockId]?.batch : group.type === "typed" ? group.input?.batch : undefined));
+  const undoable = useStore((state) => Boolean(batch && state.undo[state.activeSession] === batch));
   return (
     <div className={`stage-pane ${pinned ? "is-pinned" : ""}`} aria-label={pinned ? "Pinned output" : "Output"} role="group">
       <header className="stage-head">
@@ -401,7 +462,12 @@ function StagePane({ group, pinned }: { group: Group; pinned: boolean }) {
             <OutputLabel group={group} />
           </span>
         )}
-        <button type="button" className="button small quiet push-end" aria-pressed={pin === key} onClick={() => pinOnStage(pin === key ? null : key)}>
+        {undoable && (
+          <button type="button" className="button small quiet push-end" title={`Put back the objects this run changed, ${keyLabel("⌥⌘Z")}`} onClick={undoLastRun}>
+            <UndoIcon size={14} /> Undo run
+          </button>
+        )}
+        <button type="button" className={`button small quiet ${undoable ? "" : "push-end"}`} aria-pressed={pin === key} onClick={() => pinOnStage(pin === key ? null : key)}>
           <PinIcon size={14} /> {pin === key ? "Unpin" : "Pin"}
         </button>
       </header>
@@ -601,17 +667,22 @@ function Thumb({ group }: { group: Group }) {
     if (plot) return <img className="thumb thumb-plot" src={`data:image/png;base64,${plots[plot.plot!].png}`} alt="" />;
     const error = group.out.find((entry) => entry.kind === "error");
     if (error) return <span className="thumb thumb-error">{error.text.split("\n")[0]}</span>;
+    const warned = group.out.map((entry) => (entry.name === "stderr" ? firstWarningTitle(entry.text) : null)).find(Boolean);
+    if (warned) return <span className="thumb thumb-warning">{warned}</span>;
     const text = group.out.find((entry) => entry.text.trim())?.text ?? group.input?.text ?? "";
     return <code className="thumb thumb-text">{text.trim().split("\n")[0]}</code>;
   }
   if (!block) return <span className="thumb" />;
   const plot = [...block.items].reverse().find((item) => item.type === "plot");
   if (plot && plot.type === "plot") return <img className="thumb thumb-plot" src={`data:image/png;base64,${plot.png}`} alt="" />;
+  if (block.undone) return <span className="thumb thumb-text muted">Undone</span>;
   if (block.status === "error") return <span className="thumb thumb-error">Did not run</span>;
   if (block.status === "running") return <span className="thumb thumb-text muted">Running</span>;
   if (block.status === "queued") return <span className="thumb thumb-text muted">Waiting</span>;
   if (block.status === "skipped") return <span className="thumb thumb-text muted">Not run</span>;
   if (block.status === "stopped") return <span className="thumb thumb-text muted">Stopped</span>;
+  const warned = block.items.map((item) => (item.type === "stream" && item.name === "stderr" ? firstWarningTitle(item.text) : null)).find(Boolean);
+  if (warned) return <span className="thumb thumb-warning">{warned}</span>;
   const text = block.items.find((item) => item.type === "value" || item.type === "stream");
   return <code className="thumb thumb-text">{text && (text.type === "value" || text.type === "stream") ? text.text.trim().split("\n")[0] : block.code.split("\n")[0]}</code>;
 }
@@ -621,6 +692,7 @@ function TypedCard({ input, out }: { input: ConsoleEntry | null; out: ConsoleEnt
   const plots = useStore((state) => state.plots);
   return (
     <section className="typed-card" aria-label={input ? `Typed: ${input.text.split("\n")[0]}` : "Output"}>
+      {input?.undone && <p className="typed-undone">Undone. The objects this command changed are back as they were.</p>}
       {input && (
         <pre className="typed-code">
           {input.text.split("\n").map((line, index) => (
@@ -643,8 +715,10 @@ function TypedCard({ input, out }: { input: ConsoleEntry | null; out: ConsoleEnt
             <pre className="console-error-title">{entry.text.split("\n")[0]}</pre>
             <pre className="console-error-body">{entry.text.split("\n").slice(1).join("\n").replace(/\n$/, "")}</pre>
           </div>
+        ) : entry.kind === "stream" ? (
+          <StreamText key={entry.id} text={entry.text} name={entry.name ?? "stdout"} className={`typed-out kind-stream ${entry.name === "stderr" ? "is-stderr" : ""}`} />
         ) : (
-          <pre key={entry.id} className={`typed-out kind-${entry.kind} ${entry.name === "stderr" ? "is-stderr" : ""}`}>
+          <pre key={entry.id} className={`typed-out kind-${entry.kind}`}>
             {entry.text.replace(/\n$/, "")}
           </pre>
         ),

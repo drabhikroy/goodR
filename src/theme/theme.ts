@@ -7,7 +7,7 @@
 import tokens from "./tokens.json";
 import type { Appearance, CodeFont, LineSpacing, PaletteName, Settings } from "../lib/types";
 
-type Mode = "light" | "dark";
+type Mode = "light" | "dark" | "paper";
 
 const darkQuery = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 const motionQuery = typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -63,7 +63,8 @@ export function applyTheme(settings: ThemeSettings) {
   root.dataset.results = settings.resultStyle === "plain" ? "plain" : "cards";
   const reduce = settings.reduceMotion || Boolean(motionQuery?.matches);
   root.dataset.motion = reduce ? "reduce" : "full";
-  root.style.colorScheme = mode;
+  // Paper is a light page, so the browser's own controls stay light on it.
+  root.style.colorScheme = mode === "dark" ? "dark" : "light";
 }
 
 export function plotColors(palette: PaletteName): string[] {

@@ -57,6 +57,16 @@ export const WarnIcon = (props: IconProps) => (
   </Svg>
 );
 
+/** A warning: a circle with an exclamation point, in the warning color, so
+ * its shape differs from the triangle that marks an error. */
+export const AlertIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <circle cx="8" cy="8" r="6.6" fill="var(--warn)" stroke="none" />
+    <path d="M8 4.4v4.4" stroke="var(--surface)" strokeWidth="1.7" />
+    <circle cx="8" cy="11.3" r="1" fill="var(--surface)" stroke="none" />
+  </Svg>
+);
+
 export const StopIcon = (props: IconProps) => (
   <Svg {...props}>
     <rect x="3.5" y="3.5" width="9" height="9" rx="1.8" fill="currentColor" stroke="none" />
@@ -131,6 +141,14 @@ export const CloseIcon = (props: IconProps) => (
 export const RestartIcon = (props: IconProps) => (
   <Svg {...props}>
     <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" />
+  </Svg>
+);
+
+/** Undo: an arrow curving back to the left. */
+export const UndoIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M5.5 3.5L2.5 6.5l3 3" />
+    <path d="M2.8 6.5H10a3.5 3.5 0 0 1 0 7H7" />
   </Svg>
 );
 

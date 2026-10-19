@@ -7,7 +7,7 @@ export type RInstall = { version: string; home: string; source: string };
  * only code allowed to add to it. */
 export type RecentFile = { path: string; openedAt: number };
 
-export type Appearance = "system" | "light" | "dark";
+export type Appearance = "system" | "light" | "dark" | "paper";
 export type PaletteName = "standard" | "deuteranopia" | "protanopia" | "tritanopia" | "monochrome";
 export type Layer = "essentials" | "everything";
 /** Where results of script runs appear: in the canvas beside the script,
@@ -65,6 +65,13 @@ export type Settings = {
   /** What the Run button does for a file, by path, when the person chose
    * a default for it. */
   runDefaults: Record<string, RunScope>;
+  /** Whether R keeps the objects as they were before each run, so the
+   * last run can be undone. */
+  undoRuns: boolean;
+  /** Whether edited files save by themselves after typing stops. */
+  autosave: boolean;
+  /** Whether a report rendered once renders again each time it is saved. */
+  renderOnSave: boolean;
 };
 
 export type AppInfo = { name: string; version: string; arkVersion: string; platform: string; git: boolean };
@@ -125,6 +132,18 @@ export type REvent =
   | { kind: "done"; run: string; ok: boolean; stopped: boolean }
   | { kind: "input_request"; run: string; prompt: string; password: boolean }
   | { kind: "exited"; code: number | null; log: string };
+
+/** Where a slow run spent its time: the seconds R was sampled working, and
+ * the functions it was in, most first, with the share of that time. */
+export type RunProfile = { sampled: number; calls: { name: string; seconds: number; share: number }[] };
+
+/** What undoing the last run did: the objects put back as they were, and
+ * the ones the run had made, now removed. */
+export type UndoResult = { ok: boolean; restored?: string[]; removed?: string[] };
+
+/** A function's quick help: its package, the title of its help page, and
+ * how it is called. */
+export type Brief = { found: boolean; package?: string; title?: string; usage?: string };
 
 export type RObject = { name: string; kind: "data" | "model" | "function" | "list" | "value"; class: string; summary: string; columns: string[] };
 

@@ -144,6 +144,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("run.toHere", "Run to Here", Some("CmdOrCtrl+Alt+B"), true),
         ("", "", None, false),
         ("run.stop", "Stop", Some("CmdOrCtrl+."), false),
+        ("run.undo", "Undo Last Run", Some("CmdOrCtrl+Alt+Z"), false),
         ("run.restart", "Restart R", Some("CmdOrCtrl+Shift+0"), false),
         ("run.restartRunAll", "Restart R and Run File", None, true),
         ("run.chooseR", "Choose R Version", None, false),

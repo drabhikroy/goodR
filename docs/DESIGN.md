@@ -857,6 +857,98 @@ Every color pairing passes WCAG 2.2 AA in both appearances and all five
 color vision palettes, checked by `npm run audit:contrast`. Every pointer
 target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
 
+### Fourteen ideas as one design
+
+A list of fourteen improvements was taken on together: warnings in plain
+words, undo for a run, safety for unsaved work, why a run is slow, help
+with failed package installs, a map of a Shiny app, a live report
+preview, editing data and plots without code, a focus mode, a Paper
+appearance, progress for long runs, quick help on hover, and ready made
+snippets. Each was judged against the rest of the app before any code was
+written, with one rule above the others: a new ability should live in a
+place that already exists, never in a new panel, toolbar, or window.
+Every extra control competes for attention with the work (Tuch et al.
+2009), and the people this app is for are often new to R.
+
+Where each one lives, and why:
+
+- **Warnings** are shown the way errors already are: a short headline, a
+  plain reason, a fix where there is one, and R's own words one press
+  away. They use the warning color and a different shape from errors, so
+  a warning never reads as a failure. A failed package install is one of
+  these warnings, so its explanation, with the exact command for the
+  missing system library on this computer, is the same component, not a
+  second one.
+- **Undo the last run** puts back the objects the last run changed. One
+  press of Run is one undo, so undoing a Run file undoes the whole file,
+  matching how people think of their own actions (Norman 2013). Before
+  each run, R keeps a reference to every object, which costs almost no
+  memory, since R copies an object only when it changes. Undo sits on the
+  stage beside Pin, where the result of that run is, and in the Run menu.
+  It says exactly what it put back, and it says when it cannot help, such
+  as after a run that wrote a file. There is one level and no redo, since
+  running the line again is the redo. Editing data or plot labels from
+  the canvas makes an ordinary run, so the same Undo covers those too.
+- **Why a run is slow** is answered without asking: R samples where it
+  spends its time during every run, and when a run takes two seconds or
+  more, the time already shown on its result opens a short list of where
+  the time went. Profiling during the run means the answer is there when
+  it is wanted, without running slow code a second time.
+- **Progress** appears only after a run has taken a second, the point at
+  which people start to wonder whether anything is happening (Card,
+  Robertson, and Mackinlay 1991). It is a slim bar across the top of the
+  stage with the line and the time so far, and Stop beside it. With motion
+  reduced, the bar holds still and only the time counts up.
+- **Unsaved work** is kept as it is typed, so a crash or a forced quit
+  never loses it, and it comes back as unsaved changes the next time,
+  with a note saying so. Saving files automatically is a choice in
+  Settings, off by default, since writing to someone's files without
+  asking changes what Save means. When R itself stops, the banner that
+  offers Restart R also offers to restart and run the script again up to
+  the last line that ran, so objects come back in one press.
+- **Quick help** shows when the pointer rests on a function: its title,
+  the package it is from, and how it is called, read from R's own help.
+  Resting on an object shows what it is, such as a data frame with its
+  size. F1 still opens the whole page. The note stays while the pointer is
+  over it and Escape closes it, as WCAG 1.4.13 asks of content on hover.
+- **Snippets** are in the search everyone already uses, under Insert, such
+  as Insert: read a CSV file, rather than in a gallery of their own. Each
+  goes in at the cursor with its blanks selected in turn by Tab. People
+  learning to program reuse working examples more than they write from
+  nothing (Brandt et al. 2009), so the empty script says the snippets are
+  there.
+- **Focus mode** hides the sidebar, the objects row, the timeline, and the
+  prompt, leaving the script and the result on the stage. A small Leave
+  focus button stays on screen, so the way back is always visible, and
+  the same shortcut toggles it.
+- **Paper** joins Light and Dark as an appearance: a warm, low glare page
+  for long reading, with every color pairing held to the same contrast
+  audit as the others. Matching the system's light or dark setting was
+  already the default.
+- **Editing data** happens in the column details beside the data viewer,
+  which already sort and plot. Keep only some rows, Rename, and Remove
+  this column each write one line of base R into the script and run it,
+  so the change is part of the analysis and runs again with it, as data
+  tools that write code have shown to work (Kandel et al. 2011).
+- **Editing a plot** uses the bar under each plot on the stage, which
+  already has Full size and Export. Edit labels changes the title and the
+  axis labels in the line that drew the plot, for base R plots and for
+  ggplot2, and runs it again. The change is in the code, so it is never
+  lost when the script runs from the top.
+- **The reactive map** is part of the App sheet, which now appears for
+  any Shiny app in front, not only a running one. Inputs, reactives, and
+  outputs sit in three columns joined by lines, and choosing any of them
+  highlights what it depends on and what depends on it. The same facts
+  are listed as text for screen readers.
+- **The live report preview** renders again after each save once a
+  report has been rendered, with a switch on the Report sheet to turn it
+  off, and the preview opens at the section the cursor is in.
+
+Two ideas were narrowed on purpose. Plot colors are offered only for
+base R plots, since a ggplot2 color is often mapped from the data and a
+single color would change what the plot shows. Undo restores objects but
+not files or a database, and it says so rather than pretend.
+
 ## What the evidence does not settle
 
 - Hiding result actions until hover makes them cost nothing to look at,
@@ -925,6 +1017,16 @@ Becker, B. A., Glanville, G., Iwashima, R., McDonnell, C., Goslin, K., and
 Mooney, C. (2016). Effective compiler error message enhancement for novice <!-- standards: title of a cited work -->
 programming students. *Computer Science Education, 26*(2-3), 148-175.
 
+Brandt, J., Guo, P. J., Lewenstein, J., Dontcheva, M., and Klemmer, S. R.
+(2009). Two studies of opportunistic programming: Interleaving web
+foraging, learning, and writing code. In *Proceedings of the SIGCHI
+Conference on Human Factors in Computing Systems* (pp. 1589-1598). ACM.
+
+Card, S. K., Robertson, G. G., and Mackinlay, J. D. (1991). The
+information visualizer, an information workspace. In *Proceedings of the
+SIGCHI Conference on Human Factors in Computing Systems* (pp. 181-186).
+ACM.
+
 Card, S. K., Mackinlay, J. D., and Shneiderman, B. (Eds.). (1999).
 *Readings in Information Visualization: Using Vision to Think*. Morgan
 Kaufmann.
@@ -969,6 +1071,11 @@ Kazemitabaar, M., Chow, J., Ma, C. K. T., Ericson, B. J., Weintrop, D., and
 Grossman, T. (2023). Studying the effect of AI code generators on
 supporting novice learners in introductory programming. In *Proceedings of
 the 2023 CHI Conference on Human Factors in Computing Systems*. ACM.
+
+Kandel, S., Paepcke, A., Hellerstein, J., and Heer, J. (2011). Wrangler:
+Interactive visual specification of data transformation scripts. In
+*Proceedings of the SIGCHI Conference on Human Factors in Computing
+Systems* (pp. 3363-3372). ACM.
 
 Kandel, S., Parikh, R., Paepcke, A., Hellerstein, J. M., and Heer, J.
 (2012). Profiler: Integrated statistical analysis and visualization for data
@@ -1026,6 +1133,9 @@ McGrenere, J., and Moore, G. (2000). Are we all in the same "bloat"? In
 Nielsen, J. (1994). Enhancing the explanatory power of usability <!-- standards: title of a cited work -->
 heuristics. In *Proceedings of the SIGCHI Conference on Human Factors in
 Computing Systems* (pp. 152-158). ACM.
+
+Norman, D. A. (2013). *The Design of Everyday Things* (Revised and
+expanded edition). Basic Books.
 
 Palmer, S. E. (1992). Common region: A new principle of perceptual
 grouping. *Cognitive Psychology, 24*(3), 436-447.

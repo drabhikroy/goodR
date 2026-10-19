@@ -10,18 +10,18 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showHelpScreen, showStartScreen, stop, toggleLive, togglePalette, togglePane, updateSettings } from "../lib/app";
+import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showHelpScreen, showStartScreen, stop, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
 import { isShinyApp, openShare, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
 import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
-import { Canvas, PlotViewer } from "./Canvas";
+import { Canvas, elapsedWords, PlotViewer, useElapsed } from "./Canvas";
 import { Composer } from "./Composer";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon } from "./Icons";
+import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon, UndoIcon } from "./Icons";
 import { Sidebar } from "./Sidebar";
 
 export function Workspace() {
@@ -486,13 +486,19 @@ function scopeName(scope: RunScope, path: string | null) {
  */
 function RunButton() {
   const busy = useStore((state) => state.r.status === "busy");
+  const canvasOpen = useStore((state) => state.ui.inspector);
+  const elapsed = useElapsed();
   const active = useStore((state) => state.active);
   const scope = useStore((state) => runScopeFor(state.active));
+  const undoable = useStore((state) => Boolean(state.undo[state.activeSession]));
   const { open, setOpen, box } = usePopover();
   if (busy) {
     return (
       <button type="button" className="button run-button is-stop" onClick={stop} title={`Stop, ${keyLabel("⌘.")}`}>
         <StopIcon size={12} /> Stop
+        {/* With the canvas hidden, its progress bar is too, so the time
+            so far shows here instead. */}
+        {!canvasOpen && elapsed !== null && elapsed >= 1000 && <span className="run-elapsed">{elapsedWords(elapsed)}</span>}
       </button>
     );
   }
@@ -530,6 +536,13 @@ function RunButton() {
             <span className="menu-check" aria-hidden="true" />
             <span>Run to the cursor</span>
             <kbd>{keyLabel("⌥⌘B")}</kbd>
+          </button>
+          {/* Kept in place when there is nothing to undo, so the menu
+              never shifts under the pointer. */}
+          <button type="button" role="menuitem" aria-disabled={!undoable} disabled={!undoable} onClick={() => (setOpen(false), undoLastRun())}>
+            <UndoIcon size={12} />
+            <span>Undo the last run</span>
+            <kbd>{keyLabel("⌥⌘Z")}</kbd>
           </button>
           {file && (
             <>

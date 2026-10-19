@@ -9,11 +9,33 @@ import { useSyncExternalStore } from "react";
 import type { GuideTarget } from "./guide";
 import type { ShinyFinding } from "./shinyCheck";
 import type { Frame } from "./shinyTrace";
+import type { RunProfile } from "./types";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
  * after running, failed to start, or not installed at all. */
 export type RStatus = "none" | "starting" | "ready" | "busy" | "stopped" | "failed" | "missing";
+
+/** A session's R: its state, version, and folder, and, while it runs, what
+ * it is running, since when, and how far through a run of several lines. */
+export type RRecord = {
+  status: RStatus;
+  version: string;
+  generation: number;
+  message: string;
+  log: string;
+  lastDuration: number;
+  workingDir: string;
+  runStarted: number;
+  runLabel: string;
+  runIndex: number;
+  runTotal: number;
+};
+
+/** A session's R before it starts. */
+export function freshR(): RRecord {
+  return { status: "none", version: "", generation: 0, message: "", log: "", lastDuration: 0, workingDir: "", runStarted: 0, runLabel: "", runIndex: 0, runTotal: 0 };
+}
 
 /** One piece of a card's output, in the order it arrived. */
 export type OutputItem =
@@ -42,7 +64,25 @@ export type Block = {
   /** Set when the person hides the result, leaving the card's code and
    * title bar in place. */
   collapsed?: boolean;
+  /** The run this statement was part of. One press of Run is one run, so
+   * Undo puts back everything a Run file changed at once. */
+  batch?: string;
+  /** Where a slow run spent its time, read from R's own sampling. */
+  profile?: RunProfile | null;
+  /** Set once Undo has put back what this run changed. */
+  undone?: boolean;
 };
+
+/** A run this long is worth a note on its result. Shorter ones would only
+ * add noise. */
+export const SLOW_MS = 1000;
+
+/** A statement that ran quickly and printed nothing. It shows as a check
+ * beside the line rather than a result. A slow one still gets a result,
+ * since how long it took, and why, is worth seeing. */
+export function isQuiet(block: Block) {
+  return block.status === "ok" && block.items.length === 0 && !block.paused && block.duration < SLOW_MS;
+}
 
 /** One line or block in the console record. */
 export type ConsoleEntry = {
@@ -54,6 +94,10 @@ export type ConsoleEntry = {
   plot?: number;
   /** For a run from the script, the result it stands for in the canvas. */
   blockId?: string;
+  /** For a command typed at the prompt, the run it started, for Undo. */
+  batch?: string;
+  /** Set once Undo has put back what this command changed. */
+  undone?: boolean;
 };
 
 /** An open tab: a script, or a data frame in the data viewer. Untitled
@@ -167,7 +211,7 @@ export type State = {
   info: AppInfo | null;
   settings: Settings;
   installs: RInstall[];
-  r: { status: RStatus; version: string; generation: number; message: string; log: string; lastDuration: number; workingDir: string };
+  r: RRecord;
   project: ProjectInfo | null;
   tabs: Tab[];
   active: string | null;
@@ -239,6 +283,8 @@ export type State = {
   sessions: Record<string, SessionView>;
   /** The key of the session the panes show. */
   activeSession: string;
+  /** The last run in each session that Undo can put back, by session. */
+  undo: Record<string, string>;
 };
 
 /** The parts of the state that belong to one R session. */
@@ -285,6 +331,9 @@ export const defaultSettings: Settings = {
   assistantRoute: "",
   assistantModel: "",
   runDefaults: {},
+  undoRuns: true,
+  autosave: false,
+  renderOnSave: true,
 };
 
 const initial: State = {
@@ -292,7 +341,7 @@ const initial: State = {
   info: null,
   settings: defaultSettings,
   installs: [],
-  r: { status: "none", version: "", generation: 0, message: "", log: "", lastDuration: 0, workingDir: "" },
+  r: freshR(),
   project: null,
   tabs: [],
   active: null,
@@ -323,6 +372,7 @@ const initial: State = {
   share: null,
   sessions: {},
   activeSession: SCRATCH,
+  undo: {},
 };
 
 // The single copy of state, and the components listening to it.
@@ -356,7 +406,7 @@ export function useStore<T>(selector: (current: State) => T): T {
 /** A session before its R has started. */
 export function emptySession(): SessionView {
   return {
-    r: { status: "none", version: "", generation: 0, message: "", log: "", lastDuration: 0, workingDir: "" },
+    r: freshR(),
     project: null,
     console: [],
     history: [],

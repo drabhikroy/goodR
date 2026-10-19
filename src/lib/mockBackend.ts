@@ -277,6 +277,9 @@ export function createMockBackend(): Backend {
     assistantRoute: "",
     assistantModel: "",
     runDefaults: {},
+    undoRuns: true,
+    autosave: false,
+    renderOnSave: true,
   };
     // Listeners for R events and menu clicks, as the real backend has.
   const listeners = new Set<(session: string, generation: number, event: REvent) => void>();
@@ -304,6 +307,11 @@ export function createMockBackend(): Backend {
     // Runs execute one at a time, as in R. Each waits for the one before.
     chain: Promise<void>;
     workingDir: string;
+    // The objects as they were before the last run, for undo, and the code
+    // being timed, for the summary of a slow run.
+    snap: RObject[] | null;
+    timing: string | null;
+    lastCode: string;
   };
   const fakes = new Map<string, FakeR>();
   (globalThis as unknown as { goodforSessions: typeof fakes }).goodforSessions = fakes;
@@ -366,6 +374,14 @@ export function createMockBackend(): Backend {
     if (install) {
       for (const name of install[1].match(/[A-Za-z][A-Za-z0-9.]*/g) ?? []) {
         if (name === "c") continue;
+        // xml2 needs a system library this pretend computer lacks, so its
+        // install fails the way a real one does, with a long log first.
+        if (name === "xml2") {
+          emit(r, { kind: "stream", run, name: "stderr", text: "Installing package into the user library\n* installing *source* package 'xml2' ...\nUsing PKG_CFLAGS=\n------------------------- ANTICONF ERROR ---------------------------\nConfiguration failed because libxml-2.0 was not found. Try installing:\n * deb: libxml2-dev (Debian, Ubuntu, etc)\n * rpm: libxml2-devel (Fedora, CentOS, RHEL)\n * brew: libxml2 (Mac OSX)\n--------------------------------------------------------------------\nERROR: configuration failed for package 'xml2'\n" });
+          await delay(100);
+          emit(r, { kind: "stream", run, name: "stderr", text: `Warning message:\nIn install.packages("xml2") :\n  installation of package ‘xml2’ had non-zero exit status\n` });
+          continue;
+        }
         emit(r, { kind: "stream", run, name: "stderr", text: `Installing package into the user library\ntrying URL for ${name}\n` });
         await delay(300);
         installed.add(name);
@@ -414,10 +430,23 @@ export function createMockBackend(): Backend {
       emit(r, { kind: "output", run, text: TABLES.confint, html: null, png: null, svg: null });
       return true;
     }
+    // Turning text into numbers prints the result and warns about the
+    // values that would not convert, as R does.
+    if (/^as\.numeric\(/.test(trimmed)) {
+      emit(r, { kind: "output", run, text: "[1]  1 NA  3", html: null, png: null, svg: null });
+      emit(r, { kind: "stream", run, name: "stderr", text: "Warning message:\nNAs introduced by coercion \n" });
+      return true;
+    }
     // cat prints text to stdout without a value.
     const cat = /^cat\(["'](.*)["']\)$/.exec(trimmed);
     if (cat) {
       emit(r, { kind: "stream", run, name: "stdout", text: cat[1].replace(/\\n/g, "\n") });
+      return true;
+    }
+    // A slow model fit, for the summary of where a run spent its time.
+    if (/^slow_fit\(/.test(trimmed)) {
+      await delay(2100);
+      emit(r, { kind: "output", run, text: "[1] 0.76", html: null, png: null, svg: null });
       return true;
     }
     // Plain arithmetic is computed, so live output can be checked.
@@ -581,7 +610,7 @@ export function createMockBackend(): Backend {
         check(session.slice(5));
         workingDir = session.slice(5, session.lastIndexOf("/"));
       }
-      const r: FakeR = { key: session, generation: (generations += 1), objects: [], currentPlot: "", plotCount: 0, attached: new Set(["base", "stats", "utils", "graphics"]), running: true, interrupted: false, pendingInput: null, chain: Promise.resolve(), workingDir };
+      const r: FakeR = { key: session, generation: (generations += 1), objects: [], currentPlot: "", plotCount: 0, attached: new Set(["base", "stats", "utils", "graphics"]), running: true, interrupted: false, pendingInput: null, chain: Promise.resolve(), workingDir, snap: null, timing: null, lastCode: "" };
       fakes.set(session, r);
       await delay(150);
       return { session, generation: r.generation, version: "4.5.1", workingDir, logPath: "" };
@@ -602,6 +631,7 @@ export function createMockBackend(): Backend {
       const quick = code.length < 60 && !/Sys\.sleep|readline|install|quit/.test(code);
       const finished = (r.chain = r.chain.then(async () => {
         r.interrupted = false;
+        r.lastCode = code;
         emit(r, { kind: "busy", busy: true });
         await delay(quick ? 0 : 30);
         const ok = await evaluate(r, run, code);
@@ -696,6 +726,39 @@ export function createMockBackend(): Backend {
       return { start, items: word || args.length ? names.slice(0, 50) : [] };
     },
     missingPackages: async (_session, names) => names.filter((name) => !installed.has(name)),
+    // Undo keeps the objects as they were before each run. Timing a slow
+    // run reports the work it did, or that R was mostly waiting.
+    step: async (session, summarize, fresh, keep, profile) => {
+      const r = fake(session);
+      let summary = null;
+      if (r.timing !== null) {
+        if (summarize) {
+          summary = /Sys\.sleep/.test(r.lastCode)
+            ? { sampled: 0.02, calls: [] }
+            : { sampled: 2.04, calls: [{ name: "slow_fit", seconds: 2.04, share: 1 }, { name: "lm.fit", seconds: 1.62, share: 0.794 }, { name: "model.matrix", seconds: 0.3, share: 0.147 }] };
+        }
+        r.timing = null;
+      }
+      if (fresh) r.snap = keep ? structuredClone(r.objects) : null;
+      if (profile) r.timing = "on";
+      return { profile: summary };
+    },
+    undo: async (session) => {
+      const r = fake(session);
+      if (!r.snap) return { ok: false };
+      const before = new Map(r.snap.map((object) => [object.name, object]));
+      const restored = [...before.values()].filter((object) => JSON.stringify(r.objects.find((now) => now.name === object.name)) !== JSON.stringify(object)).map((object) => object.name);
+      const removed = r.objects.filter((object) => !before.has(object.name)).map((object) => object.name);
+      r.objects = r.snap;
+      r.snap = null;
+      return { ok: true, restored, removed };
+    },
+    brief: async (_session, name) => {
+      const page = MOCK_HELP[name];
+      if (page) return { found: true, package: page.package, title: page.title, usage: page.usage };
+      if (MOCK_FUNCTIONS.includes(name)) return { found: true, package: "base", title: "", usage: `${name}(...)` };
+      return { found: false };
+    },
     setPlotSize: async () => {},
     setPalette: async () => {},
     // Only the example data frame can be viewed, and only once R has it.

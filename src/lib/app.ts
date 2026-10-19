@@ -16,9 +16,9 @@ import { referencedPackages } from "./packages";
 import { isSupportedR, OLDEST_R } from "./rversion";
 import { chunkAt, chunksOf, codeOnly, documentFileName, hasSections, isDocument, newDocumentText, sectionAt, type DocumentFormat, type DocumentKind } from "./chunks";
 import { statementAt, statementRanges } from "./statements";
-import { defaultSettings, dropSession, getState, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type Panel, type ConsoleEntry, type OutputItem, type Tab } from "./store";
+import { defaultSettings, dropSession, getState, isQuiet, patchSession, SCRATCH, sessionOf, setState, showSession, updateBlock, type Block, type Panel, type ConsoleEntry, type OutputItem, type Tab } from "./store";
 import { setCompleter } from "./completion";
-import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, RunScope, Settings } from "./types";
+import type { DataPreview, OutputLayout, PlotExport, ProjectInfo, ProjectTemplate, REvent, RunProfile, RunScope, Settings } from "./types";
 import { applyTheme, plotColors, watchSystemAppearance } from "../theme/theme";
 
 // The backend is set once in init and used by every action below.
@@ -33,14 +33,32 @@ type Job = { code: string; batch: string; blockId?: string; console?: boolean; f
 // turn, the one its R is running now, and which card each run's output
 // belongs to, since R tags output with a run id. Sessions run side by
 // side, so a long model fit in one project never holds up another.
-type Line = { queue: Job[]; current: { job: Job; run: string | null } | null; runToBlock: Map<string, string> };
+//
+// Between statements the line also tells R where one ends and the next
+// begins: `lastBatch` is the run the last statement belonged to, so a new
+// run can keep the objects as they were for Undo, `timed` is the statement
+// just finished, whose time R sampled, and `totals` counts each run's
+// statements, so progress can say "3 of 40".
+type Line = {
+  queue: Job[];
+  current: { job: Job; run: string | null } | null;
+  runToBlock: Map<string, string>;
+  lastBatch: string | null;
+  timed: { blockId?: string; duration: number } | null;
+  totals: Map<string, number>;
+};
+
+/** A line of work with nothing in it yet. */
+function emptyLine(): Line {
+  return { queue: [], current: null, runToBlock: new Map(), lastBatch: null, timed: null, totals: new Map() };
+}
 const sessionLines = new Map<string, Line>();
 
 /** A session's line of work, made the first time it is needed. */
 function lineOf(session: string): Line {
   let line = sessionLines.get(session);
   if (!line) {
-    line = { queue: [], current: null, runToBlock: new Map() };
+    line = emptyLine();
     sessionLines.set(session, line);
   }
   return line;
@@ -109,7 +127,7 @@ export async function init() {
   });
   editor.setQuietCheck((id) => {
     const block = getState().blocks[id];
-    return Boolean(block && block.status === "ok" && block.items.length === 0 && !block.paused);
+    return Boolean(block && isQuiet(block) && !block.undone);
   });
   // A statement becomes a cell, input above output in one card, when it
   // has something to show. Quiet statements keep their gutter check only.
@@ -117,7 +135,7 @@ export async function init() {
     const { blocks, settings } = getState();
     const block = blocks[id];
     if (!block || settings.outputLayout !== "inline") return null;
-    if (block.status === "ok" && block.items.length === 0 && !block.paused) return null;
+    if (isQuiet(block)) return null;
     return { status: block.status, span: block.toLine - block.fromLine };
   });
   // Completion asks R only when it is free. While code runs, R cannot
@@ -1164,8 +1182,9 @@ export async function startR(session: string = activeKey()) {
     patchSession(session, (current) => ({ r: { ...current.r, status: "failed", message } }));
     return;
   }
-  sessionLines.set(session, { queue: [], current: null, runToBlock: new Map() });
-  patchSession(session, (current) => ({ r: { ...current.r, status: "starting", message: "", log: "" }, pendingInput: null }));
+  sessionLines.set(session, emptyLine());
+  forgetUndo(session);
+  patchSession(session, (current) => ({ r: { ...current.r, status: "starting", message: "", log: "", runStarted: 0 }, pendingInput: null }));
   try {
     const info = await api.startSession(settings.rHome, session);
     patchSession(session, (current) => ({ r: { ...current.r, status: "ready", version: info.version, generation: info.generation, workingDir: info.workingDir } }));
@@ -1231,7 +1250,12 @@ function failQueued(session: string, status: "skipped" | "stopped") {
 function enqueue(jobs: Job[]) {
   if (!jobs.length) return;
   const session = jobs[0].session;
-  lineOf(session).queue.push(...jobs);
+  const line = lineOf(session);
+  for (const job of jobs) {
+    if (job.blockId) updateBlock(job.blockId, { batch: job.batch });
+    line.totals.set(job.batch, (line.totals.get(job.batch) ?? 0) + 1);
+  }
+  line.queue.push(...jobs);
   pump(session);
 }
 
@@ -1274,6 +1298,12 @@ async function pump(session: string) {
   const run = crypto.randomUUID();
   line.current = { job, run };
   await followScript(session, job.file);
+  await stepR(session, job.batch);
+  // What R is running, for the progress shown once a run takes a while.
+  const total = line.totals.get(job.batch) ?? 1;
+  const left = line.queue.filter((item) => item.batch === job.batch).length;
+  const label = job.blockId ? runLabelOf(job.blockId) : "the command typed at the prompt";
+  patchSession(session, (current) => ({ r: { ...current.r, runStarted: Date.now(), runLabel: label, runIndex: total - left, runTotal: total } }));
   if (job.blockId) {
     line.runToBlock.set(run, job.blockId);
     updateBlock(job.blockId, { status: "running", started: Date.now() });
@@ -1287,6 +1317,7 @@ async function pump(session: string) {
     line.runToBlock.delete(run);
     if (job.blockId) updateBlock(job.blockId, { status: "error", items: [{ type: "error", message: String(error), traceback: [] }] });
     line.current = null;
+    patchSession(session, (current) => ({ r: { ...current.r, runStarted: 0 } }));
     pump(session);
   }
 }
@@ -1509,6 +1540,10 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
     const duration = Date.now() - (block?.started ?? Date.now());
     const status = stopped ? "stopped" : ok ? "ok" : "error";
     updateBlock(blockId, { status, duration, paused: Boolean(block?.live && duration > LIVE_LIMIT_MS) });
+    // A slow statement that printed nothing still gets a result, saying how
+    // long it took, and it takes the stage like any other.
+    const finished = getState().blocks[blockId];
+    if (finished && finished.items.length === 0 && !isQuiet(finished) && sessionOfFile(finished.file) === activeKey()) showOnStage(`b:${blockId}`);
     editor.refreshGutter();
     if (block) {
       const lines = editor.blockLines(block.file);
@@ -1531,9 +1566,126 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
     }
     if (job.console && !ok && !stopped) suggestFromConsoleError();
   }
+  // The statement just finished was timed by R. Its time is summarized
+  // before the next statement starts, or now, when nothing else waits.
+  const started = sessionOf(session).r.runStarted;
+  line.timed = { blockId, duration: blockId ? (getState().blocks[blockId]?.duration ?? 0) : started ? Date.now() - started : 0 };
+  if (!line.queue.length) {
+    patchSession(session, (state) => ({ r: { ...state.r, runStarted: 0 } }));
+    settleTiming(session);
+  }
   refreshObjects(session);
   recheckAfterInstall();
   pump(session);
+}
+
+// A statement that takes this long gets a summary of where its time went.
+// Shorter ones are quick enough that nobody wonders.
+const PROFILE_MS = 2000;
+
+/**
+ * Tells R a new statement is about to run. The statement before stops
+ * being timed, and gets its summary when it was slow. At the start of a
+ * new run, R keeps the objects as they are, so Undo can put them back.
+ */
+async function stepR(session: string, batch: string) {
+  const line = lineOf(session);
+  const fresh = batch !== line.lastBatch;
+  line.lastBatch = batch;
+  const keep = getState().settings.undoRuns;
+  const timed = takeTimed(line);
+  const result = await api.step(session, timed.summarize, fresh, keep, true).catch(() => null);
+  attachProfile(timed.blockId, result?.profile ?? null);
+  if (fresh) {
+    if (keep && result) setState((state) => ({ undo: { ...state.undo, [session]: batch } }));
+    else forgetUndo(session);
+  }
+}
+
+/** Stops timing once a session has nothing more to run. */
+async function settleTiming(session: string) {
+  const timed = takeTimed(lineOf(session));
+  // Timing stops either way. Only a slow statement asks for its summary.
+  const result = await api.step(session, timed.summarize, false, false, false).catch(() => null);
+  attachProfile(timed.blockId, result?.profile ?? null);
+}
+
+/** The statement waiting for its summary, taken off the line. */
+function takeTimed(line: Line) {
+  const timed = line.timed;
+  line.timed = null;
+  return { blockId: timed?.blockId, summarize: Boolean(timed?.blockId && timed.duration >= PROFILE_MS) };
+}
+
+function attachProfile(blockId: string | undefined, profile: RunProfile | null) {
+  if (blockId && profile) updateBlock(blockId, { profile });
+}
+
+/** The line a script result came from, in words, for progress. */
+function runLabelOf(blockId: string) {
+  const block = getState().blocks[blockId];
+  if (!block) return "the script";
+  const to = editor.blockLines(block.file).get(blockId) ?? block.toLine;
+  const span = block.toLine - block.fromLine;
+  return span ? `lines ${to - span + 1} to ${to + 1}` : `line ${to + 1}`;
+}
+
+/** Forgets the run Undo could put back, as when R restarts. */
+function forgetUndo(session: string) {
+  if (getState().undo[session]) {
+    setState((state) => {
+      const undo = { ...state.undo };
+      delete undo[session];
+      return { undo };
+    });
+  }
+}
+
+/** A list of names in words: "x", "x and y", or "x, y, and 3 more". */
+function nameList(names: string[]) {
+  if (names.length <= 2) return names.join(" and ");
+  if (names.length <= 4) return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+  return `${names.slice(0, 3).join(", ")}, and ${names.length - 3} more`;
+}
+
+/**
+ * Puts the objects in the session on show back as they were before its
+ * last run. One press of Run is one run, so this undoes a whole Run file
+ * at once. Files the run wrote and packages it loaded stay as they are,
+ * and the notice says exactly what changed.
+ */
+export async function undoLastRun() {
+  const session = activeKey();
+  const batch = getState().undo[session];
+  if (!batch) {
+    notify(getState().settings.undoRuns ? "There is no run to undo yet. Undo puts back the objects the last run changed." : "Undo for runs is off. Turn it on in Settings, under R and packages.");
+    return;
+  }
+  const line = lineOf(session);
+  if (line.current || line.queue.length || sessionOf(session).r.status === "busy") {
+    notify("R is still running. Stop it first, then undo.");
+    return;
+  }
+  const result = await api.undo(session).catch(() => null);
+  forgetUndo(session);
+  if (!result?.ok) {
+    notify("That run can no longer be undone.", "error");
+    return;
+  }
+  // The run's results stay in view, marked as undone, so it is clear what
+  // was taken back.
+  setState((state) => ({
+    blocks: Object.fromEntries(Object.entries(state.blocks).map(([id, block]) => [id, block.batch === batch ? { ...block, undone: true } : block])),
+  }));
+  patchSession(session, (state) => ({ console: state.console.map((entry) => (entry.batch === batch ? { ...entry, undone: true } : entry)) }));
+  editor.refreshGutter();
+  refreshObjects(session);
+  const restored = result.restored ?? [];
+  const removed = result.removed ?? [];
+  const parts = [restored.length ? `Put back ${nameList(restored)} as ${restored.length === 1 ? "it was" : "they were"}.` : "", removed.length ? `Removed ${nameList(removed)}, which the run made.` : ""].filter(Boolean);
+  const words = parts.length ? parts.join(" ") : "It had not changed any objects.";
+  notify(`Undid the last run. ${words}`);
+  announce(`Undid the last run. ${words}`);
 }
 
 /** A session's R ended. Work in flight is marked, and the banner offers a
@@ -1543,10 +1695,12 @@ function onExited(session: string, code: number | null, log: string) {
   if (line.current?.job.file) editor.markLines(line.current.job.file, "running", null);
   if (line.current?.job.blockId) updateBlock(line.current.job.blockId, { status: "stopped" });
   line.current = null;
+  line.timed = null;
   failQueued(session, "stopped");
   line.runToBlock.clear();
+  forgetUndo(session);
   patchSession(session, (state) => ({
-    r: { ...state.r, status: "stopped", message: code === 0 ? "R quit." : "R stopped unexpectedly.", log },
+    r: { ...state.r, status: "stopped", message: code === 0 ? "R quit." : "R stopped unexpectedly.", log, runStarted: 0 },
     pendingInput: null,
   }));
   appendConsole(session, { kind: "info", text: code === 0 ? "R quit. Restart R to keep working." : "R stopped unexpectedly. Your files are safe. Restart R to keep working." });
@@ -1683,8 +1837,8 @@ function revealFeed() {
 
 /** Records code typed in the console, and in the history the up arrow
  * walks there. */
-function echo(session: string, code: string) {
-  appendConsole(session, { kind: "input", text: code });
+function echo(session: string, code: string, batch?: string) {
+  appendConsole(session, { kind: "input", text: code, batch });
   // What was typed is followed on the stage as its output arrives.
   if (session === activeKey()) showOnStage(null);
   patchSession(session, (state) => ({ history: [...state.history.filter((item) => item !== code), code].slice(-200) }));
@@ -1974,8 +2128,9 @@ export async function runConsole(code: string): Promise<"ran" | "incomplete"> {
   const status = await api.isComplete(session, code).catch(() => "complete");
   if (status === "incomplete") return "incomplete";
   revealFeed();
-  echo(session, code);
-  enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
+  const batch = crypto.randomUUID();
+  echo(session, code, batch);
+  enqueue([{ code, batch, console: true, session }]);
   return "ran";
 }
 
@@ -2141,6 +2296,7 @@ export function runCommand(id: string) {
     "edit.chunk": insertChunk,
     "run.stop": stop,
     "run.restart": restartR,
+    "run.undo": undoLastRun,
     "run.restartRunAll": restartAndRunFile,
     "run.chooseR": () => openDialog("chooseR"),
     "run.clearOutput": clearOutput,

@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, Brief, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -68,6 +68,15 @@ export interface Backend {
   sendInput(session: string, value: string): Promise<void>;
   objects(session: string): Promise<RObject[]>;
   missingPackages(session: string, names: string[]): Promise<string[]>;
+  /** Marks the boundary between runs: stops timing the statement before,
+   * summarizing where it spent its time when asked, keeps the objects as
+   * they are before a fresh run when `keep` is set, and starts timing the
+   * next statement when `profile` is set. */
+  step(session: string, summarize: boolean, fresh: boolean, keep: boolean, profile: boolean): Promise<{ profile: RunProfile | null }>;
+  /** Puts the objects back as they were before the last run. */
+  undo(session: string): Promise<UndoResult>;
+  /** A function's title, package, and usage, for quick help. */
+  brief(session: string, name: string): Promise<Brief>;
   setPlotSize(session: string, width: number, height: number, ratio: number): Promise<void>;
   setPalette(session: string, colors: string[]): Promise<void>;
   /** Moves R to the folder of a script that was opened, returning it. */
@@ -183,6 +192,9 @@ async function tauriBackend(): Promise<Backend> {
     sendInput: (session, value) => invoke("send_input", { session, value }),
     objects: (session) => invoke("r_objects", { session }),
     missingPackages: (session, names) => invoke("r_missing_packages", { session, names }),
+    step: (session, summarize, fresh, keep, profile) => invoke("r_step", { session, summarize, fresh, keep, profile }),
+    undo: (session) => invoke("r_undo", { session }),
+    brief: (session, name) => invoke("r_brief", { session, name }),
     setPlotSize: (session, width, height, ratio) => invoke("r_set_plot_size", { session, width, height, ratio }),
     setPalette: (session, colors) => invoke("r_set_palette", { session, colors }),
     setWorkingDir: (session, file) => invoke("r_set_working_dir", { session, file }),

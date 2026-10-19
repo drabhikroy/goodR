@@ -12,12 +12,14 @@
 // the line, and a plot shows at the canvas's full width.
 
 import { useLayoutEffect, useState } from "react";
+import type { RunProfile } from "../lib/types";
 import { applyFix, copyResult, installPackages, openExportPlot, runBlockAgain, showPlot, toggleResult, viewPlot } from "../lib/app";
 import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
-import { useStore, type Block, type OutputItem } from "../lib/store";
-import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon } from "./Icons";
+import { isQuiet, SLOW_MS, useStore, type Block, type OutputItem } from "../lib/store";
+import { StreamText } from "./StreamText";
+import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon, UndoIcon } from "./Icons";
 
 function seconds(ms: number) {
   if (ms < 1000) return `${(ms / 1000).toFixed(2)} s`;
@@ -25,8 +27,6 @@ function seconds(ms: number) {
   return `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`;
 }
 
-// A run this long is worth a note. Shorter ones would only add noise.
-const SLOW_MS = 1000;
 
 function lineLabel(block: Block, line: number) {
   const span = block.toLine - block.fromLine;
@@ -53,7 +53,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
   if (!block) return null;
   // A statement that ran and printed nothing shows as a check in the gutter
   // instead. Rendering nothing leaves the container empty, which CSS hides.
-  if (block.status === "ok" && block.items.length === 0 && !block.paused) return null;
+  if (isQuiet(block)) return null;
   const line = editor.blockLines(block.file).get(blockId) ?? block.toLine;
   const label = lineLabel(block, line);
   const span = block.toLine - block.fromLine;
@@ -65,9 +65,10 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
   };
   const quiet = block.status === "queued" || block.status === "skipped";
   const collapsed = Boolean(block.collapsed);
+  const [showTime, setShowTime] = useState(false);
   const done = block.status !== "running" && block.status !== "queued";
   const slow = done && !quiet && block.duration >= SLOW_MS;
-  const words = STATE_WORDS[block.status];
+  const words = block.undone ? "Undone. The objects this run changed are back as they were." : STATE_WORDS[block.status];
 
   return (
     <section
@@ -91,11 +92,18 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
             {block.status === "error" && <TriangleIcon size={14} label="Did not run" />}
             {block.status === "stopped" && <StopIcon size={14} label="Stopped" />}
             {quiet && <HollowIcon size={14} />}
+            {block.undone && <UndoIcon size={14} />}
             {words && <span className="output-state">{words}</span>}
             {collapsed && <span className="output-state muted">Result hidden</span>}
-            {slow && <span className="output-meta">{seconds(block.duration)}</span>}
+            {slow && !block.profile && <span className="output-meta">{seconds(block.duration)}</span>}
+            {slow && block.profile && (
+              <button type="button" className="output-meta is-link" aria-expanded={showTime} onClick={() => setShowTime(!showTime)}>
+                {seconds(block.duration)}, see where the time went
+              </button>
+            )}
           </header>
         )}
+        {slow && block.profile && showTime && <TimeSpent profile={block.profile} duration={block.duration} />}
         {done && !quiet && <ResultActions blockId={blockId} block={block} />}
         {block.paused && (
           <div className="output-paused">
@@ -115,6 +123,41 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * Where a slow run spent its time, from R's own sampling while it ran.
+ * Each function's time includes the functions it called, so the first is
+ * usually the call in the script and the next ones say what inside it was
+ * slow. When R was sampled working for only a small part of the time, it
+ * was mostly waiting, for a download, a file, or Sys.sleep(), and no
+ * function list would explain that, so it says so instead.
+ */
+function TimeSpent({ profile, duration }: { profile: RunProfile; duration: number }) {
+  const waiting = profile.sampled < (duration / 1000) * 0.3;
+  return (
+    <div className="time-spent" role="group" aria-label="Where the time went">
+      {waiting && <p>R spent most of this time waiting rather than working, such as for a download, a large file, or Sys.sleep(). Faster code would not change that much.</p>}
+      {profile.calls.length > 0 && (
+        <>
+          <p className="muted">{waiting ? "While it was working:" : "Time spent in each function, including the functions it called:"}</p>
+          <ul>
+            {profile.calls.map((call) => (
+              <li key={call.name}>
+                <code>{call.name}</code>
+                <span className="time-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.round(call.share * 100)}%` }} />
+                </span>
+                <span className="time-share">
+                  {Math.round(call.share * 100)} percent, {seconds(call.seconds * 1000)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -154,7 +197,7 @@ function ResultActions({ blockId, block }: { blockId: string; block: Block }) {
 function Item({ item, blockId, large }: { item: OutputItem; blockId: string; large: boolean }) {
   switch (item.type) {
     case "stream":
-      return <pre className={`output-text stream-${item.name}`}>{item.text.replace(/\n$/, "")}</pre>;
+      return <StreamText text={item.text} name={item.name} />;
     case "value":
       return <pre className="output-text">{item.text}</pre>;
     case "plot":

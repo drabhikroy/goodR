@@ -33,7 +33,7 @@ pub struct Settings {
     pub inspector_width: u32,
     /// Share of the right column given to its top pane, in percent.
     pub pane_split: u32,
-    /// "system", "light", or "dark".
+    /// "system", "light", "dark", or "paper".
     pub appearance: String,
     /// "standard", "deuteranopia", "protanopia", "tritanopia", or "monochrome".
     pub palette: String,
@@ -79,6 +79,14 @@ pub struct Settings {
     /// for, by path: "line", "chunk", or "file". Files not listed run a
     /// line in a script and a chunk in a document.
     pub run_defaults: BTreeMap<String, String>,
+    /// Whether R keeps the objects as they were before each run, so the
+    /// last run can be undone. On by default.
+    pub undo_runs: bool,
+    /// Whether edited files are saved by themselves shortly after typing
+    /// stops. Off by default, since it changes what Save means.
+    pub autosave: bool,
+    /// Whether a report rendered once renders again each time it is saved.
+    pub render_on_save: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
@@ -150,6 +158,9 @@ impl Default for Settings {
             assistant_route: String::new(),
             assistant_model: String::new(),
             run_defaults: BTreeMap::new(),
+            undo_runs: true,
+            autosave: false,
+            render_on_save: true,
         }
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Audits every color pairing the interface uses, in both appearances and
+// Audits every color pairing the interface uses, in every appearance and
 // all five color vision palettes.
 //
 // Two kinds of check run here:
@@ -162,8 +162,10 @@ for (const modeName of Object.keys(tokens.modes)) {
   if (a === b) failures.push(`${modeName}: protanopia and deuteranopia share the same error color`);
   // Under protanopia, the protanopia error color must keep more lightness
   // than the deuteranopia one, which is the point of having two palettes.
+  // On a light page, Light or Paper, both error colors are dark by need, so
+  // the rule applies to the dark appearance.
   const kept = (hex) => oklab(simulate(hexToLinear(hex), "protanopia"))[0];
-  if (modeName === "light" ? false : kept(a) < kept(b)) {
+  if (modeName === "dark" && kept(a) < kept(b)) {
     failures.push(`${modeName}: the protanopia error color loses more lightness under protanopia than the deuteranopia one`);
   }
 }
@@ -173,4 +175,4 @@ if (failures.length) {
   console.error(`\n${failures.length} of ${checks} color checks failed.`);
   process.exit(1);
 }
-console.log(`Color audit passed: ${checks} checks across 2 appearances and ${Object.keys(tokens.palettes).length} palettes.`);
+console.log(`Color audit passed: ${checks} checks across ${Object.keys(tokens.modes).length} appearances and ${Object.keys(tokens.palettes).length} palettes.`);

@@ -742,6 +742,30 @@ async fn r_data_rows(state: State<'_, AppState>, session: String, name: String, 
     parse_helper_json(&text).map_err(text_error)
 }
 
+/// Marks the boundary between runs, for undo and for finding out why a
+/// run was slow. Returns where the statement before spent its time, when
+/// `summarize` asked for it.
+#[tauri::command]
+async fn r_step(state: State<'_, AppState>, session: String, summarize: bool, fresh: bool, keep: bool, profile: bool) -> CommandResult<Value> {
+    let call = rsession::helpers::step_call(summarize, fresh, keep, profile);
+    let text = current(&state, &session).await?.query(&call).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
+/// Puts the workspace back as it was before the last run.
+#[tauri::command]
+async fn r_undo(state: State<'_, AppState>, session: String) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(".gf_undo()").await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
+/// A function's title, package, and usage, for quick help on hover.
+#[tauri::command]
+async fn r_brief(state: State<'_, AppState>, session: String, name: String) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(&rsession::helpers::brief_call(&name)).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 /// Which of the packages a file uses are not installed, for the banner that
 /// offers to install them.
 #[tauri::command]
@@ -915,6 +939,9 @@ pub fn run() {
             send_input,
             r_objects,
             r_missing_packages,
+            r_step,
+            r_undo,
+            r_brief,
             r_set_plot_size,
             r_set_palette,
             r_set_working_dir,

@@ -148,6 +148,8 @@ function SettingsDialog() {
   );
 }
 
+const APPEARANCE_NAMES: Record<Appearance, string> = { system: "Match the system", light: "Light", dark: "Dark", paper: "Paper" };
+
 function AppearancePane() {
   const settings = useStore((state) => state.settings);
   return (
@@ -155,13 +157,16 @@ function AppearancePane() {
       <fieldset>
         <legend>Appearance</legend>
         <div className="choices row">
-          {(["system", "light", "dark"] as Appearance[]).map((value) => (
+          {(["system", "light", "dark", "paper"] as Appearance[]).map((value) => (
             <Radio key={value} name="appearance" value={value} current={settings.appearance} onChange={(appearance) => updateSettings({ appearance })}>
-              {value === "system" ? "Match the system" : value === "light" ? "Light" : "Dark"}
+              {APPEARANCE_NAMES[value]}
             </Radio>
           ))}
         </div>
-        <p className="hint">Light is the default because text is easier to read on it. Dark is a full theme of its own, not just the colors flipped.</p>
+        <p className="hint">
+          Match the system switches between light and dark with your computer. Dark is a full theme of its own, not just the colors flipped. Paper is a warm, softer page for long
+          stretches of reading.
+        </p>
       </fieldset>
       <fieldset>
         <legend>Interface text size</legend>
@@ -398,6 +403,19 @@ function RPane() {
             Install automatically
           </Radio>
         </div>
+      </fieldset>
+      <fieldset>
+        <legend>Undo for runs</legend>
+        <label className="check">
+          <input type="checkbox" checked={settings.undoRuns} onChange={(event) => updateSettings({ undoRuns: event.target.checked })} />
+          <span>
+            Let the last run be undone
+            <span className="hint">
+              R keeps the objects as they were before each run. That costs almost nothing, except while a run changes a very large table, which is then held twice until the next
+              run.
+            </span>
+          </span>
+        </label>
       </fieldset>
     </>
   );

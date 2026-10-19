@@ -339,6 +339,113 @@ local({
     cat(paste0("{\"message\":", .gf_str(message), "}"), "\n")
   }
 
+  # Undo for runs, and where a run spent its time. The app calls this
+  # between runs. Before the first statement of each run it keeps a
+  # reference to every object in the workspace. That costs almost nothing,
+  # since R copies an object only when it changes, so only what a run
+  # changes is held twice, and only until the next run. Around each
+  # statement R samples where it spends its time, and when the app says
+  # the statement was slow, the samples are summarized for it.
+  gf$.gf_runs <- new.env()
+
+  gf$.gf_step <- function(summarize, fresh, keep, profile) {
+    runs <- .gf_runs
+    out <- "null"
+    if (isTRUE(runs$profiling)) {
+      utils::Rprof(NULL)
+      runs$profiling <- FALSE
+      if (summarize) out <- .gf_profile_json(runs$file)
+    }
+    if (fresh) {
+      env <- globalenv()
+      runs$snap <- if (keep) mget(ls(env, all.names = TRUE), envir = env) else NULL
+    }
+    if (profile) {
+      if (is.null(runs$file)) runs$file <- tempfile("goodfor-profile-", fileext = ".out")
+      utils::Rprof(runs$file, interval = 0.02)
+      runs$profiling <- TRUE
+    }
+    cat(paste0("{\"profile\":", out, "}"), "\n")
+  }
+
+  # The functions a run spent its time in, most first, as JSON. Calls that
+  # only pass work along, such as eval and tryCatch, are left out, since
+  # they say nothing about what to change.
+  gf$.gf_profile_json <- function(file) {
+    summary <- tryCatch(utils::summaryRprof(file), error = function(e) NULL)
+    if (is.null(summary) || !NROW(summary$by.total)) return("[]")
+    by <- summary$by.total
+    names <- gsub("^\"|\"$", "", rownames(by))
+    plumbing <- "^(eval|evalq|withVisible|doTryCatch|tryCatch|tryCatchList|tryCatchOne|withCallingHandlers|try|do.call|force|identity|FUN|lapply|sapply|vapply|Map|mapply|Reduce|NextMethod|UseMethod|standardGeneric|<Anonymous>|source|sys.function)$|^\\.gf_|^cmp|^cb\\$|^genCode|^tryInline|^compiler:"
+    keep <- !grepl(plumbing, names)
+    by <- by[keep, , drop = FALSE]
+    names <- names[keep]
+    shown <- utils::head(seq_along(names), 6)
+    rows <- paste0("{\"name\":", .gf_str(names[shown]), ",\"seconds\":", by$total.time[shown],
+                   ",\"share\":", round(by$total.time[shown] / max(summary$sampling.time, 0.02), 3), "}")
+    paste0("{\"sampled\":", summary$sampling.time, ",\"calls\":", .gf_array(rows), "}")
+  }
+
+  # Puts the workspace back as it was before the last run: changed objects
+  # get their old values, and objects the run made are removed. Objects
+  # that change in place, such as environments, cannot be put back, and
+  # the app says so in words. The snapshot is used once.
+  gf$.gf_undo <- function() {
+    runs <- .gf_runs
+    if (is.null(runs$snap)) {
+      cat("{\"ok\":false}", "\n")
+      return(invisible(NULL))
+    }
+    env <- globalenv()
+    before <- runs$snap
+    now <- ls(env, all.names = TRUE)
+    added <- setdiff(now, names(before))
+    changed <- character(0)
+    for (name in names(before)) {
+      old <- before[[name]]
+      same <- exists(name, envir = env, inherits = FALSE) && identical(get(name, envir = env, inherits = FALSE), old)
+      if (!same) {
+        assign(name, old, envir = env)
+        changed <- c(changed, name)
+      }
+    }
+    if (length(added)) rm(list = added, envir = env)
+    runs$snap <- NULL
+    shown <- function(x) x[!startsWith(x, ".")]
+    cat(paste0("{\"ok\":true,\"restored\":", .gf_array(.gf_str(shown(changed))),
+               ",\"removed\":", .gf_array(.gf_str(shown(added))), "}"), "\n")
+  }
+
+  # A short note on a function for the quick help that shows when the
+  # pointer rests on its name: its title from the help page, its package,
+  # and how it is called. Only names already defined are looked up.
+  gf$.gf_brief <- function(name) {
+    fn <- tryCatch(get(name, mode = "function"), error = function(e) NULL)
+    if (is.null(fn)) {
+      cat("{\"found\":false}", "\n")
+      return(invisible(NULL))
+    }
+    usage <- tryCatch({
+      text <- deparse(args(fn), width.cutoff = 500L)
+      text <- paste(trimws(text[!grepl("^NULL$", trimws(text))]), collapse = " ")
+      sub("^function ", name, text)
+    }, error = function(e) "")
+    paths <- tryCatch(as.character(do.call(utils::help, list(topic = name))), error = function(e) character(0))
+    title <- ""
+    pkg <- ""
+    if (length(paths)) {
+      pkg <- basename(dirname(dirname(paths[1])))
+      title <- tryCatch({
+        rd <- utils:::.getHelpFile(paths[1])
+        tags <- vapply(rd, function(x) attr(x, "Rd_tag"), "")
+        gsub("\\s+", " ", trimws(paste(unlist(rd[[which(tags == "\\title")[1]]]), collapse = "")))
+      }, error = function(e) "")
+    }
+    if (!nzchar(pkg)) pkg <- tryCatch(environmentName(environment(fn)), error = function(e) "")
+    cat(paste0("{\"found\":true,\"package\":", .gf_str(pkg), ",\"title\":", .gf_str(title),
+               ",\"usage\":", .gf_str(usage), "}"), "\n")
+  }
+
   gf$.gf_info <- function() {
     cat(paste0("{\"version\":", .gf_str(as.character(getRversion())),
                ",\"wd\":", .gf_str(getwd()),
@@ -405,6 +512,19 @@ pub fn parse_problem_call(code: &str) -> String {
     format!(".gf_parse_problem({})", r_string(code))
 }
 
+/// Marks the boundary between runs: stops sampling the statement before,
+/// summarizing it when it was slow, keeps the objects before a new run
+/// when undo is on, and starts sampling the next statement.
+pub fn step_call(summarize: bool, fresh: bool, keep: bool, profile: bool) -> String {
+    let flag = |value: bool| if value { "TRUE" } else { "FALSE" };
+    format!(".gf_step({}, {}, {}, {})", flag(summarize), flag(fresh), flag(keep), flag(profile))
+}
+
+/// Asks for the quick help shown when the pointer rests on a function.
+pub fn brief_call(name: &str) -> String {
+    format!(".gf_brief({})", r_string(name))
+}
+
 pub fn setwd_call(dir: &str) -> String {
     format!(".gf_setwd({})", r_string(dir))
 }
@@ -416,6 +536,11 @@ mod tests {
     #[test]
     fn quotes_cannot_escape_the_literal() {
         assert_eq!(r_string("a\"); system(\"x"), "\"a\\\"); system(\\\"x\"");
+    }
+
+    #[test]
+    fn step_call_passes_each_choice() {
+        assert_eq!(step_call(true, false, true, false), ".gf_step(TRUE, FALSE, TRUE, FALSE)");
     }
 
     #[test]
