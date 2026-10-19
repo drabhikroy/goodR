@@ -25,7 +25,7 @@ function AssistantIntro({ connecting, connected }: { connecting: boolean; connec
         <li>Explains code, or adds comments to it</li>
         <li>Writes R from a description of what you want</li>
       </ul>
-      <p className="muted">It is optional. It uses Ollama and a free model on this computer, so your code and data stay here.</p>
+      <p className="muted">It is optional. It runs a free AI model on this computer with Ollama, so your work never leaves it.</p>
       {connecting ? (
         <p className="muted" role="status">
           Connecting to Ollama

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { checkShinyApp } from "../../src/lib/shinyCheck";
 import { describePlace, parseFrame, placeOf } from "../../src/lib/shinyTrace";
 import exampleApp from "../../examples/app/app.R?raw";
+import basicApp from "../../examples/shiny-basic/app.R?raw";
+import mistakesApp from "../../examples/shiny-mistakes/app.R?raw";
 
 const app = (text: string) => checkShinyApp([{ file: "app.R", text }]);
 const titles = (text: string) => app(text).map((finding) => finding.title);
@@ -122,5 +124,24 @@ describe("Shiny's own messages", () => {
     const message = ["Can", "t access reactive value 'bins' outside of reactive consumer."].join("'");
     const explained = explainError(message, [], "");
     expect(explained.title).toBe("input$bins was read outside a reactive");
+  });
+});
+
+describe("the Shiny examples", () => {
+  it("finds nothing wrong with the basic app", () => {
+    expect(app(basicApp)).toEqual([]);
+  });
+
+  // The app with mistakes on purpose promises four, so the checker has to
+  // find exactly those, or the example would mislead.
+  it("finds each of the four mistakes planted in the mistakes app", () => {
+    expect(titles(mistakesApp).sort()).toEqual(
+      [
+        "The id species is used twice",
+        "filtered is a reactive, so it is read as filtered()",
+        "input$rows is read outside a reactive",
+        "output$sumary has no place in the UI",
+      ].sort(),
+    );
   });
 });

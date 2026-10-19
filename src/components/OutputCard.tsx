@@ -100,7 +100,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
         {block.paused && (
           <div className="output-paused">
             <PauseIcon size={14} />
-            <span>Left out of live updates because it took {seconds(block.duration)}.</span>
+            <span>This took {seconds(block.duration)}, so live output skips it.</span>
             <button type="button" className="button quiet" onClick={() => runBlockAgain(blockId)}>
               Run once
             </button>

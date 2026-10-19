@@ -161,7 +161,7 @@ function AppearancePane() {
             </Radio>
           ))}
         </div>
-        <p className="hint">Light is easier to proofread on, so it is the default. Dark is a full alternative, not an inverted copy.</p>
+        <p className="hint">Light is the default because text is easier to read on it. Dark is a full theme of its own, not just the colors flipped.</p>
       </fieldset>
       <fieldset>
         <legend>Interface text size</legend>
@@ -343,7 +343,7 @@ function AccessibilityPane() {
     <>
       <fieldset>
         <legend>Color vision palette</legend>
-        <p className="hint">Changes interface colors, code colors, and the default colors of new plots. Every palette passes WCAG 2.2 AA, and shapes carry meaning alongside color.</p>
+        <p className="hint">Changes the colors of the app, your code, and new plots. Every palette meets the WCAG 2.2 AA standard for easy reading, and shapes tell things apart as well as color.</p>
         <div className="choices palettes">
           {PALETTES.map((item) => {
             const colors = tokens.palettes[item.value][mode as "light" | "dark"];
@@ -367,7 +367,7 @@ function AccessibilityPane() {
         <legend>Motion</legend>
         <label className="check">
           <input type="checkbox" checked={settings.reduceMotion} onChange={(event) => updateSettings({ reduceMotion: event.target.checked })} />
-          Reduce motion. The system setting is always followed too.
+          Reduce motion. If your computer is set to reduce motion, the app follows that too.
         </label>
       </fieldset>
     </>
@@ -408,7 +408,7 @@ function MenusPane() {
   return (
     <fieldset>
       <legend>Menus</legend>
-      <p className="hint">Holding advanced tools back at first helps people learn faster. Switch whenever you like.</p>
+      <p className="hint">Hiding the advanced tools at first makes R easier to learn. You can switch any time.</p>
       <div className="choices row">
         <Radio name="layer" value="essentials" current={settings.layer} onChange={(layer) => updateSettings({ layer })}>
           <span>
@@ -475,7 +475,7 @@ function NewProjectDialog() {
   return (
     <Modal title="New project" onClose={close} wide>
       <div className="dialog-body new-project">
-        <p className="hint">A project keeps your code, data, and output together in one folder, and reopens where you left off. Only its scripts are opened by this app.</p>
+        <p className="hint">A project keeps your code, data, and output together in one folder, and reopens where you left off. This app opens only the scripts in it.</p>
         <fieldset>
           <legend>Start from</legend>
           <div className="template-grid">
@@ -549,8 +549,8 @@ function NewProjectDialog() {
 }
 
 const DOCUMENT_KINDS: { value: DocumentKind; label: string; note: string }[] = [
-  { value: "quarto", label: "Quarto", note: "The newer format. Makes PDFs without LaTeX, and does books, slides, and websites too." },
-  { value: "rmarkdown", label: "R Markdown", note: "The long standing format, read by many courses and journals. A .Rmd file." },
+  { value: "quarto", label: "Quarto", note: "The newer format. It makes PDFs without needing LaTeX, and can make books, slides, and websites too." },
+  { value: "rmarkdown", label: "R Markdown", note: "The older format, used by many courses and journals. Saved as a .Rmd file." },
 ];
 
 const DOCUMENT_FORMATS: { value: DocumentFormat; label: string; note: string }[] = [
@@ -571,7 +571,7 @@ function NewDocumentDialog() {
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [format, setFormat] = useState<DocumentFormat>("html");
-  const pdfNote = kind === "rmarkdown" && format === "pdf" ? "R Markdown makes PDFs with LaTeX, a large separate install. Render as PDF from the Render menu makes one without it, using Quarto." : "";
+  const pdfNote = kind === "rmarkdown" && format === "pdf" ? "R Markdown needs LaTeX, a large extra program, to make a PDF. To skip it, choose Render as PDF from the Render menu, which uses Quarto instead." : "";
   return (
     <Modal title="New document" onClose={close} wide>
       <form
@@ -697,7 +697,7 @@ function ShareAppDialog() {
                 </p>
               )}
             </section>
-            <p className="hint">Most CRAN packages work in the browser. A few that need programs outside R do not, and the page says which when it loads. The first web version downloads shinylive's own web files once, so it needs the internet.</p>
+            <p className="hint">Most CRAN packages work in the browser. A few that need programs outside R do not, and the page says which ones when it loads. The first time, shinylive downloads some files of its own, so you need to be online once.</p>
           </>
         )}
         {share.status === "exporting" && (
@@ -713,7 +713,7 @@ function ShareAppDialog() {
               <strong>The web version is ready</strong> in <code>{shortPath(share.folder)}</code>.
             </p>
             <p>Preview it here to see it as others will. To share it, upload the whole folder to a web host and send the address.</p>
-            <p className="hint">Opening its index.html by double clicking does not work, because browsers run R only from a web address. The preview here serves it the way a host would.</p>
+            <p className="hint">Double clicking its index.html does not work, because browsers only run R from a web address. The preview here works the way a web host does.</p>
           </>
         )}
         {(share.status === "failed" || share.status === "stopped") && explained && (
@@ -915,7 +915,7 @@ function ExportPlotDialog() {
           </div>
         </div>
         <p className="hint export-source">
-          R draws the plot again from <code>{firstLine.length > 60 ? `${firstLine.slice(0, 60)}...` : firstLine}</code>, in {plot.label}. Nothing it assigns is kept.
+          R draws the plot again from <code>{firstLine.length > 60 ? `${firstLine.slice(0, 60)}...` : firstLine}</code>, in {plot.label}. Any objects it makes are thrown away.
         </p>
         {random && (
           <p className="form-note" role="note">
@@ -1259,7 +1259,7 @@ function ChooseRDialog() {
     <Modal title="Choose which R to use" onClose={close}>
       <div className="dialog-body">
         {installs.length > 1 && (
-          <p className="hint">The app found {installs.length} installations by looking in the standard install folders. It did not read anything else on this computer. The newest is listed first.</p>
+          <p className="hint">The app found {installs.length} versions of R in the usual places. It did not look anywhere else on this computer. The newest is first.</p>
         )}
         {installs.length === 0 && <p>No R installation was found. R is free from CRAN.</p>}
         <div className="choices">
@@ -1342,7 +1342,7 @@ function AboutDialog() {
           Released under the PolyForm Noncommercial License 1.0.0. Copyright 2026 Abhik Roy.
         </p>
         <p className="hint">Includes ark by Posit Software, PBC, under the MIT License. Its license and notice are bundled with the app.</p>
-        <p className="hint">No telemetry, no accounts. Your code and data stay on this computer.</p>
+        <p className="hint">No accounts, and nothing is sent anywhere. Your work stays on your computer.</p>
       </div>
       <div className="dialog-foot">
         <button type="button" className="button" onClick={() => openUrl("issues")}>

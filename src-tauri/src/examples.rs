@@ -17,7 +17,10 @@ const FILES: &[(&str, &str)] = &[
     ("05-when-things-go-wrong.R", include_str!("../../examples/05-when-things-go-wrong.R")),
     ("06-report.qmd", include_str!("../../examples/06-report.qmd")),
     ("07-notebook.Rmd", include_str!("../../examples/07-notebook.Rmd")),
+    ("08-rmarkdown-basics.Rmd", include_str!("../../examples/08-rmarkdown-basics.Rmd")),
     ("app/app.R", include_str!("../../examples/app/app.R")),
+    ("shiny-basic/app.R", include_str!("../../examples/shiny-basic/app.R")),
+    ("shiny-mistakes/app.R", include_str!("../../examples/shiny-mistakes/app.R")),
     ("data/garden.csv", include_str!("../../examples/data/garden.csv")),
 ];
 

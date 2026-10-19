@@ -1,23 +1,33 @@
 // The app's own help, written around the questions people have while they
-// work: how to run code, where results go, what the sheets are for, and
-// what to do when something goes wrong. It is laid out as Chenoot's help
-// is: a short introduction, the two things worth doing first, then a grid
-// of topics. One topic opens at a time, under the grid, so the page never
-// becomes one long scroll, and the grid stays in view to move between
-// topics without going back.
+// work: how to run code, where results go, and what to do when something
+// goes wrong. It is laid out in two parts. On the left, a search box and
+// the topics, grouped by what someone is trying to do. On the right, one
+// topic at a time, with buttons that point at the parts of the app it is
+// about. It opens on Start here, which has the tour, the examples, and a
+// small map of the window where each part can be pressed to find it.
 //
 // Help shows over the workspace without closing anything, as Home does, so
 // it can be read and closed again with everything left as it was. R's own
 // documentation is a different thing, in the R help sheet on the canvas.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { hideHelpScreen, openExamples, openUrl, showMe, startTour } from "../lib/app";
 import { TARGETS, type GuideTarget } from "../lib/guide";
 import { COMMANDS, keyLabel } from "../lib/commands";
 import { useStore } from "../lib/store";
 import { ArrowIcon } from "./Icons";
 
-type Topic = { id: string; label: string; hint: string; body: () => ReactNode; show?: GuideTarget[] };
+type Topic = {
+  id: string;
+  group: string;
+  label: string;
+  /** One sentence under the title, saying what the topic answers. */
+  summary: string;
+  /** Extra words the search box matches, beyond the label and summary. */
+  words?: string;
+  body: () => ReactNode;
+  show?: GuideTarget[];
+};
 
 /** Buttons that take the reader straight to the parts a topic is about,
  * each marked on screen with widening rings. */
@@ -66,228 +76,371 @@ function Shortcuts() {
   );
 }
 
+function ExamplesButton() {
+  return (
+    <div className="help-actions">
+      <button type="button" className="button" onClick={openExamples}>
+        Open the examples
+      </button>
+    </div>
+  );
+}
+
+/** A small drawing of the window. Each part is a button that closes Help
+ * and points at that part, so finding something takes one press. */
+function WindowMap() {
+  const part = (target: GuideTarget, className: string, text: string) => (
+    <button type="button" className={`map-part ${className}`} aria-label={TARGETS[target].label} onClick={() => showMe(target)}>
+      <span className="show-me-dot" aria-hidden="true" />
+      {text}
+    </button>
+  );
+  return (
+    <div className="window-map" role="group" aria-label="Show me in the app">
+      <div className="map-bar">
+        {part("home", "map-home", "Home")}
+        {part("search", "map-search", "Search")}
+        {part("session", "map-session", "R")}
+      </div>
+      <div className="map-body">
+        <div className="map-left">
+          {part("run", "map-run", "Run")}
+          <div className="map-script" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          {part("prompt", "map-prompt", "Prompt")}
+        </div>
+        <div className="map-right">
+          {part("objects", "map-objects", "Objects")}
+          {part("stage", "map-stage", "Stage")}
+          {part("timeline", "map-timeline", "Timeline")}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StartHere({ go }: { go: (id: string) => void }) {
+  return (
+    <>
+      <div className="start-cards">
+        <button type="button" className="start-card" onClick={startTour}>
+          <span className="start-card-title">Take the tour</span>
+          <span className="start-card-hint">Nine short steps, about two minutes</span>
+        </button>
+        <button type="button" className="start-card" onClick={openExamples}>
+          <span className="start-card-title">Open the examples</span>
+          <span className="start-card-hint">Scripts, a report, and Shiny apps to try things on</span>
+        </button>
+      </div>
+      <h3>Find your way around</h3>
+      <p>Press any part of this drawing and Help will close and point it out in the app.</p>
+      <WindowMap />
+      <h3>Common questions</h3>
+      <ul className="help-questions">
+        {[
+          ["run", "How do I run a line?"],
+          ["canvas", "Where did my plot go?"],
+          ["wrong", "Something failed. What now?"],
+          ["shiny", "Why is my Shiny app not working?"],
+          ["packages", "How do I install or update packages?"],
+        ].map(([id, question]) => (
+          <li key={id}>
+            <button type="button" className="link-button" onClick={() => go(id)}>
+              {question}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 // Each topic explains what a part of the app is for and how it behaves,
-// rather than repeating labels that are already on screen.
+// rather than repeating labels that are already on screen. The groups
+// follow the order people meet things: starting, writing, making, fixing.
 const TOPICS: Topic[] = [
   {
-    id: "run",
-    show: ["run", "results"],
-    label: "Running code",
-    hint: "A line, a selection, a chunk, or the file",
-    body: () => (
-      <>
-        <p>
-          Put the cursor on a line and press <kbd>{keyLabel("⌘↩")}</kbd>. The whole statement under the cursor runs, even when it spans several lines, and the cursor moves to the next one, so pressing again walks
-          through the script. Select some code first to run exactly that.
-        </p>
-        <p>
-          <kbd>{keyLabel("⇧⌘↩")}</kbd> runs the whole file. It stops at the first line that fails and marks the lines after it as not run, so nothing runs on the back of an error. <kbd>{keyLabel("⌘.")}</kbd>{" "}
-          stops whatever is running.
-        </p>
-        <p>
-          The Run button above the script does the same. Its arrow offers a line, the chunk or section the cursor is in, or the whole file, and the choice can be kept as that file&#8217;s default, so a report can
-          run a chunk at a time and a script a line at a time.
-        </p>
-        <p>A line that ran and printed nothing, such as an assignment, gets a small check in the margin instead of a result.</p>
-      </>
-    ),
+    id: "start",
+    group: "Get started",
+    label: "Start here",
+    summary: "Write R on the left and see what it makes on the right. Here is how to find your feet.",
+    words: "tour examples map welcome",
+    body: () => null,
   },
   {
-    id: "canvas",
-    show: ["stage", "timeline", "objects", "sheets", "canvasToggle"],
-    label: "The canvas",
-    hint: "The stage, the timeline, and pinning",
+    id: "run",
+    group: "Writing and running",
+    show: ["run", "results"],
+    label: "Running code",
+    summary: "Run a line, a selection, a chunk, or the whole file.",
+    words: "execute command enter line file stop",
     body: () => (
       <>
         <p>
-          The canvas, beside the script, has a stage for one output at a time, as large as the space allows: a plot scaled to fill it, a data frame shown by its name as a table you can sort, and printed
-          text in a block that is easy to read. A new output takes the stage as it arrives, and putting the cursor on a line that made one brings that one back. The stage names the line, with a link to it.
+          Put the cursor on a line and press <kbd>{keyLabel("⌘↩")}</kbd>. The whole statement runs, even if it spans several lines, and the cursor moves on to the next one. Keep pressing to walk through your
+          script. To run just part of a line, select it first.
         </p>
         <p>
-          Under the stage, the timeline holds every output of the session as a small preview, oldest on the left, grouped under the sections of your script. Press one, or move along it with the arrow keys, to
-          put it on the stage, and the script&#8217;s cursor goes to the line that made it. Clicking a line in the script works the other way: its output comes to the stage, and the line keeps a bar down its left
-          edge while it is there. Once a run makes more than a handful of outputs, filters above the timeline narrow it to plots, printed results, or problems.
+          <kbd>{keyLabel("⇧⌘↩")}</kbd> runs the whole file. If a line fails, it stops there, so nothing after it runs on bad data. <kbd>{keyLabel("⌘.")}</kbd> stops whatever is running.
         </p>
         <p>
-          Pin an output to keep it on the stage above the current one, to compare two plots or a plot and a table. Full size shows a plot over the window, and Export saves it for a slide, a document, or a
-          journal column.
+          The Run button above the script does the same. Its arrow lets you pick a line, the chunk or section you are in, or the whole file, and it can remember your choice for each file.
         </p>
-        <p>
-          The chips along the top are the objects in R. A data frame opens in the data viewer, and anything else says what it is. The buttons at the top right open sheets over the canvas: R help, Packages,
-          History, the Assistant, and a rendered report or a running app when there is one. The arrow at the top left of a sheet goes back to the canvas.
-        </p>
-        <p>
-          To have results under each line of the script instead, choose Under each line in the Results menu above the script. Drag the canvas&#8217;s left edge to resize it, or hide it with the button at the end
-          of the title bar.
-        </p>
+        <p>A line that runs but prints nothing, like an assignment, gets a small check mark in the margin.</p>
       </>
     ),
   },
   {
     id: "prompt",
+    group: "Writing and running",
     show: ["prompt"],
     label: "Typing R directly",
-    hint: "The prompt under the script",
+    summary: "The box under your script, for quick one off commands.",
+    words: "console prompt history repl",
     body: () => (
       <>
         <p>
-          The box under the script runs whatever R you type, when you press Return, and what it prints takes the stage. A statement that is not finished yet continues on the next line, as R shows with a plus sign. Shift Return adds a line
-          without running.
+          Type any R into the box under the script and press Return. What it prints shows up on the canvas. If the line is not finished yet, it waits for the rest. Shift Return adds a new line without running.
         </p>
         <p>
-          Up and Down bring back what you typed before, and History lists all of it, with a way to send any command back to the prompt or into the script. Tab completes names from R. Typing <code>?mean</code>{" "}
-          opens the help page for <code>mean</code>.
+          Up and Down bring back what you typed before. History has all of it, and you can send any of it back to the prompt or into your script. Tab finishes names for you, and <code>?mean</code> opens the help
+          for <code>mean</code>.
         </p>
-        <p>When R asks a question, such as a readline prompt, the box says so and takes the answer.</p>
+        <p>If R asks you a question, the box says so and takes your answer.</p>
       </>
     ),
   },
   {
-    id: "sessions",
-    show: ["session", "home", "sidebar"],
-    label: "Projects and sessions",
-    hint: "Which R your code runs in",
+    id: "canvas",
+    group: "Writing and running",
+    show: ["stage", "timeline", "objects", "sheets", "canvasToggle"],
+    label: "The canvas",
+    summary: "Where your plots, tables, and printed results show up.",
+    words: "plot output results stage timeline pin export figure",
     body: () => (
       <>
         <p>
-          Every project gets an R of its own. A script inside a project folder, one with an <code>.Rproj</code> file, runs in that project&#8217;s R, working in the project folder. A script that belongs to no
-          project gets an R of its own too, working in the script&#8217;s folder. Nothing runs in the wrong place because another project happened to be open.
+          The canvas sits beside your script. Its big area, the stage, shows one result at a time, as large as it fits: a plot, a table you can sort, or printed text. Each new result takes the stage as it
+          arrives, and the stage tells you which line made it.
         </p>
         <p>
-          The pill at the top right says which R the script in front runs in. Its menu restarts that R, chooses another R version, and lists the other sessions running. Switching tabs brings that
-          session&#8217;s objects, plots, and history with it.
+          Below the stage, the timeline keeps every result from this session as a small preview, grouped by the sections of your script. Press one to bring it back, and your script jumps to the line that made
+          it. It works the other way too: click a line in your script and its result comes back. When there are lots of results, the filters above the timeline narrow them to plots, printed results, or
+          problems.
         </p>
-        <p>Home, at the left of the title bar, shows the opening screen without closing anything. Continue working, or Escape, returns exactly where you were.</p>
+        <p>Pin a result to keep it on the stage while you look at the next one, which is handy for comparing two plots. Full size shows a plot over the whole window, and Export saves it as a file.</p>
+        <p>
+          The chips along the top are the objects you have made. Press a data frame to look through it. The buttons at the top right open R help, Packages, History, and the Assistant. The arrow at the top left
+          takes you back.
+        </p>
+        <p>
+          Prefer results under each line? Choose Under each line in the Results menu above the script. Drag the edge of the canvas to resize it, or hide it with the button at the far right of the title bar.
+        </p>
       </>
     ),
   },
   {
     id: "data",
+    group: "Writing and running",
     show: ["objects"],
     label: "Data",
-    hint: "Importing files and looking at data frames",
+    summary: "Bring in a spreadsheet or CSV and look through it.",
+    words: "import csv excel spss stata sas data frame viewer table",
     body: () => (
       <>
         <p>
-          Import data, on the canvas or in the File menu, reads a CSV, a spreadsheet, or a file from SPSS, Stata, or SAS. It guesses the separator and the decimal mark, shows a preview, and writes the line of R
-          that reads the file into your script, so the import is part of the analysis and runs again with it.
+          Import data, on the canvas or in the File menu, reads a CSV, a spreadsheet, or a file from SPSS, Stata, or SAS. It works out the separators for you, shows a preview, and adds the line of R that reads
+          the file to your script, so it runs again next time.
         </p>
         <p>
-          A data frame opens in the data viewer when you press its chip. Every column shows its type, a small chart of its values, its range or most common value, and how many values are missing. Sort by a
-          column or plot it from its header. Rows load a hundred at a time, so large data stays quick.
+          Press a data frame&#8217;s chip to open it. Each column shows its type, a small chart of its values, and how many are missing. You can sort by a column or plot it from its header. Big data stays quick,
+          because rows load a hundred at a time.
         </p>
       </>
     ),
   },
   {
-    id: "documents",
-    label: "Reports and apps",
-    hint: "Quarto, R Markdown, and Shiny",
+    id: "sessions",
+    group: "Writing and running",
+    show: ["session", "home", "sidebar"],
+    label: "Projects and sessions",
+    summary: "Each project gets its own R, so work never mixes.",
+    words: "project rproj restart version working directory folder",
     body: () => (
       <>
         <p>
-          A Quarto or R Markdown document runs a chunk at a time, with the Run chunk button on each chunk&#8217;s header. Render makes the finished report and shows it on the canvas beside the code, with a way
-          to open it in the browser.
+          Every project gets an R of its own. A script in a project folder, one with an <code>.Rproj</code> file, runs in that project&#8217;s R, starting in the project folder. A script on its own gets its own R
+          too, starting in the script&#8217;s folder. So nothing ever runs in the wrong place by accident.
         </p>
         <p>
-          A Shiny app gets Run app above the script. The app runs in an R of its own beside the code, so the prompt stays free, and saving a file reloads it. Share makes a web page that runs the app entirely in
-          the browser, R included, for anyone to open without installing anything.
+          The pill at the top right says which R the script in front of you uses. Its menu restarts R, switches R versions, and lists the other sessions. Switching tabs brings that session&#8217;s objects and
+          results along with it.
+        </p>
+        <p>Home, at the left of the title bar, takes you back to the opening screen without closing anything. Continue working, or Escape, brings you right back.</p>
+      </>
+    ),
+  },
+  {
+    id: "reports",
+    group: "Making things",
+    label: "Reports",
+    summary: "Quarto and R Markdown documents, a chunk at a time.",
+    words: "quarto rmarkdown rmd qmd render knit chunk html pdf word",
+    body: () => (
+      <>
+        <p>
+          Open a Quarto (<code>.qmd</code>) or R Markdown (<code>.Rmd</code>) file and each code chunk gets its own Run chunk button. Results show on the canvas as you go, just like a script.
         </p>
         <p>
-          As you write an app, its code is read for the mistakes Shiny never points at: an output or input id spelled differently in the UI and the server, a reactive used as <code>data</code> instead of{" "}
-          <code>data()</code>, an input read outside a render function or reactive, a render function that does not suit its output, and an id used twice. Each is underlined at its line and listed above the
-          script, with Go to line and a one press fix where the fix is clear.
+          Render makes the finished report, as a web page, a Word document, or a PDF, and shows it on the canvas next to your code. You can open it in your browser from there.
         </p>
         <p>
-          When something fails inside a running app, Shiny prints the function that failed and a trace that is hard to read. The App sheet reads that trace for you and says where it really happened: the line,
-          the function it was in, the render call that led there, and the output being made, with a button to go straight to it, and a fix when a name was misspelled.
+          New report, on the opening screen, starts one for you. The examples include a short Quarto report and two R Markdown files to try.
         </p>
+        <ExamplesButton />
+      </>
+    ),
+  },
+  {
+    id: "shiny",
+    group: "Making things",
+    label: "Shiny apps",
+    summary: "Run an app beside your code, and find its mistakes fast.",
+    words: "shiny app reactive input output server ui share error trace",
+    body: () => (
+      <>
+        <p>
+          Open a Shiny app and Run app appears above the script. The app runs in its own R beside your code, so the prompt stays free, and saving a file reloads it. Share makes a web page that runs the app right
+          in the browser, so anyone can open it without installing R.
+        </p>
+        <p>
+          As you type, the app is checked for the mistakes Shiny never tells you about: an id spelled differently in the UI and the server, a reactive written as <code>data</code> instead of{" "}
+          <code>data()</code>, an input read outside a render function, a render function that does not match its output, and an id used twice. Each one is underlined and listed above the script, with Go to line,
+          and a one click fix when the fix is clear.
+        </p>
+        <p>
+          When something breaks while the app is running, Shiny&#8217;s message often points at the wrong place. The App sheet reads Shiny&#8217;s trace for you and tells you where it really went wrong: the line,
+          the function, and which output it was making, with a button to jump straight there.
+        </p>
+        <p>The examples include a simple app, and one with a few mistakes on purpose so you can see the checks at work.</p>
+        <ExamplesButton />
       </>
     ),
   },
   {
     id: "wrong",
+    group: "When things go wrong",
     show: ["stage"],
-    label: "When something goes wrong",
-    hint: "Errors in plain words, and fixes",
+    label: "Errors and fixes",
+    summary: "What happened, in plain words, and how to fix it.",
+    words: "error warning fail problem fix crash restart",
     body: () => (
       <>
         <p>
-          A line that fails gets a result saying what happened in plain words, with the exact spot underlined in the script. Where the fix is clear, such as a misspelled name with a close match or a package that
-          is not installed, a button makes it. The original message from R is one press away.
+          When a line fails, you get a short explanation of what went wrong, and the exact spot is underlined in your script. If the fix is clear, like a misspelled name or a missing package, there is a button that
+          makes it for you. R&#8217;s original message is always one click away.
+        </p>
+        <p>If R itself stops, your files stay open and safe. Restart R brings it back.</p>
+        <p>If you have the assistant set up, Ask the assistant on a failed result explains the error and suggests a fix.</p>
+      </>
+    ),
+  },
+  {
+    id: "packages",
+    group: "When things go wrong",
+    show: ["sheets"],
+    label: "Packages",
+    summary: "Install, check, and update the packages you use.",
+    words: "install update library cran package",
+    body: () => (
+      <>
+        <p>
+          If a script uses a package you do not have, you will hear about it before you run it, with a button to install it.
         </p>
         <p>
-          If R itself stops, your files stay open and safe, and Restart R brings it back. A script that uses a package you do not have says so before you run it, with a button to install it.
+          Packages, on the canvas or in the Packages menu, lists what is installed. Check for updates tells you which packages have newer versions, and Update all brings them up to date, with the progress on the
+          stage. Restart R afterward so the new versions are the ones in use.
         </p>
-        <p>With the assistant set up, Ask the assistant on a failed result explains the error in context and suggests a fix you can put in the script.</p>
-        <p>Packages, over the canvas or in the Packages menu, checks which installed packages have newer versions and updates them all at once, with the progress on the stage. Restart R afterward.</p>
       </>
     ),
   },
   {
     id: "assistant",
+    group: "When things go wrong",
     show: ["sheets"],
     label: "The assistant",
-    hint: "Optional, and it stays on this computer",
+    summary: "Optional help with R that stays on your computer.",
+    words: "ai ollama model chat explain suggest",
     body: () => (
       <>
         <p>
-          The assistant answers questions about R and your code, explains errors, and suggests code. It is off until you set it up, and it runs entirely on this computer through Ollama: nothing you write is sent
-          anywhere.
+          The assistant answers questions about R and your code, explains errors, and suggests code. It is off until you turn it on. It runs on your own computer through Ollama, so nothing you write leaves it.
         </p>
         <p>
-          Its answers are suggestions. Code from it never runs by itself. It goes into the script only when you press Insert or Replace, and R checks first that it can read the code, so a broken suggestion is
-          labeled before anyone relies on it.
+          Treat its answers as suggestions. Its code never runs on its own. It only goes into your script when you press Insert or Replace, and R checks first that the code makes sense, so a broken suggestion is
+          flagged before you rely on it.
         </p>
-      </>
-    ),
-  },
-  {
-    id: "settings",
-    label: "Settings and accessibility",
-    hint: "Look, text, color vision, and menus",
-    body: () => (
-      <>
-        <p>
-          Settings, from the app menu or <kbd>{keyLabel("⌘,")}</kbd>, changes the appearance, the size of interface text, the typeface and size of code, how the editor behaves, and how results look.
-        </p>
-        <p>
-          Accessibility offers palettes for each kind of color vision and one in shades of gray. Every palette meets WCAG 2.2 AA contrast, and shapes carry meaning alongside color everywhere, so nothing
-          depends on telling two colors apart. Reduce motion turns off movement.
-        </p>
-        <p>Menus can show the essential commands only, which keeps them short while learning, or every command.</p>
       </>
     ),
   },
   {
     id: "keys",
+    group: "Reference",
     show: ["search"],
     label: "Keyboard shortcuts",
-    hint: "Every shortcut in one table",
+    summary: "Every shortcut in one place.",
+    words: "keys keyboard shortcut hotkey palette",
     body: () => (
       <>
         <p>
-          <kbd>{keyLabel("⌘K")}</kbd> opens the search in the title bar, which finds any command by name and looks up any function in R help. These are the commands with shortcuts of their own.
+          <kbd>{keyLabel("⌘K")}</kbd> opens the search in the title bar. It finds any command by name and looks up any function in R help. These commands have shortcuts of their own:
         </p>
         <Shortcuts />
       </>
     ),
   },
   {
+    id: "settings",
+    group: "Reference",
+    label: "Settings and accessibility",
+    summary: "Make it look and behave the way you like.",
+    words: "theme dark light font size color blind contrast motion menus preferences",
+    body: () => (
+      <>
+        <p>
+          Settings, from the app menu or <kbd>{keyLabel("⌘,")}</kbd>, changes the look, the size of the text, the font and size of your code, how the editor behaves, and how results show.
+        </p>
+        <p>
+          Accessibility has color palettes for each kind of color vision, and one in grays. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
+        </p>
+        <p>Menus can show just the essentials, which keeps things simple while you learn, or every command.</p>
+      </>
+    ),
+  },
+  {
     id: "about",
-    label: "License and credits",
-    hint: "Terms, version, and where to report problems",
+    group: "Reference",
+    label: "About",
+    summary: "Version, license, and how to tell us about a problem.",
+    words: "license version credits bug report privacy",
     body: () => <AboutTopic />,
   },
 ];
+
+const GROUPS = [...new Set(TOPICS.map((topic) => topic.group))];
 
 function AboutTopic() {
   const version = useStore((state) => state.info?.version);
   return (
     <>
-      <p>R: What Is It Good For? is published under the PolyForm Noncommercial License 1.0.0. Any noncommercial purpose is permitted, including study, research, teaching, and use by charities and public bodies.</p>
-      <p>It runs R through ark, the Jupyter kernel for R from Posit, and collects nothing: no telemetry and no accounts.</p>
-      <p>Version {version}.</p>
+      <p>This is version {version}.</p>
+      <p>
+        Your work stays on your computer. The app does not track what you do, and you do not need an account. R runs through ark, the R kernel from Posit.
+      </p>
+      <p>You are free to use it for anything noncommercial, such as study, research, teaching, or work at a charity or public body. It is published under the PolyForm Noncommercial License 1.0.0.</p>
       <div className="help-actions">
         <button type="button" className="button" onClick={() => openUrl("issues")}>
           Report a problem on GitHub
@@ -297,10 +450,23 @@ function AboutTopic() {
   );
 }
 
+/** Whether a topic matches every word typed in the search box. */
+function matches(topic: Topic, query: string) {
+  const text = `${topic.label} ${topic.summary} ${topic.words ?? ""} ${topic.group}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => text.includes(word));
+}
+
 export function HelpScreen() {
   const platform = useStore((state) => state.info?.platform);
-  const [topic, setTopic] = useState<string | null>(null);
-  const current = TOPICS.find((item) => item.id === topic);
+  const [topic, setTopic] = useState("start");
+  const [query, setQuery] = useState("");
+  const current = TOPICS.find((item) => item.id === topic) ?? TOPICS[0];
+  const shown = useMemo(() => TOPICS.filter((item) => matches(item, query)), [query]);
+  const next = TOPICS[TOPICS.indexOf(current) + 1];
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -309,6 +475,12 @@ export function HelpScreen() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  // Opening a topic scrolls its page back to the top.
+  const go = (id: string) => {
+    setTopic(id);
+    document.querySelector(".help-article")?.scrollTo({ top: 0 });
+  };
 
   return (
     <div className="help-screen">
@@ -320,45 +492,57 @@ export function HelpScreen() {
           </button>
         </div>
       </header>
-      <main className="help-page">
-        <p className="eyebrow">Help</p>
-        <h1>How this works</h1>
-        <p className="lede">
-          Write R in the script on the left. Everything it makes lands on the canvas beside it, each result linked to the line that made it. Every project runs in an R of its own, so work in one never spills into
-          another.
-        </p>
-
-        {/* The two things worth doing first are actions, so they sit above
-            the reference topics rather than among them. */}
-        <div className="help-actions">
-          <button type="button" className="button primary" onClick={startTour}>
-            Take the tour
-          </button>
-          <button type="button" className="button" onClick={openExamples}>
-            Open the example project
-          </button>
-        </div>
-
-        {/* Every main part of the window, one press from being found. */}
-        <ShowMe targets={["run", "stage", "timeline", "prompt", "objects", "search", "session"]} />
-
-        <div className="topic-grid">
-          {TOPICS.map((item) => (
-            <button key={item.id} type="button" className={`topic ${topic === item.id ? "is-current" : ""}`} aria-expanded={topic === item.id} aria-controls="help-topic" onClick={() => setTopic(topic === item.id ? null : item.id)}>
-              <span className="topic-label">{item.label}</span>
-              <span className="topic-hint">{item.hint}</span>
-            </button>
-          ))}
-        </div>
-
-        {current && (
-          <section className="topic-body" id="help-topic" aria-labelledby="help-topic-title">
+      <div className="help-layout">
+        <nav className="help-nav" aria-label="Help topics">
+          <h1>Help</h1>
+          <input
+            type="search"
+            className="help-search"
+            placeholder="Search help"
+            aria-label="Search help"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // Return opens the first match, so search and go is one step.
+              if (event.key === "Enter" && shown[0]) go(shown[0].id);
+            }}
+          />
+          {GROUPS.map((group) => {
+            const items = shown.filter((item) => item.group === group);
+            if (!items.length) return null;
+            return (
+              <section key={group} className="help-nav-group">
+                <h2>{group}</h2>
+                <ul>
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <button type="button" className="help-nav-item" aria-current={item.id === current.id ? "page" : undefined} onClick={() => go(item.id)}>
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {!shown.length && <p className="help-nav-empty">Nothing matches that. Try another word, or press {keyLabel("⌘K")} to search R&#8217;s own help.</p>}
+        </nav>
+        <article className="help-article" aria-labelledby="help-topic-title">
+          <div className="help-article-inner">
+            <p className="eyebrow">{current.group}</p>
             <h2 id="help-topic-title">{current.label}</h2>
+            <p className="help-summary">{current.summary}</p>
             {current.show && <ShowMe targets={current.show} />}
-            {current.body()}
-          </section>
-        )}
-      </main>
+            {current.id === "start" ? <StartHere go={go} /> : current.body()}
+            {next && (
+              <button type="button" className="help-next" onClick={() => go(next.id)}>
+                Next: {next.label}
+                <ArrowIcon direction="right" size={13} />
+              </button>
+            )}
+          </div>
+        </article>
+      </div>
     </div>
   );
 }

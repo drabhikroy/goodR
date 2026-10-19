@@ -1,0 +1,36 @@
+---
+title: "R Markdown basics"
+output: html_document
+---
+
+R Markdown mixes writing and R. The writing is plain text, with a few
+marks for style: **bold**, *italic*, and `code`. Each grey block below is
+a chunk. Press Run chunk on its header to run it, or Render above the
+script to make the finished page.
+
+## A number in a sentence
+
+The `mtcars` data has `r nrow(mtcars)` cars, and their average fuel use
+is `r round(mean(mtcars$mpg), 1)` miles per gallon. Those numbers come
+from R when the page is rendered, so they are never out of date.
+
+## A table
+
+```{r}
+head(mtcars[, c("mpg", "cyl", "hp")])
+```
+
+## A plot
+
+```{r, fig.height = 4}
+plot(mpg ~ hp, data = mtcars, pch = 19, col = "#1F5F8B",
+     xlab = "Horsepower", ylab = "Miles per gallon")
+```
+
+## Hiding the code
+
+Add `echo = FALSE` to a chunk and only its result shows on the page.
+
+```{r, echo = FALSE}
+table(mtcars$cyl)
+```

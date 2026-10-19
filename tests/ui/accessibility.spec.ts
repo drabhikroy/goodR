@@ -295,8 +295,11 @@ for (const appearance of ["Light", "Dark"]) {
     await page.getByRole("button", { name: /^Keyboard shortcuts/ }).click();
     await audit(page);
     expect(await smallTargets(page)).toEqual([]);
-    await page.getByRole("button", { name: "Take the tour" }).click();
-    await expect(page.getByRole("dialog", { name: "Two surfaces, nothing hidden" })).toBeVisible();
+    await page.getByRole("button", { name: "Start here" }).click();
+    await audit(page);
+    expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole("button", { name: /^Take the tour/ }).click();
+    await expect(page.getByRole("dialog", { name: "Code on the left, results on the right" })).toBeVisible();
     await audit(page);
     expect(await smallTargets(page)).toEqual([]);
     await page.getByRole("button", { name: "Next" }).click();

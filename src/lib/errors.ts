@@ -419,7 +419,7 @@ const RULES: Rule[] = [
     test: /invalid argument to unary operator/,
     make: () => ({
       title: "A minus sign or an exclamation mark was put in front of text",
-      detail: "Placing - or ! in front of a value means negate it, and that works only for numbers and TRUE or FALSE.",
+      detail: "A - in front of a value makes a number negative, and a ! swaps TRUE and FALSE. Neither one works on text.",
       hint: "Check the value right after the marked sign. Text must be turned into numbers first.",
     }),
   },
@@ -471,15 +471,15 @@ const RULES: Rule[] = [
     test: /subscript out of bounds/,
     make: () => ({
       title: "The line asks for a position that does not exist",
-      detail: "An index is larger than the object it points into, such as asking for item 12 of a list that holds 10.",
+      detail: "The number in the square brackets is bigger than the object, such as asking for item 12 of a list that holds only 10.",
       hint: "Check the number inside the square brackets against the size of the object. length() and nrow() give the sizes.",
     }),
   },
   {
     test: /incorrect number of dimensions/,
     make: () => ({
-      title: "Too many or too few indexes were used",
-      detail: "A table takes two indexes, rows and columns, as in data[1, 2]. A plain list of values takes only one.",
+      title: "The square brackets have too many or too few positions",
+      detail: "A table takes two positions, rows then columns, as in data[1, 2]. A plain list of values takes only one.",
       hint: "Check whether the object is a table or a single list of values.",
     }),
   },
@@ -611,7 +611,7 @@ const RULES: Rule[] = [
     test: /invalid \(NULL\) left side of assignment/,
     make: () => ({
       title: "The thing being assigned to does not exist",
-      detail: "The left side of <- names something R cannot store a value in, often a column that does not exist yet on an object that is empty.",
+      detail: "R cannot store a value in the thing named on the left of <-. Often it is a new column on an object that is empty.",
       hint: "Check the name on the left of the arrow.",
     }),
   },
@@ -649,7 +649,7 @@ export function explainError(message: string, objects: RObject[], code = "", tra
   // A message with no plain version yet. R's words are kept and framed so the
   // person knows the line did not run and where to look.
   return {
-    title: "R stopped with a message that has no plain version yet",
+    title: "R stopped, and this message has no plain explanation yet",
     detail: original ? `R said: ${original}` : "R stopped but gave no message.",
     hint: call ? `The message names ${call}(). Open the Help tab and look up ${call} to see what it expects.` : undefined,
     original,

@@ -110,7 +110,7 @@ test("the assistant pane explains itself before setup and never blocks the rest 
   await page.getByRole("button", { name: "Assistant", exact: true }).click();
   const pane = page.getByRole("region", { name: "Assistant" });
   await expect(pane).toContainText("An assistant that runs on this Mac");
-  await expect(pane).toContainText("your code and data stay here");
+  await expect(pane).toContainText("your work never leaves it");
   // Errors offer the assistant only once a model is ready.
   await newFileWith(page, "nosuchthing\n");
   await runLine(page);

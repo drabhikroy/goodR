@@ -802,7 +802,7 @@ function PackagesPane() {
           Update all
         </button>
       </div>
-      {packages === null && <p className="muted pane-empty">Reading the installed packages from R</p>}
+      {packages === null && <p className="muted pane-empty">Getting the list of installed packages</p>}
       <ul className="package-list">
         {shown.map((item) => (
           <li key={item.name} className="package-row">

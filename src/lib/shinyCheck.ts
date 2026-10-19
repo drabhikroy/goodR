@@ -249,7 +249,7 @@ export function checkShinyApp(files: { file: string; text: string }[]): ShinyFin
               at(
                 { file, token: tokens[r] },
                 `output$${idToken.value} needs a render function`,
-                `An output is filled by a render function, such as renderPlot({ ... }) or renderText({ ... }), which reruns when its inputs change. Assigning ${shown} straight to output$${idToken.value} stops the app with an error about render functions. Wrap the code in the render function for the kind of output it is.`,
+                `An output is filled by a render function, such as renderPlot({ ... }) or renderText({ ... }), which reruns when its inputs change. Putting ${shown} straight into output$${idToken.value} makes the app stop with an error. Wrap the code in the render function that matches the kind of output.`,
               ),
             );
           }
@@ -303,7 +303,7 @@ export function checkShinyApp(files: { file: string; text: string }[]): ShinyFin
       at(
         place,
         `${name} is a reactive, so it is read as ${name}()`,
-        `${name} was made with reactive() on line ${made.token.line + 1}. Its value is read by calling it, ${name}(). Without the parentheses R gets the reactive itself, which fails later with errors such as "object of type 'closure' is not subsettable", far from this line.`,
+        `${name} was made with reactive() on line ${made.token.line + 1}. To get its value, call it with parentheses: ${name}(). Without them, R gets the reactive itself, and the app fails later, far from this line, with a confusing error such as "object of type 'closure' is not subsettable".`,
         { label: `Change to ${name}()`, text: `${name}()` },
       ),
     );
@@ -316,7 +316,7 @@ export function checkShinyApp(files: { file: string; text: string }[]): ShinyFin
       at(
         read,
         `input$${read.id} is read outside a reactive`,
-        `Inputs change while the app runs, so they can only be read inside code that reruns when they do: a render function such as renderPlot, a reactive(), or an observe(). Read here, in the server function itself, the app stops with an error saying the reactive value cannot be accessed outside of a reactive consumer. Move this line into the render function or reactive that needs it.`,
+        `Inputs change while the app runs, so they can only be read inside code that reruns when they do: a render function such as renderPlot, a reactive(), or an observe(). Here, in the server function itself, it runs only once, so the app stops with an error. Move this line into the render function or reactive that needs it.`,
       ),
     );
   }
@@ -329,7 +329,7 @@ export function checkShinyApp(files: { file: string; text: string }[]): ShinyFin
     const seen = new Map<string, Id>();
     for (const item of [...uiInputs, ...uiOutputs]) {
       const before = seen.get(item.id);
-      if (before) findings.push(at(item, `The id ${item.id} is used twice`, `${before.fn}() on line ${before.token.line + 1} already uses the id ${item.id}. Each input and output needs its own id; with two the same, Shiny connects only one of them and the other stays blank or stuck. Give this one a different id.`));
+      if (before) findings.push(at(item, `The id ${item.id} is used twice`, `${before.fn}() on line ${before.token.line + 1} already uses the id ${item.id}. Each input and output needs its own id. When two share one, Shiny connects only one of them, and the other stays blank or stuck. Give this one a different id.`));
       else seen.set(item.id, item);
     }
     // An output set in the server with no place in the UI.
@@ -383,8 +383,8 @@ export function checkShinyApp(files: { file: string; text: string }[]): ShinyFin
           read,
           `The UI has no input called ${read.id}`,
           near
-            ? `input$${read.id} is always NULL, because the UI makes no input with that id. It does have ${near}, so this is probably a typo.`
-            : `input$${read.id} is always NULL, because the UI makes no input with that id. Check the id given to the input in the UI.`,
+            ? `input$${read.id} is always empty (NULL), because the UI makes no input with that id. It does have ${near}, so this is probably a typo.`
+            : `input$${read.id} is always empty (NULL), because the UI makes no input with that id. Check the id given to the input in the UI.`,
           near ? { label: `Change to ${near}`, text: near } : undefined,
         ),
       );

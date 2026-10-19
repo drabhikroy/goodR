@@ -257,7 +257,7 @@ function RStatus() {
       {open && (
         <Popover label="R" className="r-popover">
           <p className="popover-note">
-            This tab runs in the R for <strong>{sessionName(active)}</strong>. Each project, and each script on its own, has an R of its own.
+            This tab runs in the R for <strong>{sessionName(active)}</strong>. Each project gets its own copy of R, and so does each script that is not in a project.
           </p>
           {r.workingDir && (
             <p className="popover-note">

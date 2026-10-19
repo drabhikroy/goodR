@@ -81,7 +81,7 @@ function Starting({ run }: { run: ShinyAppState }) {
     <div className="report-progress">
       <p role="status">Starting R and the app</p>
       <progress aria-label={`Starting ${baseName(run.file)}`} />
-      <p className="muted">The app runs in its own R, so the console stays free and your objects are not changed. Save any file of the app and it reloads here.</p>
+      <p className="muted">The app runs in a separate copy of R, so you can keep using the console and your objects are left alone. Save any of the app's files and it reloads here.</p>
     </div>
   );
 }

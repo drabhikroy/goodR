@@ -4663,8 +4663,8 @@ legend {
   gap: 0.4rem;
 }
 
-/* Help: a page of its own over whatever is open, laid out as a short
-   introduction, two actions, and a grid of topics with the open one below. */
+/* Help: a page of its own over whatever is open, in two parts. Topics,
+   grouped and searchable, on the left; one topic at a time on the right. */
 .help-screen {
   height: 100%;
   display: flex;
@@ -4672,13 +4672,91 @@ legend {
   background: var(--window);
 }
 
-.help-page {
+.help-layout {
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) 1fr;
+}
+
+.help-nav {
   overflow-y: auto;
-  width: min(60rem, 100%);
-  margin: 0 auto;
-  padding: 1rem 2rem 4rem;
+  padding: 0.6rem 1rem 2rem 1.4rem;
+  border-right: 1px solid var(--border);
+}
+
+.help-nav h1 {
+  margin: 0 0 0.8rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
+}
+
+.help-search {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.help-nav-group h2 {
+  margin: 1.2rem 0 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.help-nav-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-nav-item {
+  display: block;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-nav-item:hover {
+  background: var(--hover);
+}
+
+/* The open topic carries a bar as well as a tint, so it is clear without
+   color alone. */
+.help-nav-item[aria-current="page"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-weight: 600;
+}
+
+.help-nav-empty {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.help-article {
+  overflow-y: auto;
+}
+
+.help-article-inner {
+  max-width: 44rem;
+  padding: 0.6rem 2.4rem 4rem;
+  line-height: 1.6;
 }
 
 .eyebrow {
@@ -4690,14 +4768,25 @@ legend {
   color: var(--text-muted);
 }
 
-.help-page h1 {
+.help-article h2 {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: 2rem;
   letter-spacing: -0.01em;
 }
 
-.help-page .lede {
-  max-width: 40rem;
+.help-article h3 {
+  margin: 1.8rem 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.help-article p {
+  margin: 0 0 0.8rem;
+}
+
+.help-article .help-summary {
+  margin: 0.4rem 0 0.6rem;
+  font-size: 1.1rem;
+  color: var(--text-muted);
 }
 
 .help-actions {
@@ -4707,71 +4796,175 @@ legend {
   margin: 1.4rem 0 0.4rem;
 }
 
-.topic-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  /* Every card is as tall as the tallest, so the grid reads as one even
-     set rather than a ragged pile. */
-  grid-auto-rows: 1fr;
-  gap: 0.6rem;
-  margin: 1.4rem 0;
+.help-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--target);
+  margin-top: 2rem;
+  padding: 0 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 
-.topic {
+.help-next:hover {
+  border-color: var(--accent);
+}
+
+.help-questions {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.help-questions .link-button {
+  min-height: var(--target);
+  text-align: left;
+}
+
+/* Start here: the two first steps, side by side. */
+.start-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.7rem;
+  margin: 1.4rem 0 0.4rem;
+}
+
+.start-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.3rem;
-  min-height: 5rem;
-  padding: 0.8rem 0.9rem;
+  gap: 0.25rem;
+  padding: 1rem 1.1rem;
   border: 1px solid var(--border);
   border-radius: 0.8rem;
   background: var(--surface);
   color: var(--text);
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.topic:hover {
-  border-color: var(--border-strong);
+.start-card:hover {
+  border-color: var(--accent);
   background: var(--hover);
 }
 
-.topic.is-current {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.topic-label {
-  font-size: 1rem;
+.start-card-title {
+  font-size: 1.05rem;
   font-weight: 600;
 }
 
-.topic.is-current .topic-label {
-  font-weight: 700;
-}
-
-.topic-hint {
-  font-size: 0.85rem;
-  line-height: 1.35;
+.start-card-hint {
+  font-size: 0.9rem;
   color: var(--text-muted);
 }
 
-.topic-body {
-  max-width: 44rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-  line-height: 1.6;
+/* The window map: a small drawing of the workspace, every part a button. */
+.window-map {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 32rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.8rem;
+  background: var(--surface);
 }
 
-.topic-body h2 {
-  margin: 0 0 0.6rem;
-  font-size: 1.3rem;
+.map-bar {
+  display: flex;
+  gap: 0.4rem;
 }
 
-.topic-body p {
-  margin: 0 0 0.8rem;
+.map-search {
+  flex: 1;
+}
+
+.map-body {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 0.4rem;
+}
+
+.map-left,
+.map-right {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.map-script {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--window);
+}
+
+.map-script span {
+  height: 0.3rem;
+  width: 70%;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.map-script span:nth-child(2) {
+  width: 45%;
+}
+
+.map-part {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--target);
+  padding: 0 0.6rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 0.4rem;
+  background: var(--window);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.map-stage {
+  min-height: 6.5rem;
+}
+
+.map-part:hover,
+.map-part:focus-visible {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.map-part:hover .show-me-dot::after,
+.map-part:focus-visible .show-me-dot::after {
+  animation: beacon-ring 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+/* On a narrow window the topics sit above the page instead. */
+@media (max-width: 44rem) {
+  .help-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .help-nav {
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .help-article-inner {
+    padding: 0.6rem 1rem 3rem;
+  }
 }
 
 .help-shortcuts {

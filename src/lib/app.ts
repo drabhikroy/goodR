@@ -339,7 +339,7 @@ export function setOutputLayout(outputLayout: OutputLayout) {
 export function toggleLive() {
   setState((state) => ({ live: !state.live }));
   syncMenu();
-  notify(getState().live ? "Live output is on. The statement you are editing reruns when you pause." : "Live output is off.");
+  notify(getState().live ? "Live output is on. The code you are editing runs again each time you stop typing." : "Live output is off.");
 }
 
 // Notices.
@@ -858,7 +858,7 @@ export function historyToScript(code: string) {
  * console so the code shows. */
 export async function clearWorkspace() {
   if (!getState().objects.length) return;
-  const sure = await api.confirm("Remove every object from the workspace? Your scripts and files are not affected, and running the scripts again makes the objects again.", "Remove objects");
+  const sure = await api.confirm("Remove every object from R? Your scripts and files stay as they are, and running the scripts again brings the objects back.", "Remove objects");
   if (sure) runInConsole("rm(list = ls())");
 }
 
@@ -1557,7 +1557,7 @@ function onExited(session: string, code: number | null, log: string) {
 function suggestFromConsoleError() {
   const explained = lastConsoleProblem;
   lastConsoleProblem = null;
-  if (explained?.fix?.kind === "install") notify(`${explained.detail} Use Packages, Install Packages to add it.`);
+  if (explained?.fix?.kind === "install") notify(`${explained.detail} To add it, choose Install Packages from the Packages menu.`);
 }
 
 // Several runs finishing together refresh a session's objects list once.
@@ -2050,7 +2050,7 @@ export function checkPackageUpdates() {
  * with the progress at the prompt. */
 export async function updateAllPackages() {
   const sure = await api.confirm(
-    "Update every installed package that has a newer version? This can take a few minutes. Restart R afterward so the new versions are the ones in use.",
+    "Update every installed package that has a newer version? This can take a few minutes. Restart R afterward to start using the new versions.",
     "Update All",
   );
   if (!sure) return;

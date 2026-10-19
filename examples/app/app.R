@@ -12,7 +12,7 @@ ui <- fluidPage(
   plotOutput("waiting_plot")
 )
 
-server <- function(input, output) {
+server <- function(input, output, session) {
   output$waiting_plot <- renderPlot({
     hist(faithful$waiting, breaks = input$bins, col = "#1F5F8B", border = "white",
          main = "Waiting time between eruptions", xlab = "Minutes")

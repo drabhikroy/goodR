@@ -123,7 +123,7 @@ function ended(file: string, failure: AppFailure | null) {
  */
 export async function runApp(file: string | null = getState().active) {
   if (!file || !isShinyApp(file, editor.getText(file))) {
-    notify("Run app works on Shiny apps: app.R, ui.R and server.R, or a script that ends with shinyApp(). Open one, then run it.");
+    notify("Run app only works on Shiny apps: an app.R file, a ui.R and server.R pair, or a script that ends with shinyApp(). Open one, then run it.");
     return;
   }
   // The app reads its files from disk, so unsaved changes to it, and to

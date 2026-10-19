@@ -34,7 +34,7 @@ function fromExplained(explained: Explained): AppExplained {
 
 // An app starts from nothing in its own R, which surprises people who just
 // made the object in the console.
-const CLEAN_START = " Apps run from a clean start in their own R, so objects made in the console are not there. Create it in the app's own code, above where it is used.";
+const CLEAN_START = " Apps run from a clean start in a separate copy of R, so objects made in the console are not there. Create it in the app's own code, above where it is used.";
 
 /**
  * Explains why an app stopped. `textOf` returns a file's text as the editor
@@ -53,7 +53,7 @@ export function explainApp(failure: AppFailure, textOf: (file: string) => string
       return {
         title: "The shinylive package is not installed yet",
         detail: "shinylive turns a Shiny app into a web page that runs R inside the browser, so whoever opens it needs nothing installed. It is installed once, like any other package.",
-        hint: "Install it, then make the web version again. The first web version also downloads shinylive's own web files, so it needs the internet once.",
+        hint: "Install it, then make the web version again. The first time, shinylive also downloads some files of its own, so you need to be online once.",
         action: { label: "Install shinylive", kind: "install", name: "shinylive" },
       };
     case "noR":

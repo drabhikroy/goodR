@@ -18,8 +18,11 @@ file.
 | 05-when-things-go-wrong.R | Errors explained in plain words, with fixes |
 | 06-report.qmd | A Quarto report with chunks to run and render |
 | 07-notebook.Rmd | The same idea as an R Markdown document |
-| app/app.R | A Shiny app that runs beside the code |
+| 08-rmarkdown-basics.Rmd | R Markdown from the start: text, numbers in sentences, tables, plots |
+| shiny-basic/app.R | The smallest useful Shiny app, to check everything works |
+| app/app.R | A Shiny app with a plot that redraws as you move a slider |
+| shiny-mistakes/app.R | A Shiny app with four mistakes on purpose, to see them found and fixed |
 | data/garden.csv | A small data file to import |
 
-These are copies. Change them as much as you like; Open Examples again
+These are copies. Change them as much as you like. Open Examples again
 from the Help menu brings back any file you delete.

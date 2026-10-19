@@ -73,7 +73,7 @@ function Progress({ report }: { report: ReportState }) {
     <div className="report-progress">
       <p role="status">{words}</p>
       <progress max={progress?.total ?? 1} value={progress ? progress.done : undefined} aria-label={`Rendering ${baseName(report.file)}`} />
-      <p className="muted">Rendering runs in its own R, so the console stays free and your objects are not changed.</p>
+      <p className="muted">The report is made in a separate copy of R, so you can keep using the console and your objects are left alone.</p>
     </div>
   );
 }
@@ -85,7 +85,7 @@ function Finished({ report, platform }: { report: ReportState; platform?: string
   const [chosen, setChosen] = useState<string | null>(null);
   const shown = chosen && outputs.includes(chosen) ? chosen : preferred;
   if (!shown) {
-    return <p className="pane-empty muted">The render finished but did not name a file. The render log below shows what it printed.</p>;
+    return <p className="pane-empty muted">Rendering finished, but it did not say which file it made. The render log below shows what it printed.</p>;
   }
   const format = formatOf(shown);
   const seconds = Math.max(1, Math.round((report.finished - report.started) / 1000));

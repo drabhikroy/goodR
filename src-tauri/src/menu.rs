@@ -33,12 +33,12 @@ type Item = (&'static str, &'static str, Option<&'static str>, bool);
 /// Window and Help, so items sit where Mac users already look for them.
 pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String], projects: &[String]) -> tauri::Result<Menu<R>> {
     let everything = state.layer == "everything";
-    // The app menu is titled R?, the short form of the app's name. macOS
-    // takes the bold title from CFBundleName rather than from this label,
-    // so tauri.conf.json sets bundle.macOS.bundleName to R? as well, which
+    // The app menu is titled R:, as the app's icon reads. macOS takes the
+    // bold title from CFBundleName rather than from this label, so
+    // tauri.conf.json sets bundle.macOS.bundleName to R: as well, which
     // applies both to `npm start` and to the built app. The .app file
     // keeps the product name, so it never collides with CRAN's R.app.
-    let app_menu = SubmenuBuilder::new(app, "R?")
+    let app_menu = SubmenuBuilder::new(app, "R:")
         .item(&MenuItemBuilder::with_id("help.about", "About R: What Is It Good For?").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("app.settings", "Settings").accelerator("CmdOrCtrl+,").build(app)?)

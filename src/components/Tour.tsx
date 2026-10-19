@@ -31,8 +31,8 @@ const Arrow = (props: { x: number; y: number; className?: string }) => <path d={
 
 const STEPS: Step[] = [
   {
-    title: "Two surfaces, nothing hidden",
-    body: () => "Your script is on the left. Everything R makes, plots, tables, and printed results, appears on the canvas on the right, as large as it fits. There is no console to keep an eye on and no tabs to switch between.",
+    title: "Code on the left, results on the right",
+    body: () => "You write R on the left. Whatever it makes, whether a plot, a table, or a printed result, shows up on the right, as big as it fits. No hunting through panes or tabs to find it.",
     art: (
       <>
         <Card x={14} y={18} w={128} h={134} />
@@ -49,7 +49,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Run a line, see it at once",
-    body: () => `Put the cursor on a line and press ${keyLabel("⌘↩")}, or press Run. The whole statement runs, its output takes the stage, and the cursor moves on, so pressing again walks through the script. ${keyLabel("⇧⌘↩")} runs the whole file.`,
+    body: () => `Put the cursor on a line and press ${keyLabel("⌘↩")}, or press Run. The line runs, its result shows up on the right, and the cursor moves to the next line, so you can keep pressing to step through. ${keyLabel("⇧⌘↩")} runs the whole file.`,
     target: "run",
     art: (
       <>
@@ -67,7 +67,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Plots fill the stage",
-    body: () => "A plot takes the whole stage the moment it is made, rendered at that size so its text is in proportion. Full size shows it over the window, and Export saves it for a slide, a document, or a journal column.",
+    body: () => "A new plot fills the space on the right straight away, with text sized to match. Full size shows it over the whole window, and Export saves it for a slide, a paper, or a report.",
     target: "stage",
     art: (
       <>
@@ -83,7 +83,7 @@ const STEPS: Step[] = [
   },
   {
     title: "The stage follows you",
-    body: () => "Move the cursor onto a line and what that line made comes back to the stage, with no clicking. A data frame shown by its name becomes a table you can sort.",
+    body: () => "Click a line you already ran and its result comes back, no searching needed. Run the name of a data frame and you get a table you can sort.",
     target: "stage",
     art: (
       <>
@@ -109,7 +109,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Every output stays in the timeline",
-    body: () => "Under the stage, a small preview of each output, oldest on the left. Press one, or use the arrow keys, to bring it back. Pin one to keep it on the stage above the next, to compare them.",
+    body: () => "Below the big result is a strip of small previews, one for everything you have run. Press one to bring it back, and your script jumps to the line that made it. Pin one to keep it in view while you compare.",
     target: "timeline",
     art: (
       <>
@@ -125,7 +125,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Type R under the script",
-    body: () => "The box under the script runs anything you type when you press Return, and its output takes the stage like any other. Up brings back what you typed before, and ?mean opens the help for mean.",
+    body: () => "For a quick one off, type into the box under your script and press Return. Its result shows up like any other. Press Up to bring back what you typed before, and type ?mean to read the help for mean.",
     target: "prompt",
     art: (
       <>
@@ -143,7 +143,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Your objects, one press away",
-    body: () => "Each object you make appears as a chip along the top of the canvas, described in words. Press a data frame to open it as a table. Beside the chips are R help, Packages, History, and the Assistant.",
+    body: () => "Everything you make shows up as a chip along the top, with a few words about what it is. Press a data frame to look through it. Next to the chips are R help, Packages, History, and the Assistant.",
     target: "objects",
     art: (
       <>
@@ -159,7 +159,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Find anything",
-    body: () => `The search in the title bar, or ${keyLabel("⌘K")}, finds every command by name and looks up any function in R help. Help, beside it, explains the app, with Show me links like this one.`,
+    body: () => `Lost? The search at the top, or ${keyLabel("⌘K")}, finds any command and any R function. Help, right next to it, explains the app and can point things out for you, just like this.`,
     target: "search",
     art: (
       <>
@@ -175,7 +175,7 @@ const STEPS: Step[] = [
   },
   {
     title: "An R for each project",
-    body: () => "Every project runs in an R of its own, and so does a script outside any project, so work never runs in the wrong place. The pill at the top right names the R the script in front runs in.",
+    body: () => "Each project gets its own R, and so does a script on its own, so your work never gets mixed up. The label at the top right tells you which R you are using.",
     target: "session",
     art: (
       <>

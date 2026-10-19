@@ -741,20 +741,31 @@ test("a syntax error is placed by asking R's parser, since the console message h
 test("Help opens over the workspace without closing anything, one topic at a time", async ({ page }) => {
   await openExample(page);
   await page.getByRole("button", { name: "Help", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "How this works" })).toBeVisible();
-  const canvas = page.getByRole("button", { name: /^The canvas/ });
+  const article = page.getByRole("article");
+  await expect(page.getByRole("heading", { name: "Start here" })).toBeVisible();
+  const topics = page.getByRole("navigation", { name: "Help topics" });
+  const canvas = topics.getByRole("button", { name: "The canvas" });
   await canvas.click();
-  await expect(canvas).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("region", { name: "The canvas" })).toContainText("a stage for one output at a time");
-  // Another topic replaces the first.
-  await page.getByRole("button", { name: /^Keyboard shortcuts/ }).click();
-  await expect(page.getByRole("region", { name: "Keyboard shortcuts" })).toContainText("Run line or selection");
-  await expect(page.getByRole("region", { name: "The canvas" })).toHaveCount(0);
+  await expect(canvas).toHaveAttribute("aria-current", "page");
+  await expect(article).toContainText("shows one result at a time");
+  // Another topic replaces the first, and Next walks on through them.
+  await topics.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await expect(article).toContainText("Run line or selection");
+  await article.getByRole("button", { name: /^Next: Settings/ }).click();
+  await expect(page.getByRole("heading", { name: "Settings and accessibility" })).toBeVisible();
+  // Searching narrows the topics, and Return opens the first match.
+  const search = page.getByRole("searchbox", { name: "Search help" });
+  await search.fill("reactive");
+  await expect(topics.getByRole("button")).toHaveText(["Shiny apps"]);
+  await search.press("Enter");
+  await expect(page.getByRole("heading", { name: "Shiny apps" })).toBeVisible();
+  await search.fill("zzzz");
+  await expect(topics).toContainText("Nothing matches that");
   // Back, or Escape, returns to the workspace as it was.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tab", { name: /analysis\.R/ })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Shift+Control+/");
-  await expect(page.getByRole("heading", { name: "How this works" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start here" })).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("tab", { name: /analysis\.R/ })).toBeVisible();
 });
@@ -765,9 +776,11 @@ test("the example project opens with every example, and its first script runs", 
   await page.getByRole("button", { name: "Open the examples" }).click();
   const sidebar = page.getByRole("navigation", { name: "Project" });
   await expect(sidebar).toContainText("R Examples");
-  for (const name of ["01-first-steps.R", "03-plots.R", "05-when-things-go-wrong.R", "06-report.qmd", "07-notebook.Rmd", "app.R"]) {
+  for (const name of ["01-first-steps.R", "03-plots.R", "05-when-things-go-wrong.R", "06-report.qmd", "07-notebook.Rmd", "08-rmarkdown-basics.Rmd"]) {
     await expect(sidebar.getByRole("button", { name })).toBeVisible();
   }
+  // Three Shiny apps, each in a folder of its own.
+  await expect(sidebar.getByRole("button", { name: "app.R" })).toHaveCount(3);
   await expect(sidebar.getByRole("button", { name: "Import garden.csv" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toHaveAttribute("aria-selected", "true");
   await expectReady(page);
@@ -783,7 +796,7 @@ test("the tour steps through the workspace, and Show me points at each part in p
   await page.goto("/");
   await page.getByRole("button", { name: "Use this R" }).click();
   await page.getByRole("button", { name: "Take the tour" }).click();
-  const tour = page.getByRole("dialog", { name: "Two surfaces, nothing hidden" });
+  const tour = page.getByRole("dialog", { name: "Code on the left, results on the right" });
   await expect(tour).toBeVisible();
   await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toBeVisible();
   await tour.getByRole("button", { name: "Next" }).click();
@@ -811,7 +824,7 @@ test("Show me in Help closes Help and rings the part of the app it names", async
   await page.getByRole("button", { name: "Help", exact: true }).click();
   // With nothing open, the examples open first so there is something to show.
   await page.getByRole("group", { name: "Show me in the app" }).first().getByRole("button", { name: "The R prompt" }).click();
-  await expect(page.getByRole("heading", { name: "How this works" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Start here" })).toHaveCount(0);
   await expect(page.locator(".beacon")).toContainText("The R prompt");
   // A click anywhere clears the rings early.
   await page.mouse.click(5, 300);

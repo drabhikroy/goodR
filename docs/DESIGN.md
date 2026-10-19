@@ -601,9 +601,11 @@ than read about it first (Carroll and Rosson 1987), so help here leads
 with two actions. Open the examples copies a small project into the
 Documents folder and opens it: first steps, data frames, plots, a model,
 errors made on purpose to show how they are explained, a Quarto report,
-an R Markdown notebook, a Shiny app, and a data file to import. Every
-example runs on a fresh R with no extra packages, apart from the app,
-which offers to install shiny. Opening them again restores any file that
+two R Markdown files, three Shiny apps, and a data file to import. One of
+the apps has four mistakes on purpose, the kind the Shiny checker finds,
+and a unit test holds the checker to finding exactly those four. Every
+example runs on a fresh R with no extra packages, apart from the apps,
+which offer to install shiny. Opening them again restores any file that
 was deleted and keeps every change, so they can be edited freely.
 
 The first tour, seven text cards in a corner, was judged bland and not
@@ -633,9 +635,17 @@ anything around it.
 The help page itself is written around the questions people have while
 they work, how to run code, where results go, which R a script runs in,
 what to do when something fails, rather than around the names of menus.
-Its topics sit in a grid of cards, each with a short hint, and one opens
-at a time below the grid, so the page never becomes one long scroll and
-moving between topics needs no going back. The keyboard shortcuts topic
+A first version put its topics in a grid of cards with the open one
+below; it was judged hard to follow, since the grid gave no order and
+the open topic sat out of view. It is now laid out as most documentation
+sites are: the topics down the left, grouped in the order people meet
+things (getting started, writing and running, making reports and apps,
+fixing problems, and reference), with a search box that narrows them as
+you type, and the chosen topic on the right with a Next link to the one
+after it. It opens on Start here, which holds the tour, the examples, a
+few common questions, and a small map of the window, every part of which
+is a Show me button. Its text, like the rest of the app, is written in
+plain words, as someone would say it. The keyboard shortcuts topic
 is built from the same command list as the menus and the palette, so it
 cannot fall out of step with them. Help shows over the workspace without
 closing anything, as Home does.

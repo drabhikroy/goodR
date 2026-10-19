@@ -26,8 +26,8 @@ saying what it makes. On the right, a card offers the example
 project and the tour, above recent projects and recent scripts grouped by
 day. Help, About, and Settings sit at the top right](docs/images/opening-dark.png)
 
-Your code and data stay on your computer. The app has no accounts and no
-telemetry. It reaches the network only when R itself does, such as when
+Your work stays on your computer. The app does not track what you do,
+and you do not need an account. It reaches the network only when R itself does, such as when
 you install a package from CRAN, and, if you set up the optional assistant,
 to download Ollama and the models you choose.
 
@@ -117,20 +117,22 @@ to download Ollama and the models you choose.
   separator and decimal mark of a text file are guessed for you, and the
   code can go straight into your script
 - **Help that answers what you are wondering.** Help, in the title bar
-  or the Help menu, opens a page of short topics over your work without
-  closing anything: running code, the canvas, typing R, projects and
-  sessions, data, reports and apps, errors, the assistant, settings, and
-  every keyboard shortcut. Show me, beside each topic and at the top of
-  the page, takes you straight to the part of the app it names and marks
-  it with rings that widen out from it. The tour, which opens by itself
+  or the Help menu, opens over your work without closing anything. Topics
+  are listed down the left, grouped by what you are trying to do, with a
+  search box above them, and the one you pick fills the right. It opens
+  on Start here: the tour, the examples, common questions, and a small
+  map of the window where pressing any part points it out in the app.
+  Show me, on each topic, takes you straight to the part of the app it
+  names and marks it with rings that widen out from it. The tour, which opens by itself
   the first time, walks through the workspace in nine steps, each with a
   small animated picture, and its own Show me points at each part in
   place
 - **Examples to try.** Open the examples, on the opening screen or in
   the Help menu, copies a small project into R Examples in your Documents
   folder and opens it: first steps, data frames, plots, a model, errors
-  explained on purpose, a Quarto report, an R Markdown notebook, a Shiny
-  app, and a data file to import. They run on a fresh R with no extra
+  explained on purpose, a Quarto report, two R Markdown files, three Shiny
+  apps (a tiny one, one with a plot, and one with mistakes on purpose for
+  the checker to find), and a data file to import. They run on a fresh R with no extra
   packages, and opening them again brings back any file you deleted while
   keeping your changes
 - **Reports rendered beside the code.** A Quarto (.qmd) or R Markdown
@@ -272,13 +274,11 @@ with the time the render took, Open in browser, and a button to show the
 file in Finder above it. A Report button has joined the canvas's
 buttons](docs/images/report-dark.png)
 
-![Help in dark mode. Under the heading How this works are a short
-introduction and two buttons, Take the tour and Open the example project.
-Below them, eleven topics sit in a grid of cards, each with a name and a
-short hint, from Running code to License and credits. The canvas topic is
-open under the grid, with Show me buttons for each part it describes,
-explaining the stage, the timeline, pinning, and the
-sheets](docs/images/help-dark.png)
+![Help in dark mode. On the left, a search box and the topics in groups:
+Get started, Writing and running, Making things, When things go wrong,
+and Reference. Start here is open on the right, with two cards, Take the
+tour and Open the examples, a small map of the window whose parts can be
+pressed to find them, and a few common questions](docs/images/help-dark.png)
 
 ![The tour's third step over the example project in dark mode. A card in
 the middle of the window shows a small picture of bars rising on a chart,

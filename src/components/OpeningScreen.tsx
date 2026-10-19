@@ -120,7 +120,6 @@ export function OpeningScreen() {
             Good For?
           </h1>
           <p className="tagline">Absolutely everything.</p>
-          <p className="lede">Write R on the left. Everything it makes, values, tables, and plots, lands on the canvas beside it, each linked to the line that made it.</p>
           {/* Starting and opening are two groups, each in the order of
               what people make most: a script, a document, an app, then a
               whole project. Each choice says what it makes in a line, so
@@ -147,7 +146,7 @@ export function OpeningScreen() {
           <div className="examples-card">
             <div>
               <h2>Try it with examples</h2>
-              <p className="muted">Seven short scripts and documents that run on a fresh R: plots, data, a model, errors explained, a report, and an app.</p>
+              <p className="muted">Seven short scripts and documents that work with a fresh install of R: plots, data, a model, errors explained, a report, and an app.</p>
             </div>
             <div className="examples-actions">
               <button type="button" className="button" onClick={openExamples}>
@@ -214,7 +213,7 @@ export function OpeningScreen() {
       <footer className="opening-footer">
         <span>Version {version}</span>
         <span>PolyForm Noncommercial 1.0.0</span>
-        <span>No telemetry, no accounts</span>
+        <span>Your work stays on your computer</span>
       </footer>
     </div>
   );
