@@ -79,14 +79,14 @@ describe("new documents", () => {
     expect(text).toContain('author: "Ada"');
     // Typst makes the PDF, so no LaTeX is needed.
     expect(text).toContain("format: typst");
-    expect(chunksOf(text).map((chunk) => chunk.label)).toEqual(["setup", "summary", "fig-speed"]);
+    expect(chunksOf(text).map((chunk) => chunk.label)).toEqual(["setup", "summary", "fig-quakes"]);
   });
 
   it("writes an R Markdown header, and names files from the title", () => {
     const text = newDocumentText("rmarkdown", "Report", "", "word");
     expect(text).toContain("output: word_document");
     expect(text).not.toContain("author:");
-    expect(chunksOf(text).map((chunk) => chunk.label)).toEqual(["setup", "summary", "speed-plot"]);
+    expect(chunksOf(text).map((chunk) => chunk.label)).toEqual(["setup", "summary", "quake-map"]);
     expect(documentFileName("rmarkdown", "My First Report!")).toBe("my-first-report.Rmd");
     expect(documentFileName("quarto", "  ")).toBe("untitled.qmd");
   });

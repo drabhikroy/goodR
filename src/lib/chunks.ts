@@ -122,8 +122,13 @@ export function newDocumentText(kind: DocumentKind, title: string, author: strin
     header.push(`output: ${{ html: "html_document", word: "word_document", pdf: "pdf_document" }[format]}`);
   }
   const setup = kind === "quarto" ? "```{r}\n#| label: setup\n#| include: false\nlibrary(stats)\n```" : "```{r setup, include=FALSE}\nlibrary(stats)\n```";
-  const first = kind === "quarto" ? "```{r}\n#| label: summary\nsummary(cars)\n```" : "```{r summary}\nsummary(cars)\n```";
-  const plot = kind === "quarto" ? "```{r}\n#| label: fig-speed\n#| fig-cap: \"Stopping distance by speed\"\nplot(dist ~ speed, data = cars)\n```" : "```{r speed-plot, fig.cap=\"Stopping distance by speed\"}\nplot(dist ~ speed, data = cars)\n```";
+  // quakes, 1,000 earthquakes near Fiji, comes with R, so a new document
+  // renders at once without a data file.
+  const first = kind === "quarto" ? "```{r}\n#| label: summary\nsummary(quakes$mag)\n```" : "```{r summary}\nsummary(quakes$mag)\n```";
+  const plot =
+    kind === "quarto"
+      ? "```{r}\n#| label: fig-quakes\n#| fig-cap: \"Earthquakes near Fiji, larger circles for stronger ones\"\nplot(lat ~ long, data = quakes, cex = quakes$mag - 3)\n```"
+      : "```{r quake-map, fig.cap=\"Earthquakes near Fiji, larger circles for stronger ones\"}\nplot(lat ~ long, data = quakes, cex = quakes$mag - 3)\n```";
   return [
     "---",
     ...header,

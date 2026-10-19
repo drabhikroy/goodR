@@ -129,14 +129,20 @@ to download Ollama and the models you choose.
   the first time, walks through the workspace in nine steps, each with a
   small animated picture, and its own Show me points at each part in
   place
-- **Examples to try.** Open the examples, on the opening screen or in
-  the Help menu, copies a small project into R Examples in your Documents
-  folder and opens it: first steps, data frames, plots, a model, errors
-  explained on purpose, a Quarto report, two R Markdown files, three Shiny
-  apps (a tiny one, one with a plot, and one with mistakes on purpose for
-  the checker to find), and a data file to import. They run on a fresh R with no extra
-  packages, and opening them again brings back any file you deleted while
-  keeping your changes
+- **Examples to try, with real data.** Open the examples, on the opening
+  screen or in the Help menu, copies a small project into R Examples in
+  your Documents folder and opens it. Instead of the iris and mtcars
+  everyone has seen, the examples use real data with a story in it:
+  meteorites seen falling and found on the Antarctic ice (NASA), birds
+  killed by lit windows in Chicago (Winger et al. 2019), planets around
+  other stars from which a model finds Kepler's third law again (Open
+  Exoplanet Catalogue), and sixty years of space launches (Jonathan <!-- standards: proper name -->
+  McDowell). There are first steps, data frames, plots, a model, errors
+  made on purpose, a Quarto report, two R Markdown files, and three Shiny
+  apps, one with mistakes for the checker to find. They run on a fresh R
+  with no extra packages, and opening them again brings back any file you
+  deleted while keeping your changes. Where each dataset comes from, and
+  its license, is in the project's README
 - **Reports rendered beside the code.** A Quarto (.qmd) or R Markdown
   (.Rmd) file gets a Render button. The report renders in its own fresh R,
   so it shows exactly what its code makes from a clean start, and the

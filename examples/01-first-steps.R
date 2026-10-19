@@ -7,21 +7,27 @@
 
 1 + 1
 
-# R works on whole vectors at once.
-heights <- c(152, 168, 175, 160, 181, 157)
-heights
-mean(heights)
-round(sd(heights), 1)
+# Light travels 299,792.458 kilometers every second, and the Sun is
+# about 149.6 million kilometers away. How many minutes does
+# sunlight take to reach us?
+149.6e6 / 299792.458 / 60
+
+# R works on whole vectors at once. These are the planets' average
+# distances from the Sun, in astronomical units, where Earth is 1.
+distance_au <- c(Mercury = 0.39, Venus = 0.72, Earth = 1.00, Mars = 1.52,
+                 Jupiter = 5.20, Saturn = 9.54, Uranus = 19.19, Neptune = 30.07)
+distance_au
+mean(distance_au)
 
 # Every object you make appears as a chip along the top of the
 # canvas. Point at a chip to see what it is.
-in_meters <- heights / 100
-in_meters
+light_minutes <- round(distance_au * 8.32, 1)
+light_minutes
 
 # A plot lands in the canvas at full width. Press it to see it
 # full size.
-hist(heights, col = "#1F5F8B", border = "white", main = "Heights", xlab = "Centimeters")
+barplot(light_minutes, las = 2, col = "#1F5F8B", border = NA,
+        main = "Minutes for sunlight to arrive", ylab = "Minutes")
 
-# Type R straight into the box at the foot of the canvas, too.
-# Try summary(heights) there, or ?mean to open the help page for
-# mean.
+# Type R straight into the box under the script, too. Try
+# summary(light_minutes) there, or ?barplot to open its help page.

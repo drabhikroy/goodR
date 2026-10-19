@@ -583,7 +583,7 @@ export function createMockBackend(): Backend {
       if (parent !== chosenFolder) throw new Error("Choose where the project goes first.");
       const root = `${parent}/${name}`;
       const main = template === "report" ? "report.qmd" : template === "shiny" ? "app.R" : "analysis.R";
-      FILES[`${root}/${main}`] = template === "shiny" ? "library(shiny)\n" : "head(mtcars)\n";
+      FILES[`${root}/${main}`] = template === "shiny" ? "library(shiny)\n" : "head(quakes)\n";
       knownProjects.set(root, () => ({ name, root, file: `${root}/${name}.Rproj`, scripts: [main], data: [] }));
       return openProject(root);
     },

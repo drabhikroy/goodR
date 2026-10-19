@@ -601,9 +601,24 @@ than read about it first (Carroll and Rosson 1987), so help here leads
 with two actions. Open the examples copies a small project into the
 Documents folder and opens it: first steps, data frames, plots, a model,
 errors made on purpose to show how they are explained, a Quarto report,
-two R Markdown files, three Shiny apps, and a data file to import. One of
-the apps has four mistakes on purpose, the kind the Shiny checker finds,
-and a unit test holds the checker to finding exactly those four. Every
+two R Markdown files, and three Shiny apps. One of the apps has four
+mistakes on purpose, the kind the Shiny checker finds, and a unit test
+holds the checker to finding exactly those four.
+
+The examples use real data rather than the datasets that ship with R and
+fill every course and tutorial. People skim past iris and mtcars because
+they have seen them many times, and a dataset with a question worth
+asking holds attention better than one chosen for convenience. Each
+example asks one: how many of the meteorites ever found came off the
+Antarctic ice, whether lit windows kill more migrating birds, whether a
+regression can find Kepler's third law in planets around other stars
+(it finds powers of 1.49 and minus 0.45, against 1.5 and minus 0.5), and
+how the space race changed hands. The data keeps its real mess, such as
+unknown places written as latitude 0 and longitude 0, because cleaning
+it is part of the lesson. Every dataset is in the public domain or under
+an open license, credited in the project's README. Templates for new
+projects use quakes, a record of earthquakes near Fiji that comes with R,
+so they still need no data file. Every
 example runs on a fresh R with no extra packages, apart from the apps,
 which offer to install shiny. Opening them again restores any file that
 was deleted and keeps every change, so they can be edited freely.

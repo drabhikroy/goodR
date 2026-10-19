@@ -212,11 +212,14 @@ const RPROJ: &str = "Version: 1.0\n\nRestoreWorkspace: No\nSaveWorkspace: No\nAl
 
 const GITIGNORE: &str = ".Rproj.user/\n.Rhistory\n.RData\n.Ruserdata\n";
 
-const ANALYSIS: &str = "# Analysis\n#\n# Run a line with Command Return, or the whole file with Command Shift Return.\n\n# First look ----\nhead(mtcars)\n\n# A simple model ----\nfit <- lm(mpg ~ wt, data = mtcars)\nconfint(fit)\n\nplot(mpg ~ wt, data = mtcars)\n";
+// The templates use quakes, a record of 1,000 earthquakes near Fiji that
+// comes with R, so a new project runs at once without any data file and
+// without the datasets every course has already worn out.
+const ANALYSIS: &str = "# Analysis\n#\n# Run a line with Command Return, or the whole file with Command Shift Return.\n\n# First look ----\n# 1,000 earthquakes near Fiji since 1964, which come with R.\nhead(quakes)\n\n# A simple model ----\n# Stronger earthquakes are picked up by more seismic stations.\nfit <- lm(stations ~ mag, data = quakes)\nconfint(fit)\n\nplot(stations ~ mag, data = quakes)\n";
 
-const REPORT: &str = "---\ntitle: \"Report\"\nformat: html\n---\n\n## Overview\n\n```{r}\nsummary(mtcars$mpg)\n```\n";
+const REPORT: &str = "---\ntitle: \"Report\"\nformat: html\n---\n\n## Overview\n\n```{r}\nsummary(quakes$mag)\n```\n";
 
-const SHINY: &str = "library(shiny)\n\nui <- fluidPage(\n  titlePanel(\"Old Faithful\"),\n  sliderInput(\"bins\", \"Number of bins\", min = 5, max = 50, value = 20),\n  plotOutput(\"waiting_plot\")\n)\n\nserver <- function(input, output) {\n  output$waiting_plot <- renderPlot({\n    hist(faithful$waiting, breaks = input$bins, col = \"#1F5F8B\", border = \"white\",\n         main = \"Waiting time between eruptions\", xlab = \"Minutes\")\n  })\n}\n\nshinyApp(ui, server)\n";
+const SHINY: &str = "library(shiny)\n\nui <- fluidPage(\n  titlePanel(\"Earthquakes near Fiji\"),\n  sliderInput(\"smallest\", \"Smallest magnitude\", min = 4, max = 6.4, value = 4.5, step = 0.1),\n  plotOutput(\"map\")\n)\n\nserver <- function(input, output, session) {\n  output$map <- renderPlot({\n    shown <- subset(quakes, mag >= input$smallest)\n    plot(lat ~ long, data = shown, pch = 19, col = \"#1F5F8B\", cex = shown$mag - 3,\n         main = paste(nrow(shown), \"earthquakes\"), xlab = \"Longitude\", ylab = \"Latitude\")\n  })\n}\n\nshinyApp(ui, server)\n";
 
 /// Creates a project and returns its project file. "existing" turns a
 /// folder the person already has into a project by adding the project file

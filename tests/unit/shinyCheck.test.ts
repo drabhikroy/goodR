@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkShinyApp } from "../../src/lib/shinyCheck";
 import { describePlace, parseFrame, placeOf } from "../../src/lib/shinyTrace";
-import exampleApp from "../../examples/app/app.R?raw";
+import exampleApp from "../../examples/shiny-launches/app.R?raw";
 import basicApp from "../../examples/shiny-basic/app.R?raw";
 import mistakesApp from "../../examples/shiny-mistakes/app.R?raw";
 
@@ -137,8 +137,8 @@ describe("the Shiny examples", () => {
   it("finds each of the four mistakes planted in the mistakes app", () => {
     expect(titles(mistakesApp).sort()).toEqual(
       [
-        "The id species is used twice",
-        "filtered is a reactive, so it is read as filtered()",
+        "The id method is used twice",
+        "found is a reactive, so it is read as found()",
         "input$rows is read outside a reactive",
         "output$sumary has no place in the UI",
       ].sort(),

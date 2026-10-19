@@ -137,7 +137,7 @@ const STEPS: Step[] = [
         <clipPath id="tour-type">
           <rect x={62} y={124} width="150" height="22" className="type" />
         </clipPath>
-        <text x={64} y={139} className="v-code" clipPath="url(#tour-type)">summary(heights)</text>
+        <text x={64} y={139} className="v-code" clipPath="url(#tour-type)">summary(distance_au)</text>
       </>
     ),
   },

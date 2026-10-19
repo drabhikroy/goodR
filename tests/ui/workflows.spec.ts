@@ -781,7 +781,9 @@ test("the example project opens with every example, and its first script runs", 
   }
   // Three Shiny apps, each in a folder of its own.
   await expect(sidebar.getByRole("button", { name: "app.R" })).toHaveCount(3);
-  await expect(sidebar.getByRole("button", { name: "Import garden.csv" })).toBeVisible();
+  for (const name of ["meteorites.csv", "exoplanets.csv", "launches.csv", "bird_nights.csv"]) {
+    await expect(sidebar.getByRole("button", { name: `Import ${name}` })).toBeVisible();
+  }
   await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toHaveAttribute("aria-selected", "true");
   await expectReady(page);
   // The first statement is 1 + 1, on line 8.

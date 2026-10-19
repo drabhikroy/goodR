@@ -1,5 +1,5 @@
 ---
-title: "Air quality in New York, 1973"
+title: "Lights out for migrating birds"
 format: html
 ---
 
@@ -10,17 +10,62 @@ below. Run a chunk with the button on its header, or render the whole
 report with Render above the document. The finished report opens beside
 the code.
 
+Each spring and fall, millions of songbirds migrate over Chicago at night.
+Since 1978, volunteers have picked up the birds killed by flying into
+McCormick Place, a convention center on the lakeshore. Winger and
+colleagues (2019) matched those records with how many of the building's
+window bays were lit each night.
+
 ## The data
 
 ```{r}
-summary(airquality$Temp)
+nights <- read.csv("data/bird_nights.csv")
+species <- read.csv("data/bird_species.csv")
+nrow(nights)
+summary(nights$collisions)
 ```
 
-## Temperature by month
+Most nights cost one bird or none, but a few cost far more.
+
+## More light, more deaths
 
 ```{r}
-boxplot(Temp ~ Month, data = airquality, col = "#1F5F8B",
-        names = month.abb[5:9], xlab = "", ylab = "Degrees Fahrenheit")
+by_light <- aggregate(collisions ~ light_score, data = nights, FUN = mean)
+plot(collisions ~ light_score, data = by_light, type = "h", lwd = 10, lend = 1,
+     col = "#1F5F8B", xlab = "Window bays lit, out of 17",
+     ylab = "Birds killed per night, on average")
 ```
 
-Temperatures rise from May to a peak in July and August.
+```{r}
+#| echo: false
+dark <- mean(nights$collisions[nights$light_score <= 5])
+bright <- mean(nights$collisions[nights$light_score >= 13])
+```
+
+On nights with at most 5 bays lit, `r round(dark, 1)` birds died on
+average. With 13 or more lit, it was `r round(bright, 1)`, about
+`r round(bright / dark)` times as many.
+
+## Which birds
+
+```{r}
+head(species[, c("genus", "species", "family", "collisions")], 8)
+```
+
+```{r}
+#| echo: false
+calls <- aggregate(collisions ~ flight_call, data = species, FUN = sum)
+share <- 100 * calls$collisions[calls$flight_call == "Yes"] / sum(calls$collisions)
+```
+
+Species that call to each other while flying at night made up
+`r round(share)` percent of the birds found, which is why the authors
+suggest those calls draw birds toward lit buildings.
+
+## Source
+
+Winger, B. M., Weeks, B. C., Farnsworth, A., Jones, A. W., Hennen, M., and
+Willard, D. E. (2019). Nocturnal flight-calling behaviour predicts
+vulnerability to artificial light in migratory birds. *Proceedings of the
+Royal Society B*, 286, 20190364. The data are in the Dryad Digital
+Repository, doi:10.5061/dryad.8rr0498, free of copyright (CC0).

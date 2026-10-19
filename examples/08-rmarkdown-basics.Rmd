@@ -8,23 +8,29 @@ marks for style: **bold**, *italic*, and `code`. Each grey block below is
 a chunk. Press Run chunk on its header to run it, or Render above the
 script to make the finished page.
 
+```{r}
+planets <- read.csv("data/exoplanets.csv")
+```
+
 ## A number in a sentence
 
-The `mtcars` data has `r nrow(mtcars)` cars, and their average fuel use
-is `r round(mean(mtcars$mpg), 1)` miles per gallon. Those numbers come
-from R when the page is rendered, so they are never out of date.
+The Open Exoplanet Catalogue lists `r nrow(planets)` confirmed planets
+around other stars. `r sum(planets$year >= 2014, na.rm = TRUE)` of them were
+found from 2014 on, most by the Kepler space telescope watching stars dim
+as a planet passed in front. Those numbers come from R when the page is
+rendered, so they are never out of date.
 
 ## A table
 
 ```{r}
-head(mtcars[, c("mpg", "cyl", "hp")])
+head(planets[, c("name", "method", "year", "mass_jupiter")])
 ```
 
 ## A plot
 
 ```{r, fig.height = 4}
-plot(mpg ~ hp, data = mtcars, pch = 19, col = "#1F5F8B",
-     xlab = "Horsepower", ylab = "Miles per gallon")
+barplot(table(planets$year), las = 2, col = "#1F5F8B", border = NA,
+        cex.names = 0.7, ylab = "Planets found")
 ```
 
 ## Hiding the code
@@ -32,5 +38,5 @@ plot(mpg ~ hp, data = mtcars, pch = 19, col = "#1F5F8B",
 Add `echo = FALSE` to a chunk and only its result shows on the page.
 
 ```{r, echo = FALSE}
-table(mtcars$cyl)
+sort(table(planets$method), decreasing = TRUE)
 ```

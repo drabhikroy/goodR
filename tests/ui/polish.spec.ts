@@ -229,13 +229,16 @@ test("a Shiny app's App sheet maps how its parts connect, before and while it ru
   await page.goto("/");
   await page.getByRole("button", { name: "Use this R" }).click();
   await page.getByRole("button", { name: "Open the examples" }).click();
-  await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: "app.R" }).first().click();
+  // The second app.R is the space launches app.
+  await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: "app.R" }).nth(1).click();
   await page.getByRole("button", { name: "App", exact: true }).click();
   const map = page.getByRole("group", { name: "How the app connects" });
   await expect(map).toBeVisible();
-  await map.getByRole("button", { name: "output$waiting_plot" }).click();
-  await expect(page.locator(".shiny-map-detail")).toContainText("output$waiting_plot reads input$bins.");
-  await expect(map.getByRole("button", { name: "input$bins" })).toHaveClass(/is-linked/);
+  await map.getByRole("button", { name: "output$failures" }).click();
+  await expect(page.locator(".shiny-map-detail")).toContainText("output$failures reads shown().");
+  // The path runs back through the reactive to both inputs.
+  await expect(map.getByRole("button", { name: "input$years" })).toHaveClass(/is-linked/);
+  await expect(map.getByRole("button", { name: "input$who" })).toHaveClass(/is-linked/);
   // Once the app runs, the map is one switch away from the app itself.
   await page.getByRole("button", { name: "Run app", exact: true }).first().click();
   await page.getByRole("radio", { name: "How it connects" }).click();

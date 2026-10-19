@@ -5,16 +5,18 @@
 # them one at a time and watch the list shrink, then press Run app.
 #
 #   1. The server fills output$sumary, but the UI asks for "summary".
-#   2. The reactive filtered is read as filtered instead of filtered().
+#   2. The reactive found is read as found instead of found().
 #   3. input$rows is read outside a reactive, so the app stops at once.
-#   4. The id "species" is used for two inputs.
+#   4. The id "method" is used for two inputs.
 
 library(shiny)
 
+planets <- read.csv("../data/exoplanets.csv")
+
 ui <- fluidPage(
-  titlePanel("Iris explorer"),
-  selectInput("species", "Species", choices = levels(iris$Species)),
-  checkboxInput("species", "Show all species", value = FALSE),
+  titlePanel("Planets around other stars"),
+  selectInput("method", "How they were found", choices = sort(unique(planets$method))),
+  checkboxInput("method", "Show every method", value = FALSE),
   numericInput("rows", "Rows to show", value = 5, min = 1, max = 50),
   verbatimTextOutput("summary"),
   tableOutput("rows_table")
@@ -23,16 +25,16 @@ ui <- fluidPage(
 server <- function(input, output, session) {
   how_many <- input$rows
 
-  filtered <- reactive({
-    iris[iris$Species == input$species, ]
+  found <- reactive({
+    planets[planets$method == input$method, ]
   })
 
   output$sumary <- renderPrint({
-    summary(filtered())
+    summary(found()$mass_jupiter)
   })
 
   output$rows_table <- renderTable({
-    head(filtered, 5)
+    head(found, 5)
   })
 }
 

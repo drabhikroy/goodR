@@ -93,5 +93,5 @@ test("New document makes a Quarto or R Markdown file that runs and renders", asy
   await expect(page.locator(".cm-chunk-run")).toHaveCount(3);
   await page.keyboard.press("Shift+Control+Enter");
   await expectReady(page);
-  await expect.poll(() => cardCodes(page)).toEqual(["library(stats)", "summary(cars)", "plot(dist ~ speed, data = cars)"]);
+  await expect.poll(() => cardCodes(page)).toEqual(["library(stats)", "summary(quakes$mag)", "plot(lat ~ long, data = quakes, cex = quakes$mag - 3)"]);
 });

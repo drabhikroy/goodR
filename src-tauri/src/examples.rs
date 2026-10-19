@@ -18,10 +18,16 @@ const FILES: &[(&str, &str)] = &[
     ("06-report.qmd", include_str!("../../examples/06-report.qmd")),
     ("07-notebook.Rmd", include_str!("../../examples/07-notebook.Rmd")),
     ("08-rmarkdown-basics.Rmd", include_str!("../../examples/08-rmarkdown-basics.Rmd")),
-    ("app/app.R", include_str!("../../examples/app/app.R")),
     ("shiny-basic/app.R", include_str!("../../examples/shiny-basic/app.R")),
+    ("shiny-launches/app.R", include_str!("../../examples/shiny-launches/app.R")),
+    ("shiny-launches/launches_by_year.csv", include_str!("../../examples/shiny-launches/launches_by_year.csv")),
     ("shiny-mistakes/app.R", include_str!("../../examples/shiny-mistakes/app.R")),
-    ("data/garden.csv", include_str!("../../examples/data/garden.csv")),
+    ("data/meteorites.csv", include_str!("../../examples/data/meteorites.csv")),
+    ("data/exoplanets.csv", include_str!("../../examples/data/exoplanets.csv")),
+    ("data/exoplanets-license.txt", include_str!("../../examples/data/exoplanets-license.txt")),
+    ("data/launches.csv", include_str!("../../examples/data/launches.csv")),
+    ("data/bird_nights.csv", include_str!("../../examples/data/bird_nights.csv")),
+    ("data/bird_species.csv", include_str!("../../examples/data/bird_species.csv")),
 ];
 
 /// The project file's name, which is also the project's name in the app.
@@ -77,5 +83,27 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("01-first-steps.R")).unwrap(), "x <- 1\n");
         assert!(dir.join("03-plots.R").exists());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every file in the examples folder is listed, so none is left out of
+    /// the app by mistake when a new one is added.
+    #[test]
+    fn every_example_file_is_listed() {
+        fn walk(dir: &Path, root: &Path, found: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    walk(&path, root, found);
+                } else {
+                    found.push(path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
+        let mut found = Vec::new();
+        walk(&root, &root, &mut found);
+        for file in found {
+            assert!(FILES.iter().any(|(relative, _)| *relative == file), "{file} is in examples but not in FILES");
+        }
     }
 }
