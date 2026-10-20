@@ -56,7 +56,9 @@ export async function checkForUpdates(quiet = false) {
   const session = getState().activeSession;
   const [latest, packages] = await Promise.all([
     api.latestVersions().catch(() => null),
-    sessionOf(session).r.status === "ready" ? api.outdated(session).catch(() => null) : Promise.resolve(null),
+    // Asked only of an idle R, and given a minute, so a slow or offline
+    // package mirror never holds up the user's own code for long.
+    sessionOf(session).r.status === "ready" ? Promise.race([api.outdated(session).catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 60_000))]) : Promise.resolve(null),
   ]);
   patch({ checking: false, latest, packages });
   // The day counts as checked only when packages were looked at too, so a

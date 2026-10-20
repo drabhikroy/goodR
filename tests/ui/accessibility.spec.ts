@@ -398,3 +398,18 @@ test("the editing dialogs, the first project, and the compact layout pass the sa
   await audit(page);
   expect(await smallTargets(page)).toEqual([]);
 });
+
+test("a menu gives focus back to the button that opened it", async ({ page }) => {
+  await openExample(page);
+  const arrow = page.getByRole("button", { name: "More ways to run" });
+  await arrow.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(arrow).toBeFocused();
+  // Tab closes the menu too, rather than leaving it open behind focus.
+  await arrow.click();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(arrow).toBeFocused();
+});

@@ -9,6 +9,7 @@ import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
 import { isShinyApp, openShare, runApp, stopApp } from "../lib/shiny";
 import { useStore } from "../lib/store";
+import { useEffect } from "react";
 import type { OutputLayout, ResultStyle, RunScope } from "../lib/types";
 import { Canvas, elapsedWords, PlotViewer, useElapsed } from "./Canvas";
 import { Composer } from "./Composer";
@@ -481,6 +482,11 @@ function RunButton() {
   const scope = useStore((state) => runScopeFor(state.active));
   const undoable = useStore((state) => Boolean(state.undo[state.activeSession]) && state.r.status !== "busy");
   const { open, setOpen, box } = usePopover();
+  // A run started some other way closes the menu, so it does not open again
+  // by itself, and take focus, when the run ends.
+  useEffect(() => {
+    if (busy) setOpen(false);
+  }, [busy]);
   if (busy) {
     return (
       <button type="button" className="button run-button is-stop" onClick={stop} title={`Stop, ${keyLabel("⌘.")}`}>

@@ -65,6 +65,7 @@ const SHIPPED: &[(&str, u64)] = &[
     ("README.md", 0xc90bf564ac1c5281),
     ("README.md", 0xdd7444f52d24fae9),
     ("README.md", 0xe4668f1d00b5ae59),
+    ("README.md", 0xa283e74c2419e435),
     ("app/app.R", 0x5bbb3ee716a9757e),
     ("app/app.R", 0x5e93be08b65ce3ee),
     ("data/bird_nights.csv", 0xb7ea7ee146213ce6),

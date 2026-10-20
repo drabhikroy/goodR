@@ -5,7 +5,9 @@
 const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex='0']";
 
 export function trapTab(container: HTMLElement, event: KeyboardEvent) {
-  if (event.key !== "Tab") return;
+  // Another trap above this one, such as a dialog over the tour, has
+  // already handled the key.
+  if (event.key !== "Tab" || event.defaultPrevented) return;
   const focusable = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => !element.hasAttribute("disabled"));
   if (!focusable.length) return;
   const [head, tail] = [focusable[0], focusable[focusable.length - 1]];

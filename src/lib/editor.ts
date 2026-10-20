@@ -709,7 +709,7 @@ const tidyOnReturn = Prec.high(
         if (!prefs.formatOnType || !view.state.selection.main.empty) return false;
         const head = view.state.selection.main.head;
         const line = view.state.doc.lineAt(head);
-        if (head !== line.to || !isRLine(view, line.number - 1) || startsInString(view.state.doc.sliceString(0, line.from))) return false;
+        if (head !== line.to || !isRLine(view, line.number - 1) || startsInString(view.state.doc.sliceString(codeStart(view, line.number - 1), line.from))) return false;
         const tidy = formatLine(line.text);
         if (tidy === line.text) return false;
         // The tidied line and the new line go in as one change, so one
@@ -725,6 +725,14 @@ const tidyOnReturn = Prec.high(
     },
   ]),
 );
+
+/** Where the R around a line begins: the top of a script, or the first line
+ * of the chunk the line is in, so prose in a document is never read as R. */
+function codeStart(view: EditorView, line: number) {
+  if (!shown || !isDocument(shown)) return 0;
+  const chunk = chunksOf(view.state.doc.toString()).find((item) => line >= item.from && line <= item.to);
+  return chunk ? view.state.doc.line(chunk.from + 1).from : 0;
+}
 
 /** Whether text ends inside a string, as when a string runs over several
  * lines; the next line is then part of the string and is left as typed.

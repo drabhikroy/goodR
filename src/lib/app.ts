@@ -645,7 +645,7 @@ export async function showMe(target: GuideTarget) {
   setState((state) => ({ ui: { ...state.ui, inspector: true, panel: "canvas", tour: null } }));
   setTimeout(() => {
     if (findTarget(target)) pointAt(target);
-    else if (target === "timeline") notify("The timeline appears under the stage once something has run. Run a line to see it.");
+    else if (target === "timeline") notify("Earlier results appear under the stage once something has run. Run a line to see them.");
     else if (target === "sidebar") notify("The project sidebar appears when a project is open.");
     else notify(`${TARGETS[target].label} is not on screen right now.`);
   }, 350);
@@ -861,6 +861,7 @@ export function setConsoleDraft(text: string) {
   draftId += 1;
   // The assistant's sheet has its own box in the prompt's place, so the
   // prompt comes back to take the code.
+  if (!getState().settings.showCanvas) updateSettings({ showCanvas: true });
   setState((state) => ({ consoleDraft: { id: draftId, text }, ui: { ...state.ui, inspector: true, panel: state.ui.panel === "assistant" ? "canvas" : state.ui.panel } }));
   setTimeout(() => document.querySelector<HTMLElement>("#console-input")?.focus(), 30);
 }
@@ -943,6 +944,8 @@ export function viewPlot(index: number | null) {
 /** Shows a sheet over the canvas, or the canvas itself, opening the canvas
  * when it is hidden. */
 export function showPanel(panel: Panel) {
+  // Opening a sheet shows the canvas it sits on, and the layout keeps it.
+  if (!getState().settings.showCanvas) updateSettings({ showCanvas: true });
   setState((state) => ({ ui: { ...state.ui, inspector: true, panel } }));
   if (panel === "packages") refreshPackages();
 }

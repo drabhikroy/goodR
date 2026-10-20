@@ -11,8 +11,9 @@ export function usePopover() {
   useEffect(() => {
     if (!open) return;
     // The control that opened the menu, which may be the arrow half of a
-    // split button rather than the first button in the box.
-    const opener = document.activeElement instanceof HTMLElement && box.current?.contains(document.activeElement) ? document.activeElement : box.current?.querySelector<HTMLElement>("button");
+    // split button. Read from the markup, since by now focus is already on
+    // the menu's first item.
+    const opener = box.current?.querySelector<HTMLElement>("[aria-haspopup]") ?? box.current?.querySelector<HTMLElement>("button");
     const close = (event: MouseEvent | KeyboardEvent) => {
       const outside = event instanceof MouseEvent && !box.current?.contains(event.target as Node);
       const key = event instanceof KeyboardEvent ? event.key : "";
