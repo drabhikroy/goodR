@@ -21,6 +21,7 @@ mod latex;
 mod render;
 mod settings;
 mod shiny;
+mod updates;
 
 use rsession::{parse_helper_json, Event, RInstall, Session, SessionConfig};
 use serde::Serialize;
@@ -848,6 +849,13 @@ async fn r_style(state: State<'_, AppState>, session: String, code: String) -> C
     parse_helper_json(&text).map_err(text_error)
 }
 
+/// The installed packages with newer versions on CRAN.
+#[tauri::command]
+async fn r_outdated(state: State<'_, AppState>, session: String) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(".gf_outdated()").await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 /// Data samples and versions for a question to ask online.
 #[tauri::command]
 async fn r_reprex(state: State<'_, AppState>, session: String, names: Vec<String>) -> CommandResult<Value> {
@@ -930,6 +938,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
             settings_path,
             settings: StdMutex::new(loaded.clone()),
@@ -1008,6 +1017,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            updates::latest_versions,
+            updates::install_app_update,
+            updates::restart_app,
             list_r_installs,
             load_settings,
             save_settings,
@@ -1050,6 +1062,7 @@ pub fn run() {
             r_undo,
             r_brief,
             r_reprex,
+            r_outdated,
             file_history,
             file_version,
             r_style,

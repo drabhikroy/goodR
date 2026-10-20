@@ -548,6 +548,23 @@ local({
                ",\"packages\":", .gf_array(vapply(unname(packages), .gf_str, "")), "}"), "\n")
   }
 
+  # The installed packages with a newer version on CRAN, for the Updates
+  # page, or why CRAN could not be asked. The CRAN mirror RStudio uses is
+  # set only when R has none, as for Update all.
+  gf$.gf_outdated <- function() {
+    if (identical(unname(getOption("repos")["CRAN"]), "@CRAN@")) options(repos = c(CRAN = "https://cloud.r-project.org"))
+    available <- suppressWarnings(tryCatch(utils::available.packages(), error = function(e) NULL))
+    if (is.null(available) || nrow(available) == 0) {
+      cat("{\"reached\":false,\"packages\":[]}", "\n")
+      return(invisible(NULL))
+    }
+    old <- utils::old.packages(available = available)
+    rows <- if (is.null(old)) character(0) else vapply(seq_len(nrow(old)), function(i) {
+      paste0("{\"name\":", .gf_str(old[i, "Package"]), ",\"installed\":", .gf_str(old[i, "Installed"]), ",\"available\":", .gf_str(old[i, "ReposVer"]), "}")
+    }, "")
+    cat(paste0("{\"reached\":true,\"packages\":", .gf_array(rows), "}"), "\n")
+  }
+
   gf$.gf_info <- function() {
     cat(paste0("{\"version\":", .gf_str(as.character(getRversion())),
                ",\"wd\":", .gf_str(getwd()),

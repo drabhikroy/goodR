@@ -14,6 +14,7 @@ import { startGuide } from "./firstProject";
 import { openTrace } from "./trace";
 import { openFixProblems } from "./fixProblems";
 import { openFileHistory } from "./fileHistory";
+import { checkForUpdates, checkForUpdatesNow, openUpdates } from "./updates";
 import { writeCodeHere } from "./draftCode";
 import { scriptSteps } from "./lineage";
 import { compareResults } from "./resultDiff";
@@ -39,6 +40,12 @@ import { applyTheme, plotColors, watchSystemAppearance } from "../theme/theme";
 
 // The backend is set once in init and used by every action below.
 let api: Backend;
+
+/** The backend, once the app has started, for modules that talk to it
+ * directly rather than through a wrapper here. */
+export function backendNow(): Backend {
+  return api;
+}
 
 // One piece of code waiting to run. `batch` groups the statements of one
 // Run File, so an error can cancel the rest of that batch and nothing else.
@@ -141,7 +148,7 @@ export async function init() {
   // person has chosen to show them under each line. Any other saved layout
   // value is read as the canvas.
   if (settings.outputLayout !== "inline" || !settings.layoutChosen) settings.outputLayout = "canvas";
-  setState({ info, settings, installs, loaded: true });
+  setState((state) => ({ info, settings, installs, loaded: true, ui: { ...state.ui, sidebar: settings.showSidebar, inspector: settings.showCanvas } }));
   applyTheme(settings);
   watchSystemAppearance(() => {
     applyTheme(getState().settings);
@@ -202,6 +209,9 @@ export async function init() {
   // An R for untitled work starts as the app opens, so R is ready before
   // the first line runs even when nothing has been opened yet.
   if (sessionOf(SCRATCH).r.status === "none") startR(SCRATCH);
+  // Updates are looked for a little after opening, once R has had time to
+  // start, since R is what knows which packages are behind.
+  setTimeout(checkForUpdatesNow, 15_000);
 }
 
 // Quick help for functions from packages, kept once read, since a
@@ -399,7 +409,12 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
  */
 export function updateSettings(patch: Partial<Settings>) {
   const settings = { ...getState().settings, ...patch };
-  setState({ settings });
+  setState((state) => ({
+    settings,
+    // The sidebar and the canvas are shown from the interface's own state,
+    // which follows these two settings wherever they change.
+    ui: { ...state.ui, sidebar: patch.showSidebar ?? state.ui.sidebar, inspector: patch.showCanvas ?? state.ui.inspector },
+  }));
   applyTheme(settings);
   if (patch.outputLayout) editor.setInlineVisible(patch.outputLayout === "inline");
   if (EDITOR_KEYS.some((key) => key in patch)) editor.setPreferences(editorPrefs(settings));
@@ -426,15 +441,18 @@ export const SETTINGS_SECTIONS: Record<string, (keyof Settings)[]> = {
   reports: ["pdfEngine", "latexDir", "renderOnSave"],
   accessibility: ["palette", "reduceMotion"],
   r: ["missingPackages", "undoRuns", "showPackageLog"],
+  updates: ["updateChecks"],
   menus: ["layer"],
+  // The parts of the window and their sizes.
+  layout: ["showSidebar", "showCanvas", "showPrompt", "showTimeline", "consoleInputHeight", "inspectorWidth", "paneSplit", "timelineHeight"],
 };
 
 /** Puts one section's settings back to their defaults, or every setting
- * when no section is named, after asking. Recent files, the R chosen, the
- * assistant, and the sizes of the panes are kept, since they are the
- * person's work and setup rather than preferences. */
+ * when no section is named, after asking. Recent files, the R chosen, and
+ * the assistant are kept, since they are the person's work and setup
+ * rather than preferences. */
 export async function resetSettings(section: string | null) {
-  const keys = section ? SETTINGS_SECTIONS[section] : [...Object.values(SETTINGS_SECTIONS).flat(), "consoleInputHeight", "inspectorWidth", "paneSplit"];
+  const keys = section ? SETTINGS_SECTIONS[section] : Object.values(SETTINGS_SECTIONS).flat();
   const sure = await api.confirm(
     section ? "Put the settings in this section back to how they were when the app was new?" : "Put every setting back to how it was when the app was new? Your files, recent lists, the R you chose, and the assistant stay as they are.",
     section ? "Reset section" : "Reset all settings",
@@ -503,10 +521,11 @@ export function toggleLive() {
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Shows a short message at the bottom of the window. */
-export function notify(text: string, tone: "info" | "error" = "info") {
-  setState({ notice: { text, tone } });
+export function notify(text: string, tone: "info" | "error" = "info", action?: { label: string; run: () => void }) {
+  setState({ notice: { text, tone, action } });
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => setState({ notice: null }), tone === "error" ? 9000 : 4500);
+  // A notice with a button stays longer, so there is time to reach it.
+  noticeTimer = setTimeout(() => setState({ notice: null }), tone === "error" || action ? 9000 : 4500);
 }
 
 /** Tells screen readers about a run result without moving focus. */
@@ -527,8 +546,32 @@ export function togglePalette(query = "") {
 /** Shows or hides the inspector or the console history. The editor size
  * changes, so CodeMirror measures again once the layout settles. */
 export function togglePane(pane: "inspector" | "sidebar") {
-  setState((state) => ({ ui: { ...state.ui, [pane]: !state.ui[pane] } }));
+  const shown = !getState().ui[pane];
+  // Remembered, so the window opens next time as it was left.
+  updateSettings(pane === "inspector" ? { showCanvas: shown } : { showSidebar: shown });
   setTimeout(editor.requestMeasure, 50);
+}
+
+/** Shows or hides the R prompt under the script, or the strip of earlier
+ * results under the stage. */
+export function togglePart(part: "showPrompt" | "showTimeline") {
+  updateSettings({ [part]: !getState().settings[part] });
+  setTimeout(editor.requestMeasure, 50);
+}
+
+/** Whether the window is laid out as it is on a first run. */
+export function isDefaultLayout(settings = getState().settings) {
+  return SETTINGS_SECTIONS.layout.every((key) => settings[key] === defaultSettings[key]);
+}
+
+/** Puts every part of the window back, at its first size. It asks no
+ * question, since nothing is lost and the old layout is one drag away. */
+export function resetLayout() {
+  const patch = Object.fromEntries(SETTINGS_SECTIONS.layout.map((key) => [key, defaultSettings[key]])) as Partial<Settings>;
+  updateSettings(patch);
+  setState((state) => ({ ui: { ...state.ui, focus: false } }));
+  setTimeout(editor.requestMeasure, 50);
+  announce("The layout is back to how it started.");
 }
 
 /**
@@ -732,7 +775,7 @@ async function enterProject(info: ProjectInfo) {
     ensureR(key);
     hideStartScreen();
   }
-  setState((state) => ({ ui: { ...state.ui, sidebar: true } }));
+  setState((state) => ({ ui: { ...state.ui, sidebar: state.settings.showSidebar } }));
   setTimeout(editor.requestMeasure, 50);
 }
 
@@ -2592,13 +2635,11 @@ export function installPackages(names: string[]) {
 // A source the person chose themselves is left alone.
 const CRAN_SETUP = `if (identical(unname(getOption("repos")["CRAN"]), "@CRAN@")) options(repos = c(CRAN = "https://cloud.r-project.org"))`;
 
-/** Lists the installed packages with a newer version available, as a
- * small table on the stage, or says that every one is up to date. */
+/** Shows which packages have newer versions on the Updates page, where
+ * everything that can be updated is listed together. */
 export function checkPackageUpdates() {
-  showPanel("canvas");
-  runInConsole(
-    `${CRAN_SETUP}\nlocal({\n  available <- suppressWarnings(tryCatch(available.packages(), error = function(e) NULL))\n  if (is.null(available) || nrow(available) == 0) return(cat("CRAN could not be reached to check for updates. Check the internet connection and try again.\\n"))\n  old <- old.packages(available = available)\n  if (is.null(old)) cat("Every installed package is up to date.\\n") else {\n    cat(nrow(old), "packages have newer versions. Update them with Packages, Update All.\\n")\n    print(data.frame(Installed = old[, "Installed"], Available = old[, "ReposVer"]), right = FALSE)\n  }\n})`,
-  );
+  openUpdates();
+  void checkForUpdates();
 }
 
 /** Updates every installed package with a newer version, after asking,
@@ -2665,6 +2706,7 @@ export function openUrl(kind: "releases" | "issues" | "cran" | "ollama" | "posit
 export function runCommand(id: string) {
   const actions: Record<string, () => unknown> = {
     "app.settings": () => openDialog("settings"),
+    "app.updates": () => (openUpdates(), checkForUpdates()),
     "file.new": newFile,
     "project.new": () => openNewProject("analysis"),
     "file.newShinyApp": () => openNewProject("shiny"),
@@ -2686,6 +2728,9 @@ export function runCommand(id: string) {
     "view.style.plain": () => updateSettings({ resultStyle: "plain" }),
     "view.live": toggleLive,
     "view.inspector": () => togglePane("inspector"),
+    "view.prompt": () => togglePart("showPrompt"),
+    "view.timeline": () => togglePart("showTimeline"),
+    "view.resetLayout": resetLayout,
     "view.startScreen": showStartScreen,
     "view.focus": toggleFocus,
     "view.history": showConsoleHistory,

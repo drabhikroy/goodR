@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getState, useStore } from "./lib/store";
+import { getState, setState, useStore } from "./lib/store";
 import { init, runCommand } from "./lib/app";
 import { backend } from "./lib/backend";
 import { COMMANDS, matchesCombo } from "./lib/commands";
@@ -106,6 +106,11 @@ function Notice() {
   return (
     <div className={`notice tone-${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
       {notice.text}
+      {notice.action && (
+        <button type="button" className="button small notice-action" onClick={() => (setState({ notice: null }), notice.action!.run())}>
+          {notice.action.label}
+        </button>
+      )}
     </div>
   );
 }

@@ -102,5 +102,13 @@
         "mimeType": "text/x-quarto"
       }
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/drabhikroy/goodR/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

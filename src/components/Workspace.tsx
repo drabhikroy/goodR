@@ -9,8 +9,7 @@
 // else lives in the menu bar
 // and the command palette, so the window shows the work, not the tools.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chooseAndOpenProject, chunkWord, openRecentProject, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleFocus, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
+import { activateTab, baseName, chooseAndOpenProject, chunkWord, openRecentProject, closeTab, folderOf, newFile, openDialog, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleFocus, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -23,6 +22,7 @@ import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
 import { AppWindowIcon, HistoryIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon, UndoIcon } from "./Icons";
 import { Sidebar } from "./Sidebar";
+import { Popover, usePopover } from "./Popover";
 import { openFileHistory } from "../lib/fileHistory";
 
 export function Workspace() {
@@ -106,7 +106,7 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       <div className="title-bar-end">
         <LeaveFocus />
         <SearchField />
-        <RStatus />
+        <RAnnouncer />
         <PanelToggle />
       </div>
     </header>
@@ -192,49 +192,6 @@ function Tabs() {
   );
 }
 
-/** Closes a popover on Escape or a click outside it, returning focus to
- * the button that opened it. */
-function usePopover() {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      const outside = event instanceof MouseEvent && !box.current?.contains(event.target as Node);
-      const escape = event instanceof KeyboardEvent && event.key === "Escape";
-      if (outside || escape) {
-        setOpen(false);
-        if (escape) box.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      }
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-  return { open, setOpen, box };
-}
-
-/** Moves focus among a menu's items with the arrow keys, as native menus do. */
-function menuKeys(event: React.KeyboardEvent<HTMLElement>) {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  event.preventDefault();
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]")];
-  const index = items.indexOf(document.activeElement as HTMLElement);
-  const next = event.key === "ArrowDown" ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
-  items[next]?.focus();
-}
-
-function Popover({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
-  return (
-    <div role="menu" aria-label={label} className={`popover ${className}`} onKeyDown={menuKeys}>
-      {children}
-    </div>
-  );
-}
-
 /**
  * What is open, by project, as a menu to switch between them: each
  * project, script on its own, or untitled work with a tab open, whether
@@ -243,6 +200,7 @@ function Popover({ label, children, className = "" }: { label: string; children:
  */
 function ProjectSwitcher() {
   const active = useStore((state) => state.activeSession);
+  const status = useStore((state) => state.r.status);
   const sessions = useStore((state) => state.sessions);
   const tabs = useStore((state) => state.tabs);
   const recent = useStore((state) => state.settings.recentProjects);
@@ -257,6 +215,7 @@ function ProjectSwitcher() {
   return (
     <div className="popover-anchor project-switcher" ref={box}>
       <button type="button" className="project-switch" aria-haspopup="menu" aria-expanded={open} title="Switch to another open project or script" onClick={() => setOpen(!open)}>
+        {status !== "ready" && status !== "none" && <span className={`r-dot tone-${status === "busy" || status === "starting" ? "busy" : "danger"}`} title={R_WORDS[status]} aria-hidden="true" />}
         <span className="truncate">{sessionLabel(active)}</span>
         {openKeys.length > 1 && <span className="project-count">{openKeys.length}</span>}
         <ChevronIcon size={12} open />
@@ -295,57 +254,26 @@ function ProjectSwitcher() {
   );
 }
 
-/**
- * R's state in a few words, as a button that opens the working folder and
- * Restart R. Which R this is shows in the project menu beside it.
- */
-function RStatus() {
-  const r = useStore((state) => state.r);
-  const active = useStore((state) => state.activeSession);
-  const { open, setOpen, box } = usePopover();
-  const words: Record<string, string> = {
-    none: "R not started",
-    starting: "Starting R",
-    ready: `R ${r.version}`,
-    busy: "Running",
-    stopped: "R stopped",
-    failed: "R could not start",
-    missing: "R not installed",
-  };
-  const tone = r.status === "ready" ? "ok" : r.status === "busy" || r.status === "starting" ? "busy" : r.status === "none" ? "idle" : "danger";
+// R's state in words, for screen readers only. What a sighted person
+// needs is already on screen: Run turns into Stop while R works, a bar says
+// what is running, and a banner over the script says when R has stopped or
+// could not start, with the way to start it again.
+const R_WORDS: Record<string, string> = {
+  none: "R not started",
+  starting: "Starting R",
+  ready: "R is ready",
+  busy: "R is running",
+  stopped: "R stopped",
+  failed: "R could not start",
+  missing: "R is not installed",
+};
+
+function RAnnouncer() {
+  const status = useStore((state) => state.r.status);
   return (
-    <div className="popover-anchor r-status-group" ref={box}>
-      <button type="button" className={`r-status tone-${tone}`} aria-haspopup="menu" aria-expanded={open} aria-describedby="session-name" onClick={() => setOpen(!open)}>
-        <span className="r-dot" aria-hidden="true" />
-        {words[r.status]}
-      </button>
-      <span className="visually-hidden" id="session-name">
-        for {sessionName(active)}
-      </span>
-      {/* Changes in R's state are announced from outside the button, since
-          a live region inside it would hide the button's own name. */}
-      <span className="visually-hidden" role="status">
-        {words[r.status]}
-      </span>
-      {open && (
-        <Popover label="R" className="r-popover">
-          <p className="popover-note">
-            This tab runs in the R for <strong>{sessionName(active)}</strong>. Each project gets its own copy of R, and so does each script that is not in a project.
-          </p>
-          {r.workingDir && (
-            <p className="popover-note">
-              Working folder
-              <br />
-              <code>{shortPath(r.workingDir)}</code>
-            </p>
-          )}
-          <button type="button" role="menuitem" autoFocus onClick={() => (setOpen(false), restartR())}>
-            Restart R
-          </button>
-          <p className="popover-note muted">The version of R is chosen in Settings, under R and packages.</p>
-        </Popover>
-      )}
-    </div>
+    <span className="visually-hidden" role="status">
+      {R_WORDS[status]}
+    </span>
   );
 }
 

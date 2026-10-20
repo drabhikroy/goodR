@@ -36,13 +36,15 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   and putting the cursor on a line brings back what that line made, so
   the stage follows your reading of the script. It names the line, and
   pointing at it lights the line up
-- **A timeline of everything, and pins to compare.** Under the stage, a
-  timeline holds every output of the session as a small preview, oldest
-  on the left, grouped under the sections of your script, one press or
-  arrow key each. Pressing one puts the script's cursor on the line that
+- **Earlier results, and pins to compare.** Under the stage, a strip
+  holds every output of the session as a small card, under the name of
+  the section of the script it came from, one press or arrow key each.
+  Drag its top edge to make it taller and the cards wrap into more rows.
+  A menu at its top right saves them as a report, clears them, or hides
+  the strip. Pressing one puts the script's cursor on the line that
   made it, and clicking a line brings its output to the stage, with a bar
   down the line's edge while it is there. Past a handful of outputs,
-  filters narrow the timeline to plots, printed results, or problems.
+  filters narrow the strip to plots, printed results, or problems.
   Pin an output to keep it on
   the stage above the current one, to compare two plots, or a plot and
   the table behind it. Full size shows a plot over the window, and Export
@@ -85,7 +87,8 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   tint for a more traditional page
 - **Actions beside the document.** The title bar holds Home, the project
   or script on show with a menu to switch, the open tabs, and at the
-  right, a search for commands and R help and R's status. A bar across the
+  right, a search for commands and R help. A dot beside the project's
+  name shows while R is busy or has stopped. A bar across the
   top of the document holds
   what acts on it: where it is, the section the cursor is in, where
   results go, Render for reports, Run app for Shiny apps, and Run. Every
@@ -323,8 +326,9 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   that does it goes into your script and runs. Rows load a hundred at a
   time, so large data stays quick
 - **Packages and history.** The Packages sheet lists what is installed and
-  attaches a package with a checkbox. Check for updates lists the
-  packages with newer versions on CRAN, and Update all updates them. While
+  attaches a package with a checkbox. Check for updates opens the Updates
+  page, which lists the packages with newer versions on CRAN, and Update
+  all updates them. While
   packages install or update, the result lists each by name with a
   progress bar and says which did not install, with R's own log one press
   away or, by a setting, always on show. The History sheet lists what was
@@ -351,6 +355,17 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   palette finds any command by name
 - **Reset.** Each Settings pane can be put back to how it started, or all
   settings at once. Both ask first and leave your files alone
+- **A layout you choose, and one press back.** Layout, in Settings, draws
+  the window small. Press a part, the project sidebar, the R prompt, the
+  canvas, or the earlier results, to hide or show it; the View menu has
+  the same switches. Go back to the standard layout shows every part at
+  its first size in one press
+- **Updates in one place.** The Updates page in Settings, or Check for
+  Updates in the app menu, lists this app, R, packages, Ollama, and the
+  assistant's models, each with its version and the newest. It looks
+  once a day by itself, or only when asked. The app downloads its own
+  update, checks its signature, and installs it, then restarts when you
+  say. R and Ollama open their download pages
 - **Every R on the machine.** The app looks in the standard install folders
   for every R version, lists the newest first, and lets you switch
 
@@ -543,12 +558,12 @@ script runs in the session of the tab in front, or, with nothing open, in
 an R kept for untitled work. Drag the left edge of the canvas, or focus it
 and press the left and right arrow keys, to change its width.
 
-The R button in the title bar says whether R is ready or busy and shows
-its working folder. It holds Restart R, which restarts that session only.
+Restart R, in the Run menu, restarts the R of the script in front only.
 The menu at the top left switches between open projects and scripts.
 Choose R Version, in Settings under R and packages or the Run menu,
-restarts every session with the new R. Settings is grouped into Appearance, Code text,
-Editor, Results, Accessibility, R and packages, and Menus. Every change
+restarts every session with the new R. Settings is grouped into
+Appearance, Layout, Code text, Editor, Results, Reports, Accessibility,
+R and packages, Updates, and Menus. Every change
 applies at once, so there is nothing to save. Typing three characters of a name, or pressing
 Tab, shows completions from R; Tab or Return takes the highlighted one.
 
@@ -896,6 +911,23 @@ integration tests against the signed ark, notarizes and staples the disk
 image, and attaches it to a draft release. The certificate and Apple
 credentials are repository secrets: `CSC_LINK`, `CSC_KEY_PASSWORD`,
 `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`.
+
+Installed copies update themselves through Tauri's updater, which checks
+each download against a public key built into the app. To turn this on,
+make a key pair once and keep the private half safe:
+
+```bash
+npx tauri signer generate -w ~/.tauri/goodr.key
+```
+
+Add the private key, and its password if it has one, as the repository
+secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and the public key, the text in
+`~/.tauri/goodr.key.pub`, as the repository variable
+`GOODR_UPDATER_PUBKEY`. A release built with them carries
+`Good-For.app.tar.gz` and `latest.json`, which installed copies read once
+the release is published. A build without them still works, and its
+Updates page links to the release page instead.
 
 To confirm an installed copy is signed and notarized:
 

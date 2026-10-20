@@ -10,12 +10,24 @@ import type { GuideTarget } from "./guide";
 import type { ShinyFinding } from "./shinyCheck";
 import type { ShinyGraph } from "./shinyGraph";
 import type { Frame } from "./shinyTrace";
-import type { LatexStatus, RunProfile, StatsReport } from "./types";
+import type { LatestVersions, LatexStatus, OutdatedPackages, RunProfile, StatsReport } from "./types";
 import type { Difference } from "./resultDiff";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
  * after running, failed to start, or not installed at all. */
+/** What the last look for updates found, and any update under way. */
+export type UpdateState = {
+  checking: boolean;
+  latest: LatestVersions | null;
+  packages: OutdatedPackages | null;
+  /** The app update's download, in bytes, while it runs. */
+  download: { done: number; total: number | null } | null;
+  /** The version just installed, waiting for a restart. */
+  installed: string | null;
+  updatingModels: boolean;
+};
+
 export type RStatus = "none" | "starting" | "ready" | "busy" | "stopped" | "failed" | "missing";
 
 /** A session's R: its state, version, and folder, and, while it runs, what
@@ -286,6 +298,8 @@ export type State = {
     focus: boolean;
     /** Whether the guided first project's card is showing. */
     guide: boolean;
+    /** The pane Settings opens on, when something asks for one. */
+    settingsPane: string | null;
   };
   /** The help page on show, with the pages before and after it. */
   help: { page: HelpView | null; back: HelpRef[]; forward: HelpRef[]; query: string; loading: boolean; missing: string };
@@ -293,7 +307,9 @@ export type State = {
   importFile: string | null;
   /** Installed packages, read when the Packages pane is shown. */
   packages: PackageInfo[] | null;
-  notice: { text: string; tone: "info" | "error" } | null;
+  notice: { text: string; tone: "info" | "error"; action?: { label: string; run: () => void } } | null;
+  /** What the last look for updates found, and any update under way. */
+  updates: UpdateState;
   /** Check it runs from scratch, for one file: under way, or what it found. */
   freshCheck: FreshCheck | null;
   /** Exercises done and attempts made, by student's copy. */
@@ -340,6 +356,11 @@ export const defaultSettings: Settings = {
   sessionProject: "",
   consoleHeight: 230,
   consoleInputHeight: 96,
+  timelineHeight: 184,
+  showSidebar: true,
+  showCanvas: true,
+  showPrompt: true,
+  showTimeline: true,
   inspectorWidth: 520,
   paneSplit: 45,
   appearance: "system",
@@ -368,6 +389,8 @@ export const defaultSettings: Settings = {
   runDefaults: {},
   undoRuns: true,
   showPackageLog: false,
+  updateChecks: "auto",
+  lastUpdateCheck: 0,
   autosave: false,
   renderOnSave: true,
   pdfEngine: "auto",
@@ -404,11 +427,12 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false, focus: false, guide: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false, focus: false, guide: false, settingsPane: null },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,
   notice: null,
+  updates: { checking: false, latest: null, packages: null, download: null, installed: null, updatingModels: false },
   freshCheck: null,
   exerciseProgress: {},
   announce: "",

@@ -8,7 +8,7 @@ function feed(page: Page) {
 
 /** The timeline of every output under the stage. */
 function timeline(page: Page) {
-  return page.getByRole("listbox", { name: "Outputs" });
+  return page.getByRole("listbox", { name: "Earlier results" });
 }
 
 /** Chooses where results appear from the Results menu. */
@@ -928,10 +928,20 @@ test("the R prompt sits under the script", async ({ page }) => {
   expect(prompt!.y).toBeGreaterThan(script!.y + script!.height - 1);
 });
 
-test("package updates are checked and applied at the prompt", async ({ page }) => {
+test("everything that can be updated is listed on one page, and the app updates in place", async ({ page }) => {
   await openExample(page);
+  // The Packages sheet's check opens the same page as Check for updates.
   await page.getByRole("button", { name: "Packages", exact: true }).click();
   await page.getByRole("button", { name: "Check for updates" }).click();
-  await expect(page.getByRole("button", { name: "Packages", exact: true })).toHaveAttribute("aria-pressed", "false");
-  expect(await appState<string[]>(page, "state.history")).toContainEqual(expect.stringContaining("old.packages(available = available)"));
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await expect(dialog.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Updates", exact: true })).toHaveAttribute("aria-current", "page");
+  const list = dialog.locator(".update-list");
+  await expect(list).toContainText("2 with newer versions");
+  await expect(list).toContainText("ggplot2 3.5.0 to 3.5.2");
+  await expect(list.getByRole("button", { name: "Get R 4.5.2" })).toBeVisible();
+  await list.getByRole("button", { name: "Update to 0.3.0" }).click();
+  await expect(list.getByRole("button", { name: "Restart to finish" })).toBeVisible();
+  // Choosing to look only when asked is remembered.
+  await dialog.getByRole("radio", { name: "Only when I ask" }).check();
+  expect(await appState<string>(page, "state.settings.updateChecks")).toBe("manual");
 });

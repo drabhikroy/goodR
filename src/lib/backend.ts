@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, Brief, FileVersion, Reprex, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, Brief, FileVersion, LatestVersions, OutdatedPackages, Reprex, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -45,6 +45,15 @@ export interface Backend {
   openExamples(): Promise<ProjectInfo>;
   readText(path: string): Promise<string>;
   writeText(path: string, contents: string): Promise<void>;
+  /** The newest versions of the app, R, and Ollama. */
+  latestVersions(): Promise<LatestVersions>;
+  /** Installs the newest version of the app, returning it, or null when
+   * there is nothing newer. Progress arrives through onUpdateProgress. */
+  installAppUpdate(): Promise<string | null>;
+  onUpdateProgress(listener: (progress: { done: number; total: number | null }) => void): Promise<() => void>;
+  restartApp(): Promise<void>;
+  /** Installed packages with newer versions on CRAN. */
+  outdated(session: string): Promise<OutdatedPackages>;
   /** The saved versions of a file, newest first. */
   fileHistory(path: string): Promise<FileVersion[]>;
   /** The text of one saved version of a file. */
@@ -213,6 +222,11 @@ async function tauriBackend(): Promise<Backend> {
     readText: (path) => invoke("read_text", { path }),
     writeText: (path, contents) => invoke("write_text", { path, contents }),
     fileHistory: (path) => invoke("file_history", { path }),
+    latestVersions: () => invoke("latest_versions"),
+    installAppUpdate: () => invoke("install_app_update"),
+    onUpdateProgress: (listener) => listen<{ done: number; total: number | null }>("update-progress", (message) => listener(message.payload)),
+    restartApp: () => invoke("restart_app"),
+    outdated: (session) => invoke("r_outdated", { session }),
     fileVersion: (path, id) => invoke("file_version", { path, id }),
     savePlot: (data, suggested) => invoke("save_plot", { data, suggested }),
     exportPlot: (session, options, suggested) => invoke("export_plot", { ...options, session, suggested }),

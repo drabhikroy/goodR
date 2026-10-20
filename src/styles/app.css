@@ -41,6 +41,11 @@ select {
   color: inherit;
 }
 
+/* Hidden means hidden, whatever display a component's own rule gives it. */
+[hidden] {
+  display: none !important;
+}
+
 code,
 kbd,
 pre,
@@ -380,9 +385,10 @@ kbd.on-accent {
   color: var(--text-muted);
 }
 
-/* The dot that says how R is doing, here and in the title bar. Its state
-   is always said in words beside it too, and a stopped R turns the dot
-   into a diamond, so shape carries the meaning as well. */
+/* The dot that says how R is doing. Beside the project name it shows only
+   while R is busy or has stopped, with the state in its title and said to
+   screen readers, and a stopped R turns the dot into a diamond, so shape
+   carries the meaning as well as color. */
 .r-dot {
   width: 0.55rem;
   height: 0.55rem;
@@ -395,12 +401,14 @@ kbd.on-accent {
   background: var(--ok);
 }
 
-.tone-busy .r-dot {
+.tone-busy .r-dot,
+.r-dot.tone-busy {
   background: var(--signal);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
-.tone-danger .r-dot {
+.tone-danger .r-dot,
+.r-dot.tone-danger {
   background: var(--danger);
   border-radius: 1px;
   transform: rotate(45deg);
@@ -851,24 +859,6 @@ kbd.on-accent {
 .title-bar-spacer {
   flex: 1;
   align-self: stretch;
-}
-
-.r-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: var(--target);
-  padding: 0 0.75rem;
-  border: none;
-  border-radius: 0.55rem;
-  background: transparent;
-  font-size: 0.92rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.r-status:hover {
-  background: var(--hover);
 }
 
 .badge {
@@ -2116,7 +2106,7 @@ body.is-resizing-columns * {
   right: 0.45rem;
   width: 0.55rem;
   height: 0.55rem;
-  border-radius: 999px;
+  border-radius: 0.5rem;
 }
 
 .view-sign.tone-busy {
@@ -2291,19 +2281,45 @@ body.is-resizing-columns * {
 
 /* The timeline: every output as a small preview, oldest on the left. */
 .timeline {
+  position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.35rem 0.6rem 0.45rem 0.8rem;
+  gap: 0.25rem;
+  min-height: 0;
+  padding: 0.25rem 0.6rem 0.45rem 0.8rem;
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
 
-.timeline-row {
+/* The drag edge sits on the strip's top border. */
+.timeline-edge {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+}
+
+.timeline-head {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+.timeline-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.timeline-menu {
+  margin-left: auto;
+}
+
+.timeline-popover {
+  top: auto;
+  bottom: calc(100% + 0.35rem);
 }
 
 /* Filters for a long timeline, as small toggles with their counts. */
@@ -2320,7 +2336,7 @@ body.is-resizing-columns * {
   min-height: var(--target);
   padding: 0 0.65rem;
   border: none;
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: transparent;
   color: var(--text-muted);
   font-size: 0.84rem;
@@ -2348,27 +2364,26 @@ body.is-resizing-columns * {
   font-size: 0.76rem;
 }
 
-.timeline-filters .timeline-clear {
-  margin-left: auto;
-}
-
-/* A section's name before its first output, set vertically so it takes
-   little room in the row. */
+/* A section's name heads the results that came from it, on a line of its
+   own, so a section's results read as a group however the cards wrap. */
 .timeline-section {
-  flex: none;
-  align-self: stretch;
-  max-height: 5rem;
-  padding: 0.2rem 0.1rem;
-  /* The turn below flips the edge, so this border shows on the left. */
-  border-right: 2px solid var(--border-strong);
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 0.7rem;
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-muted);
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.timeline-section::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
 }
 
 .timeline-none {
@@ -2387,13 +2402,17 @@ body.is-resizing-columns * {
   cursor: pointer;
 }
 
+/* Cards wrap into rows, so a taller strip shows more of them at once, and
+   scroll when there are more than fit. */
 .timeline-list {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   display: flex;
-  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.45rem;
   padding: 0.2rem 0.15rem;
-  overflow-x: auto;
+  overflow-y: auto;
 }
 
 .timeline-item {
@@ -2469,18 +2488,6 @@ body.is-resizing-columns * {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.timeline-clear {
-  flex: none;
-}
-
-.timeline-actions {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1rem;
 }
 
 /* A command typed at the prompt, and what it printed. */
@@ -4013,7 +4020,7 @@ legend {
 .tag {
   margin-left: 0.4rem;
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  border-radius: 0.4rem;
   background: var(--accent-soft);
   color: var(--text);
   font-size: 0.86rem;
@@ -4267,7 +4274,7 @@ legend {
   min-height: var(--target);
   padding: 0 0.65rem;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -4967,23 +4974,6 @@ legend {
 
 /* The name of the session on show sits beside R's status, so it is always
    clear whose R the next line runs in. */
-.r-status-group {
-  display: inline-flex;
-  align-items: center;
-  padding-right: 0.15rem;
-  border-radius: 999px;
-  background: var(--panel);
-  box-shadow: 0 0 0 1px var(--panel-edge);
-}
-
-.r-status-group .r-status {
-  border-radius: 999px;
-}
-
-.r-status-group {
-  padding-right: 0;
-}
-
 /* The project menu: the name of what is on show, how many are open when
    there are several, and a chevron, read as one control. */
 .project-switch {
@@ -5007,7 +4997,7 @@ legend {
 .project-count {
   min-width: 1.3rem;
   padding: 0 0.35rem;
-  border-radius: 999px;
+  border-radius: 0.4rem;
   background: var(--accent-soft);
   font-size: 0.78rem;
   text-align: center;
@@ -5124,7 +5114,7 @@ legend {
 
 .share-data {
   padding: 0 0.45rem;
-  border-radius: 999px;
+  border-radius: 0.4rem;
   background: var(--signal-soft);
   box-shadow: inset 0 0 0 1px var(--signal);
   color: var(--text);
@@ -5339,7 +5329,7 @@ legend {
   margin-top: 2rem;
   padding: 0 1rem;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -5902,7 +5892,7 @@ legend {
   min-height: var(--target);
   padding: 0 0.8rem;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: var(--surface);
   color: var(--text);
   font-size: 0.88rem;
@@ -6076,7 +6066,7 @@ legend {
   min-height: var(--target);
   padding: 0 0.7rem;
   border: none;
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -7235,4 +7225,152 @@ legend {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
+}
+
+/* Layout in Settings: the window shown small, each part a switch in its
+   place, so what is hidden is seen as well as read. */
+.layout-map {
+  display: grid;
+  grid-template-columns: 1fr 2.4fr 2fr;
+  grid-template-rows: 6.5rem 3.2rem;
+  grid-template-areas:
+    "sidebar script canvas"
+    "sidebar prompt timeline";
+  gap: 0.4rem;
+  max-width: 34rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.75rem;
+  background: var(--sunken);
+}
+
+.layout-sidebar-part { grid-area: sidebar; }
+.layout-script-part { grid-area: script; }
+.layout-prompt-part { grid-area: prompt; }
+.layout-canvas-part { grid-area: canvas; }
+.layout-timeline-part { grid-area: timeline; }
+
+.layout-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.layout-tile.is-on {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.layout-tile.is-fixed {
+  border-style: solid;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: default;
+}
+
+.layout-tile-name {
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+.layout-tile-state {
+  font-size: 0.76rem;
+}
+
+.layout-notes {
+  margin: 0.75rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.notice-action {
+  flex: none;
+}
+
+/* Updates: one row for each thing that can be updated, what is installed
+   on the left and its one action on the right, lined up down the page. */
+.update-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.update-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+}
+
+.update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.6rem;
+  padding: 0.55rem 0.9rem;
+}
+
+.update-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.update-what {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.update-what .hint {
+  overflow-wrap: anywhere;
+}
+
+.update-action {
+  flex: none;
+}
+
+.update-action progress {
+  width: 9rem;
+}
+
+.update-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.update-note,
+.update-detail {
+  padding: 0.4rem 0.9rem 0.6rem;
+}
+
+.update-detail ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  columns: 2 12rem;
+  font-size: 0.88rem;
 }

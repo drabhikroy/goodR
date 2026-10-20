@@ -241,6 +241,9 @@ let bibFile = "";
 const MOCK_FUNCTIONS = ["mean", "median", "merge", "message", "summary", "subset", "sum", "lm", "library", "length", "read.csv", "plot", "print", "head", "aggregate", "confint"];
 const MOCK_ARGS: Record<string, string[]> = { mean: ["x", "trim", "na.rm"], lm: ["formula", "data", "subset", "weights"], "read.csv": ["file", "header", "sep", "na.strings"], head: ["x", "n"] };
 
+// Listeners for the app update's download progress.
+const updateListeners = new Set<(progress: { done: number; total: number | null }) => void>();
+
 // Saved versions of each file, newest first, for the history dialog.
 const VERSIONS: Record<string, { id: string; savedAt: number; text: string }[]> = {};
 
@@ -261,6 +264,11 @@ export function createMockBackend(): Backend {
     sessionProject: "",
     consoleHeight: 230,
     consoleInputHeight: 96,
+    timelineHeight: 184,
+    showSidebar: true,
+    showCanvas: true,
+    showPrompt: true,
+    showTimeline: true,
     inspectorWidth: 520,
     paneSplit: 45,
     appearance: "light",
@@ -291,6 +299,9 @@ export function createMockBackend(): Backend {
     runDefaults: {},
     undoRuns: true,
     showPackageLog: false,
+    updateChecks: "auto",
+    // Looked for just now, so the daily check stays quiet during tests.
+    lastUpdateCheck: Date.now(),
     autosave: false,
     renderOnSave: true,
     pdfEngine: "auto",
@@ -625,6 +636,25 @@ export function createMockBackend(): Backend {
       if (kept[0]?.text !== contents) kept.unshift({ id: String(Date.now() - 3_600_000 + kept.length), savedAt: Date.now() - 3_600_000 + kept.length, text: contents });
       FILES[path] = contents;
     },
+    // A newer app, R, and Ollama, and two packages behind, so the Updates
+    // page has something to show.
+    latestVersions: async () => {
+      await delay(80);
+      return { app: "0.3.0", appInPlace: true, appPage: "https://github.com/drabhikroy/goodR/releases/latest", r: "4.5.2", ollama: "0.41.0" };
+    },
+    installAppUpdate: async () => {
+      for (const done of [2_000_000, 6_000_000, 12_000_000]) {
+        await delay(60);
+        for (const listener of updateListeners) listener({ done, total: 12_000_000 });
+      }
+      return "0.3.0";
+    },
+    onUpdateProgress: async (listener) => {
+      updateListeners.add(listener);
+      return () => updateListeners.delete(listener);
+    },
+    restartApp: async () => {},
+    outdated: async () => ({ reached: true, packages: [{ name: "dplyr", installed: "1.1.3", available: "1.1.4" }, { name: "ggplot2", installed: "3.5.0", available: "3.5.2" }] }),
     fileHistory: async (path) => (VERSIONS[path] ?? []).map(({ id, savedAt }) => ({ id, savedAt })),
     fileVersion: async (path, id) => VERSIONS[path]?.find((version) => version.id === id)?.text ?? "",
     savePlot: async (_data, suggested) => `/Users/demo/Pictures/${suggested}`,

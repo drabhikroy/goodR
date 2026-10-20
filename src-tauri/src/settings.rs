@@ -29,6 +29,13 @@ pub struct Settings {
     pub console_height: u32,
     /// Height of the console's typing box in pixels.
     pub console_input_height: u32,
+    /// Height of the strip of earlier results under the stage, in pixels.
+    pub timeline_height: u32,
+    /// Which parts of the window are on show.
+    pub show_sidebar: bool,
+    pub show_canvas: bool,
+    pub show_prompt: bool,
+    pub show_timeline: bool,
     /// Width of the right column in pixels.
     pub inspector_width: u32,
     /// Share of the right column given to its top pane, in percent.
@@ -85,6 +92,11 @@ pub struct Settings {
     /// Whether package installs and updates show R's own log rather than
     /// progress by package. Off by default.
     pub show_package_log: bool,
+    /// "auto" looks for updates once a day at most, "manual" only when
+    /// asked.
+    pub update_checks: String,
+    /// When updates were last looked for, in milliseconds since 1970.
+    pub last_update_check: u64,
     /// Whether edited files are saved by themselves shortly after typing
     /// stops. Off by default, since it changes what Save means.
     pub autosave: bool,
@@ -154,6 +166,11 @@ impl Default for Settings {
             session_project: String::new(),
             console_height: 230,
             console_input_height: 96,
+            timeline_height: 184,
+            show_sidebar: true,
+            show_canvas: true,
+            show_prompt: true,
+            show_timeline: true,
             inspector_width: 520,
             pane_split: 45,
             appearance: "system".into(),
@@ -182,6 +199,8 @@ impl Default for Settings {
             run_defaults: BTreeMap::new(),
             undo_runs: true,
             show_package_log: false,
+            update_checks: "auto".into(),
+            last_update_check: 0,
             autosave: false,
             render_on_save: true,
             pdf_engine: "auto".into(),

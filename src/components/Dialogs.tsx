@@ -3,19 +3,20 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { resetSettings, openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
+import { isDefaultLayout, resetLayout, resetSettings, openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
 import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
 import { explainApp, exportApp, previewExport, revealExport, stopExport } from "../lib/shiny";
 import { COMMANDS, keyLabel, searchCommands, searchSnippets, visibleCommands } from "../lib/commands";
 import { SNIPPETS } from "../lib/snippets";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
-import { getState, useStore } from "../lib/store";
+import { getState, setState, useStore } from "../lib/store";
 import { FORMAT_NAMES, FORMAT_PACKAGE, firstLinesCode, formatOf, guessLayout, importCode, isValidName, objectName, pathForCode, previewCode, sheetsCode, type ImportOptions } from "../lib/importData";
 import type { Appearance, PdfEngine, CodeFont, DataPreview, LineSpacing, OutputLayout, PaletteName, PlotFormat, ProjectTemplate } from "../lib/types";
 import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { LatexPanel } from "./LatexPanel";
+import { UpdatesPane } from "./UpdatesPane";
 import { AskOnlineDialog, FileHistoryDialog, FixProblemsDialog, CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
 import { AppWindowIcon, ChartIcon, CheckIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, TriangleIcon, WarnIcon } from "./Icons";
 
@@ -103,7 +104,7 @@ export function Dialogs() {
   );
 }
 
-function Radio<T extends string>({ name, value, current, onChange, children }: { name: string; value: T; current: T; onChange: (value: T) => void; children: ReactNode }) {
+export function Radio<T extends string>({ name, value, current, onChange, children }: { name: string; value: T; current: T; onChange: (value: T) => void; children: ReactNode }) {
   return (
     <label className={`choice ${current === value ? "is-on" : ""}`}>
       <input type="radio" name={name} checked={current === value} onChange={() => onChange(value)} />
@@ -120,16 +121,18 @@ const PALETTES: { value: PaletteName; label: string; note: string }[] = [
   { value: "monochrome", label: "Monochrome", note: "Shapes and lightness only" },
 ];
 
-type Pane = "appearance" | "code" | "editor" | "results" | "reports" | "accessibility" | "r" | "menus";
+type Pane = "appearance" | "layout" | "code" | "editor" | "results" | "reports" | "accessibility" | "r" | "updates" | "menus";
 
 const PANES: { id: Pane; label: string }[] = [
   { id: "appearance", label: "Appearance" },
+  { id: "layout", label: "Layout" },
   { id: "code", label: "Code text" },
   { id: "editor", label: "Editor" },
   { id: "results", label: "Results" },
   { id: "reports", label: "Reports" },
   { id: "accessibility", label: "Accessibility" },
   { id: "r", label: "R and packages" },
+  { id: "updates", label: "Updates" },
   { id: "menus", label: "Menus" },
 ];
 
@@ -139,7 +142,13 @@ const PANES: { id: Pane; label: string }[] = [
  * change applies at once, so there is nothing to save.
  */
 function SettingsDialog() {
-  const [pane, setPane] = useState<Pane>("appearance");
+  // Opens on the pane something asked for, such as Check for Updates, and
+  // on Appearance otherwise.
+  const [pane, setPane] = useState<Pane>(() => {
+    const asked = getState().ui.settingsPane as Pane | null;
+    if (asked) setState((state) => ({ ui: { ...state.ui, settingsPane: null } }));
+    return asked && PANES.some((item) => item.id === asked) ? asked : "appearance";
+  });
   return (
     <Modal title="Settings" onClose={close} wide>
       <div className="settings-layout">
@@ -152,12 +161,14 @@ function SettingsDialog() {
         </nav>
         <div className="dialog-body settings">
           {pane === "appearance" && <AppearancePane />}
+          {pane === "layout" && <LayoutPane />}
           {pane === "code" && <CodePane />}
           {pane === "editor" && <EditorPrefsPane />}
           {pane === "results" && <ResultsPane />}
           {pane === "reports" && <ReportsPane />}
           {pane === "accessibility" && <AccessibilityPane />}
           {pane === "r" && <RPane />}
+          {pane === "updates" && <UpdatesPane />}
           {pane === "menus" && <MenusPane />}
         </div>
       </div>
@@ -172,6 +183,67 @@ function SettingsDialog() {
         </button>
       </div>
     </Modal>
+  );
+}
+
+type Part = "showSidebar" | "showPrompt" | "showCanvas" | "showTimeline";
+const PARTS: { key: Part; label: string; note: string }[] = [
+  { key: "showSidebar", label: "Project sidebar", note: "The scripts and data in a project, down the left" },
+  { key: "showPrompt", label: "R prompt", note: "The box under the script for quick commands" },
+  { key: "showCanvas", label: "Canvas", note: "Results, plots, and your objects, on the right" },
+  { key: "showTimeline", label: "Earlier results", note: "The strip of past results under the canvas" },
+];
+
+/** A part of the window in the picture, as a switch: pressing it shows or
+ * hides that part, and its label says which it is and whether it is on. */
+function PartTile({ part, className }: { part: (typeof PARTS)[number]; className: string }) {
+  const on = useStore((state) => state.settings[part.key]);
+  return (
+    <button type="button" role="switch" aria-checked={on} className={`layout-tile ${className} ${on ? "is-on" : ""}`} onClick={() => updateSettings({ [part.key]: !on })}>
+      <span className="layout-tile-name">{part.label}</span>
+      <span className="layout-tile-state">{on ? "Shown" : "Hidden"}</span>
+    </button>
+  );
+}
+
+/** The window as a picture, each part a switch, with the way back to the
+ * standard layout under it. The script is always there, so it is shown
+ * but is not a switch. */
+function LayoutPane() {
+  const settings = useStore((state) => state.settings);
+  const standard = isDefaultLayout(settings);
+  return (
+    <>
+      <fieldset>
+        <legend>Parts of the window</legend>
+        <p className="hint">Press a part to hide it, and again to bring it back. Edges between parts can also be dragged to resize them.</p>
+        <div className="layout-map">
+          <PartTile part={PARTS[0]} className="layout-sidebar-part" />
+          <div className="layout-tile layout-script-part is-fixed" aria-hidden="true">
+            <span className="layout-tile-name">Script</span>
+          </div>
+          <PartTile part={PARTS[1]} className="layout-prompt-part" />
+          <PartTile part={PARTS[2]} className="layout-canvas-part" />
+          <PartTile part={PARTS[3]} className="layout-timeline-part" />
+        </div>
+        <ul className="layout-notes">
+          {PARTS.map((part) => (
+            <li key={part.key}>
+              <strong>{part.label}</strong>: {part.note}
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <fieldset>
+        <legend>Standard layout</legend>
+        <p className="hint">{standard ? "The window is laid out as it was when the app was new." : "Shows every part again, at the size it started at."}</p>
+        <div>
+          <button type="button" className="button" disabled={standard} onClick={resetLayout}>
+            Go back to the standard layout
+          </button>
+        </div>
+      </fieldset>
+    </>
   );
 }
 

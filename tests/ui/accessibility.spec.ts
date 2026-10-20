@@ -23,7 +23,7 @@ for (const appearance of ["Light", "Dark", "Paper"]) {
     await audit(page);
     await page.getByRole("button", { name: /^penguins/ }).first().click();
     await expect(page.getByRole("tab", { name: /analysis\.R/ })).toBeVisible();
-    await expect(page.locator(".r-status")).toHaveText("R 4.5.1");
+    await expect(page.getByRole("status").filter({ hasText: /^R is ready$/ })).toHaveCount(1);
     // Home, reached with work open, offers Continue working back to it.
     await page.getByRole("button", { name: "Show the start screen" }).click();
     await audit(page);
@@ -36,7 +36,20 @@ for (const appearance of ["Light", "Dark", "Paper"]) {
     await page.getByRole("button", { name: /^Results/ }).click();
     await audit(page);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "R 4.5.1" }).click();
+    await page.locator(".project-switch").click();
+    await audit(page);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "More for earlier results" }).click();
+    await audit(page);
+    await page.keyboard.press("Escape");
+    // The Layout and Updates pages of Settings pass too.
+    await page.keyboard.press("Control+,");
+    const sections = page.getByRole("navigation", { name: "Settings sections" });
+    await sections.getByRole("button", { name: "Layout", exact: true }).click();
+    await audit(page);
+    await sections.getByRole("button", { name: "Updates", exact: true }).click();
+    await page.getByRole("button", { name: "Look now" }).click();
+    await expect(page.locator(".update-list")).toContainText("2 with newer versions");
     await audit(page);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^penguins data frame/ }).click();

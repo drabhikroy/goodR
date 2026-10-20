@@ -100,8 +100,8 @@ function WindowMap() {
     <div className="window-map" role="group" aria-label="Show me in the app">
       <div className="map-bar">
         {part("home", "map-home", "Home")}
+        {part("session", "map-session", "Projects")}
         {part("search", "map-search", "Search")}
-        {part("session", "map-session", "R")}
       </div>
       <div className="map-body">
         <div className="map-left">
@@ -116,7 +116,7 @@ function WindowMap() {
         <div className="map-right">
           {part("objects", "map-objects", "Objects")}
           {part("stage", "map-stage", "Stage")}
-          {part("timeline", "map-timeline", "Timeline")}
+          {part("timeline", "map-timeline", "Earlier results")}
         </div>
       </div>
     </div>
@@ -300,9 +300,10 @@ const TOPICS: Topic[] = [
           arrives, and the stage tells you which line made it.
         </p>
         <p>
-          Below the stage, the timeline keeps every result from this session as a small preview, grouped by the sections of your script. Press one to bring it back, and your script jumps to the line that made
-          it. It works the other way too: click a line in your script and its result comes back. When there are lots of results, the filters above the timeline narrow them to plots, printed results, or
-          problems.
+          Below the stage, the strip of earlier results keeps every result from this session as a small card, under the name of the section of your script it came from. Press one to bring it back, and your
+          script jumps to the line that made it. It works the other way too: click a line in your script and its result comes back. Drag the strip&#8217;s top edge to make it taller, and the cards wrap
+          into more rows, so more are in view at once. When there are lots of results, the filters at its top narrow them to plots, printed results, or problems. The button with three dots saves them all as a
+          report, clears them, or hides the strip.
         </p>
         <p>Pin a result to keep it on the stage while you look at the next one, which is handy for comparing two plots. Full size shows a plot over the whole window, and Export saves it as a file.</p>
         <p>
@@ -358,8 +359,8 @@ const TOPICS: Topic[] = [
         </p>
         <p>
           The name beside Home, at the top left, is the project or script on show. Its menu lists everything open, with a number when there is more than one, and switches between them, bringing each
-          one&#8217;s objects and results along. It also opens recent projects. The R label at the top right says whether R is ready or busy, and its menu restarts R. The version of R is chosen in Settings,
-          under R and packages.
+          one&#8217;s objects and results along. It also opens recent projects. While R is busy or has stopped, a dot beside the name says so. Restart R is in the Run menu, and the version of
+          R is chosen in Settings, under R and packages.
         </p>
         <p>Home, at the left of the title bar, takes you back to the opening screen without closing anything. Continue working, or Escape, brings you right back.</p>
       </>
@@ -408,10 +409,10 @@ const TOPICS: Topic[] = [
       <>
         <p>
           Results stay on the canvas when you close the app, and come back next time beside the code that made them, marked From last time. The objects behind them are not in R until you run the code
-          again. Clear, under the timeline, forgets them, and Settings, under Results, turns keeping off.
+          again. Clear all results, in the menu with three dots above the earlier results, forgets them, and Settings, under Results, turns keeping off.
         </p>
         <p>
-          Save as report, under the timeline, turns the results on the canvas into a Quarto document, one chunk for each result, in the order you made them. Write what they mean between the chunks, then
+          Save as a report, in the same menu, turns the results on the canvas into a Quarto document, one chunk for each result, in the order you made them. Write what they mean between the chunks, then
           render it. The code runs again as it renders, so the report is made fresh from your data.
         </p>
         <p>
@@ -574,8 +575,8 @@ const TOPICS: Topic[] = [
           messages instead, and Settings, under R and packages, can show those every time.
         </p>
         <p>
-          Packages, on the canvas or in the Packages menu, lists what is installed. Check for updates tells you which packages have newer versions, and Update all brings them up to date, with the progress on the
-          stage. Restart R afterward so the new versions are the ones in use.
+          Packages, on the canvas or in the Packages menu, lists what is installed. Check for updates opens the Updates page in Settings, which lists the packages with newer versions, and Update all
+          brings them up to date, with the progress on the stage. Restart R afterward so the new versions are the ones in use.
         </p>
       </>
     ),
@@ -628,7 +629,7 @@ const TOPICS: Topic[] = [
     group: "Reference",
     label: "Settings and accessibility",
     summary: "Changing how the app looks and works.",
-    words: "theme dark light paper font size color blind contrast motion menus preferences autosave focus reset defaults typeface ligatures italic script comments essentials everything",
+    words: "theme dark light paper font size color blind contrast motion menus preferences autosave focus reset defaults typeface ligatures italic script comments essentials everything layout panes hide show update upgrade version",
     body: () => (
       <>
         <p>
@@ -650,6 +651,15 @@ const TOPICS: Topic[] = [
         <p>
           Menus can show the essentials, or everything. Everything adds a few commands for people who know what they want, such as Run to here, Restart R and run the file, and rendering straight to
           HTML, Word, or PDF. It changes nothing else, and the Menus pane lists exactly what it adds.
+        </p>
+        <p>
+          Layout shows the window as a small picture. Press a part, the project sidebar, the R prompt, the canvas, or the earlier results, to hide it, and again to bring it back. The same switches are in
+          the View menu. Go back to the standard layout, on the same page or in the View menu, shows every part again at the size it started at, in one press.
+        </p>
+        <p>
+          Updates lists everything that can be updated in one place: this app, R, your packages, Ollama, and the assistant&#8217;s models, each with its version, the newest one, and a button to update it.
+          It looks once a day by itself and says when there is something new, or only when you ask. This app updates itself and restarts into the new version when you are ready. R and Ollama open their
+          download pages, since they install with their own installers.
         </p>
         <p>Each pane has a button to put just that pane back to how it started, and Reset all settings puts everything back. Both ask first, and neither touches your files.</p>
       </>

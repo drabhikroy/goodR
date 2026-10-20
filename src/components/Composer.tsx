@@ -35,8 +35,11 @@ export function Composer() {
   const workingDir = useStore((state) => state.r.workingDir);
   const saved = useStore((state) => state.settings.consoleInputHeight);
   const height = Math.min(PROMPT_MAX, Math.max(PROMPT_MIN, saved));
+  // Hidden rather than removed, so what was being typed is still there
+  // when the prompt comes back.
+  const shown = useStore((state) => state.settings.showPrompt);
   return (
-    <div className="composer">
+    <div className="composer" hidden={!shown}>
       <Splitter className="composer-edge" label="R prompt height" axis="row" value={height} min={PROMPT_MIN} max={PROMPT_MAX} onChange={(value) => updateSettings({ consoleInputHeight: value })} />
       <div className="composer-box" style={{ height }}>
         <ConsoleInput prompt={pending?.prompt} password={pending?.password ?? false} />

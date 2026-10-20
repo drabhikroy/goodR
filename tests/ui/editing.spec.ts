@@ -50,7 +50,7 @@ test("Tidy code restyles the script as one edit, and asks before installing styl
   await page.keyboard.press("Control+Shift+a");
   await expect(page.locator(".notice")).toContainText("choose Tidy code again");
   expect(asked).toContain("styler, an R package that is not installed");
-  await expect(page.locator(".r-status")).toHaveText("R 4.5.1");
+  await expect(page.getByRole("status").filter({ hasText: /^R is ready$/ })).toHaveCount(1);
   await editor(page).click();
   await page.keyboard.press("Control+Shift+a");
   await expect(editor(page)).toContainText("x <- c(1, 2)");

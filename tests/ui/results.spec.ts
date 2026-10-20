@@ -32,7 +32,8 @@ test("the results on the canvas become a Quarto report, one chunk per result", a
   await runLine(page);
   await runLine(page);
   await expect(stage(page).getByRole("cell", { name: "Gentoo" })).toBeVisible();
-  await page.getByRole("button", { name: "Save as report" }).click();
+  await page.getByRole("button", { name: "More for earlier results" }).click();
+  await page.getByRole("menuitem", { name: "Save as a report" }).click();
   await expect(page.getByRole("tab", { name: /results\.qmd/ })).toBeVisible();
   const doc = page.locator(".editor-host .cm-content");
   await expect(doc).toContainText('title: "Results from penguins"');
@@ -73,7 +74,7 @@ test("a citation found by title goes into references.bib, the header, and the te
   await page.goto("/");
   await page.getByRole("button", { name: "Use this R" }).click();
   await page.getByRole("button", { name: /^penguins/ }).first().click();
-  await expect(page.locator(".r-status")).toHaveText("R 4.5.1");
+  await expect(page.getByRole("status").filter({ hasText: /^R is ready$/ })).toHaveCount(1);
   await page.getByRole("navigation", { name: "Project" }).getByRole("button", { name: /report\.qmd/ }).click();
   const doc = page.locator(".editor-host .cm-content");
   await doc.click();

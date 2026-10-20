@@ -318,6 +318,12 @@ export const HelpIcon = (props: IconProps) => (
   </Svg>
 );
 
+export const MoreIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2.4" />
+  </Svg>
+);
+
 export const HistoryIcon = (props: IconProps) => (
   <Svg {...props}>
     <path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.2h2.2M8 5v3.2l2 1.3" />

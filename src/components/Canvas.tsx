@@ -31,6 +31,7 @@ import {
   stop,
   undoLastRun,
   updateAllPackages,
+  togglePart,
   updateSettings,
   viewData,
   viewPlot,
@@ -45,7 +46,7 @@ import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
 import { firstWarningTitle } from "../lib/warnings";
 import { packageProgress } from "../lib/packages";
-import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, StopIcon, TableIcon, UndoIcon, ValueIcon } from "./Icons";
+import { AppWindowIcon, ArrowIcon, MoreIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, StopIcon, TableIcon, UndoIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
 import { HistoryList } from "./Composer";
@@ -53,6 +54,7 @@ import { DataViewer } from "./DataViewer";
 import { OutputCard, PlotFigure } from "./OutputCard";
 import { ReportPane } from "./ReportPane";
 import { Splitter } from "./Splitter";
+import { Popover, usePopover } from "./Popover";
 import { StreamText } from "./StreamText";
 
 type Sheet = { id: Exclude<Panel, "canvas">; name: string; Icon: typeof TableIcon };
@@ -301,6 +303,7 @@ function StageArea() {
   const outputs = useOutputs();
   const chosen = useStore((state) => state.ui.stage);
   const pin = useStore((state) => state.ui.stagePin);
+  const showTimeline = useStore((state) => state.settings.showTimeline);
   const active = useStore((state) => state.active);
   const cursorLine = useStore((state) => state.cursorLine);
   const blocks = useStore((state) => state.blocks);
@@ -359,7 +362,7 @@ function StageArea() {
             <StageArt />
             <p className="feed-empty-title">Your plots and results appear here</p>
             <p className="muted">
-              Run a line with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box under the script. Each plot, table, and printed result fills this space as it arrives, and every one stays in the timeline underneath.
+              Run a line with <kbd>{keyLabel("⌘↩")}</kbd>, or type R in the box under the script. Each plot, table, and printed result fills this space as it arrives, and every one stays in the strip of earlier results underneath.
             </p>
           </div>
         )}
@@ -371,7 +374,7 @@ function StageArea() {
           {note}
         </p>
       )}
-      <Timeline outputs={results} current={current ? keyOf(current) : null} pinned={pin} />
+      {showTimeline && <Timeline outputs={results} current={current ? keyOf(current) : null} pinned={pin} />}
     </>
   );
 }
@@ -559,6 +562,10 @@ const FILTERS: { id: Filter; name: string }[] = [
 // A long script makes many outputs, so past this many the timeline offers
 // filters. Below it they would only be clutter.
 const FILTER_FROM = 6;
+// The strip's height: one row of cards at least, and never so tall that
+// the result above it has no room.
+const TIMELINE_MIN = 150;
+const TIMELINE_MAX = 560;
 
 /**
  * Every output of the session as a small preview, oldest on the left,
@@ -572,6 +579,7 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
   const blocks = useStore((state) => state.blocks);
   const outline = useStore((state) => state.outline);
   const active = useStore((state) => state.active);
+  const timelineHeight = useStore((state) => state.settings.timelineHeight);
   const [filter, setFilter] = useState<Filter>("all");
   const counts = { all: outputs.length, plots: 0, printed: 0, problems: 0 } as Record<Filter, number>;
   for (const group of outputs) counts[kindOf(group, blocks)] += 1;
@@ -595,8 +603,8 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const index = shown.findIndex((group) => keyOf(group) === current);
     let next = index;
-    if (event.key === "ArrowRight") next = Math.min(shown.length - 1, index + 1);
-    else if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = Math.min(shown.length - 1, index + 1);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = Math.max(0, index - 1);
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = shown.length - 1;
     else return;
@@ -608,66 +616,85 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
   }
   let lastSection = "";
   return (
-    <div className="timeline">
-      {outputs.length > FILTER_FROM && (
-        <div className="timeline-filters" role="radiogroup" aria-label="Show in the timeline">
-          {FILTERS.map((item) => (
-            <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} className={`timeline-filter ${filter === item.id ? "is-on" : ""}`} disabled={item.id !== "all" && !counts[item.id]} onClick={() => setFilter(item.id)}>
-              {item.name} <span className="timeline-count">{counts[item.id]}</span>
-            </button>
-          ))}
-          <button type="button" className="button small quiet timeline-clear" onClick={saveResultsAsReport}>
-            Save as report
-          </button>
-          <button type="button" className="button small quiet" onClick={clearConsole}>
-            Clear
-          </button>
-        </div>
-      )}
-      <div className="timeline-row">
-        <div className="timeline-list" role="listbox" aria-label="Outputs" aria-orientation="horizontal" ref={list} onKeyDown={onKeyDown}>
-          {shown.map((group) => {
-            const key = keyOf(group);
-            const selected = key === current;
-            const section = sectionOf(group);
-            const divider = section !== lastSection;
-            lastSection = section;
-            return (
-              <Fragment key={key}>
-                {divider && (
-                  <span className="timeline-section" aria-hidden="true" title={section}>
-                    {section}
-                  </span>
-                )}
-                <div
-                  role="option"
-                  aria-selected={selected}
-                  aria-description={section}
-                  tabIndex={selected ? 0 : -1}
-                  className={`timeline-item ${selected ? "is-current" : ""} ${key === pinned ? "is-pinned" : ""}`}
-                  onClick={() => (showOnStage(key), revealSource(key, false))}
-                >
-                  <Thumb group={group} />
-                  <span className="timeline-label">
-                    <OutputLabel group={group} />
-                  </span>
-                </div>
-              </Fragment>
-            );
-          })}
-          {!shown.length && <span className="muted timeline-none">Nothing of this kind yet</span>}
-        </div>
-        {outputs.length <= FILTER_FROM && (
-          <div className="timeline-actions">
-            <button type="button" className="button small quiet" onClick={saveResultsAsReport}>
-              Save as report
-            </button>
-            <button type="button" className="button small quiet" onClick={clearConsole}>
-              Clear
-            </button>
+    <div className="timeline" style={{ height: timelineHeight }}>
+      <Splitter className="timeline-edge" label="Height of earlier results" axis="row" value={timelineHeight} min={TIMELINE_MIN} max={TIMELINE_MAX} onChange={(value) => updateSettings({ timelineHeight: value })} />
+      <div className="timeline-head">
+        <span className="timeline-title">
+          Earlier results <span className="timeline-count">{outputs.length}</span>
+        </span>
+        {outputs.length > FILTER_FROM && (
+          <div className="timeline-filters" role="radiogroup" aria-label="Show in the timeline">
+            {FILTERS.map((item) => (
+              <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} className={`timeline-filter ${filter === item.id ? "is-on" : ""}`} disabled={item.id !== "all" && !counts[item.id]} onClick={() => setFilter(item.id)}>
+                {item.name} <span className="timeline-count">{counts[item.id]}</span>
+              </button>
+            ))}
           </div>
         )}
+        <TimelineMenu />
       </div>
+      <div className="timeline-list" role="listbox" aria-label="Earlier results" ref={list} onKeyDown={onKeyDown}>
+        {shown.map((group) => {
+          const key = keyOf(group);
+          const selected = key === current;
+          const section = sectionOf(group);
+          const divider = section !== lastSection;
+          lastSection = section;
+          return (
+            <Fragment key={key}>
+              {divider && (
+                <span className="timeline-section" aria-hidden="true" title={section}>
+                  {section}
+                </span>
+              )}
+              <div
+                role="option"
+                aria-selected={selected}
+                aria-description={section}
+                tabIndex={selected ? 0 : -1}
+                className={`timeline-item ${selected ? "is-current" : ""} ${key === pinned ? "is-pinned" : ""}`}
+                onClick={() => (showOnStage(key), revealSource(key, false))}
+              >
+                <Thumb group={group} />
+                <span className="timeline-label">
+                  <OutputLabel group={group} />
+                </span>
+              </div>
+            </Fragment>
+          );
+        })}
+        {!shown.length && <span className="muted timeline-none">Nothing of this kind yet</span>}
+      </div>
+    </div>
+  );
+}
+
+/** What can be done with every earlier result at once, kept behind one
+ * small button so the cards have the room. */
+function TimelineMenu() {
+  const { open, setOpen, box } = usePopover();
+  const pick = (action: () => void) => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <div className="popover-anchor timeline-menu" ref={box}>
+      <button type="button" className="icon-button" aria-haspopup="menu" aria-expanded={open} aria-label="More for earlier results" title="Save as a report, or clear" onClick={() => setOpen(!open)}>
+        <MoreIcon size={16} />
+      </button>
+      {open && (
+        <Popover label="Earlier results" className="timeline-popover">
+          <button type="button" role="menuitem" autoFocus onClick={() => pick(saveResultsAsReport)}>
+            Save as a report
+          </button>
+          <button type="button" role="menuitem" onClick={() => pick(clearConsole)}>
+            Clear all results
+          </button>
+          <button type="button" role="menuitem" onClick={() => pick(() => togglePart("showTimeline"))}>
+            Hide this strip
+          </button>
+        </Popover>
+      )}
     </div>
   );
 }

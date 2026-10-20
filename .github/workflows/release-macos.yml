@@ -13,6 +13,15 @@
 #   APPLE_ID                      Apple ID email used for notarization
 #   APPLE_APP_SPECIFIC_PASSWORD   app specific password for that Apple ID
 #   APPLE_TEAM_ID                 ten character team identifier
+#   TAURI_SIGNING_PRIVATE_KEY     key that signs updates, from tauri signer generate
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD   its password, if it has one
+#
+# And one repository variable:
+#   GOODR_UPDATER_PUBKEY          the public half of that key, built into the
+#                                 app so it can check each update it installs
+#
+# Without the signing key the release still builds. The app it makes sends
+# people to the release page for updates instead of updating itself.
 name: Release macOS
 
 on:
@@ -28,6 +37,7 @@ jobs:
     runs-on: macos-14
     env:
       APP: target/universal-apple-darwin/release/bundle/macos/Good For.app
+      HAS_UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -68,7 +78,16 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOODR_UPDATER_PUBKEY: ${{ vars.GOODR_UPDATER_PUBKEY }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            unset GOODR_UPDATER_PUBKEY
+            npx tauri build --target universal-apple-darwin --bundles app,dmg
+          fi
 
       # ark loads libR from the R Foundation build, which is signed by a
       # different team. Without this entitlement on ark itself, R fails to
@@ -99,6 +118,19 @@ jobs:
           spctl --assess --type execute --verbose=4 "$APP"
           shasum -a 256 Good-For.dmg | tee Good-For.dmg.sha256
 
+      # The app as Tauri's updater fetches it, with its signature, and the
+      # small file that tells installed copies a new version is out. Both
+      # Mac chips use the one universal build.
+      - name: Prepare the in-app update
+        if: env.HAS_UPDATE_KEY == 'true'
+        run: |
+          bundle="target/universal-apple-darwin/release/bundle/macos"
+          cp "$bundle/Good For.app.tar.gz" Good-For.app.tar.gz
+          version="${GITHUB_REF_NAME#v}"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/Good-For.app.tar.gz"
+          jq -n --arg version "$version" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg url "$url" --rawfile signature "$bundle/Good For.app.tar.gz.sig" \
+            '{version: $version, pub_date: $date, platforms: {"darwin-aarch64": {signature: $signature, url: $url}, "darwin-x86_64": {signature: $signature, url: $url}}}' > latest.json
+
       - name: Keep the disk image as a workflow artifact
         uses: actions/upload-artifact@v6
         with:
@@ -114,8 +146,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          files="Good-For.dmg Good-For.dmg.sha256"
+          if [ -f latest.json ]; then files="$files Good-For.app.tar.gz latest.json"; fi
           if [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" Good-For.dmg Good-For.dmg.sha256 --draft --title "$GITHUB_REF_NAME" --notes-file "$notes"
+            gh release create "$GITHUB_REF_NAME" $files --draft --title "$GITHUB_REF_NAME" --notes-file "$notes"
           else
-            gh release create "$GITHUB_REF_NAME" Good-For.dmg Good-For.dmg.sha256 --draft --title "$GITHUB_REF_NAME" --notes ""
+            gh release create "$GITHUB_REF_NAME" $files --draft --title "$GITHUB_REF_NAME" --notes ""
           fi

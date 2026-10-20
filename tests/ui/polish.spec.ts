@@ -222,7 +222,7 @@ test("a plot's labels can be changed from the stage, in the code that drew it", 
   await expect(page.locator(".editor-host .cm-content")).toContainText('hist(penguins$body_mass, main = "Body mass", xlab = "Grams", col = "#');
   await expect(stage(page).locator(".plot-figure")).toBeVisible();
   // The old picture is replaced, not kept beside the new one.
-  await expect(page.getByRole("listbox", { name: "Outputs" }).getByRole("option")).toHaveCount(1);
+  await expect(page.getByRole("listbox", { name: "Earlier results" }).getByRole("option")).toHaveCount(1);
 });
 
 test("a Shiny app's App sheet maps how its parts connect, before and while it runs", async ({ page }) => {

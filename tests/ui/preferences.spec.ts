@@ -86,7 +86,7 @@ test("results go to the canvas by default, and a failing line is still marked in
   await expect(stage).toContainText("nosuchthing");
   await expect(stage).toContainText("R could not find");
   // The earlier result is in the timeline.
-  await page.getByRole("listbox", { name: "Outputs" }).getByRole("option").filter({ hasText: "Line 1" }).click();
+  await page.getByRole("listbox", { name: "Earlier results" }).getByRole("option").filter({ hasText: "Line 1" }).click();
   await expect(stage).toContainText("[1] 2");
   await expect(page.locator(".editor-host .output-card")).toHaveCount(0);
   await expect(page.locator(".editor-host .cm-cell-error, .editor-host .cm-problem")).not.toHaveCount(0);

@@ -44,6 +44,14 @@ export type Settings = {
   sessionProject: string;
   consoleHeight: number;
   consoleInputHeight: number;
+  /** Height of the strip of earlier results under the stage, in pixels. */
+  timelineHeight: number;
+  /** Which parts of the window are on show. Each can be hidden and shown
+   * again, and Reset layout shows them all. */
+  showSidebar: boolean;
+  showCanvas: boolean;
+  showPrompt: boolean;
+  showTimeline: boolean;
   inspectorWidth: number;
   paneSplit: number;
   appearance: Appearance;
@@ -85,6 +93,11 @@ export type Settings = {
   /** Whether package installs and updates show R's own log rather than
    * progress by package. */
   showPackageLog: boolean;
+  /** Whether updates are looked for by themselves, once a day at most, or
+   * only when asked. */
+  updateChecks: "auto" | "manual";
+  /** When updates were last looked for, in milliseconds since 1970. */
+  lastUpdateCheck: number;
   /** Whether edited files save by themselves after typing stops. */
   autosave: boolean;
   /** Whether a report rendered once renders again each time it is saved. */
@@ -203,6 +216,13 @@ export type StatsReport = { found: boolean; title?: string; sentence?: string; t
 /** Samples of data frames as dput() writes them, by name, with the R
  * version, the system, and the attached packages, for a forum question. */
 export type Reprex = { data: Record<string, string>; r: string; platform: string; packages: string[] };
+
+/** The newest versions of what can be updated, each empty when its source
+ * could not be reached. */
+export type LatestVersions = { app: string; appInPlace: boolean; appPage: string; r: string; ollama: string };
+
+/** Installed packages with a newer version on CRAN. */
+export type OutdatedPackages = { reached: boolean; packages: { name: string; installed: string; available: string }[] };
 
 /** One saved version of a file, by the time it was saved. */
 export type FileVersion = { id: string; savedAt: number };
