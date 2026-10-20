@@ -7,7 +7,7 @@
 # with `gh workflow run release-macos.yml`, in which case the disk image
 # is kept as a workflow artifact and no release is made.
 #
-# Repository secrets used, with the same names as the other portfolio apps:
+# Repository secrets used:
 #   CSC_LINK                      base64 of the exported .p12 certificate
 #   CSC_KEY_PASSWORD              password for that .p12
 #   APPLE_ID                      Apple ID email used for notarization

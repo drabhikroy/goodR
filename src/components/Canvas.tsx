@@ -1,14 +1,7 @@
-// The canvas: everything R makes, in one place beside the script. Results
-// from the script and from the prompt at its foot land in a single feed,
-// newest at the bottom, each with the line or command it came from. A plot
-// is a card at the canvas's full width, so it is seen the moment it is made
-// rather than waiting behind a tab, and every earlier plot is a scroll
-// away. The objects in R sit as a row of small cards along the top.
-//
-// Help, packages, past commands, the assistant, and a rendered report or a
-// running app slide over the canvas as sheets, opened from the buttons on
-// its top bar, and close back to it, so what R says stays in one place
-// rather than spread across a console and a column of tabs.
+// The canvas: object cards along the top, a stage showing one output at a
+// time, and the strip of earlier outputs under it. Help, packages, past
+// commands, the assistant, reports, and running apps open as sheets over
+// it from the buttons on its top bar.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {

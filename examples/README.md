@@ -25,8 +25,8 @@ file.
 | shiny-launches/app.R | A Shiny app exploring space launches by year and by who launched them |
 | shiny-mistakes/app.R | A Shiny app with four mistakes on purpose, to see them found and fixed |
 
-These are copies. Change them as much as you like. Open Examples again
-from the Help menu brings back any file you delete.
+These are copies. Change them as much as you like. To get back a file you
+deleted, choose Open Examples in the Help menu again.
 
 ## Where the data comes from
 

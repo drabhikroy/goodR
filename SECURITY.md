@@ -20,7 +20,7 @@ Links open only to this app's GitHub pages, to CRAN, to Ollama's
 download page, and to Quarto's getting started page.
 
 The interface cannot touch the file system directly. It asks the Rust
-core, which reads and writes only files the person chose: in an Open or
+core, which reads and writes only files you chose: in an Open or
 Save dialog that the core itself shows, by dropping them on the window, by
 opening them from Finder, or from the recent list, which only the core can
 add to. Opening a project, chosen by its `.Rproj` file in the same way,
@@ -46,14 +46,14 @@ itself, and any other link is shown as plain text.
 
 ## Rendered reports
 
-Rendering runs Quarto, or rmarkdown in a new Rscript, on a report the
-person opened, with the R they chose. The file must be in the same set of
+Rendering runs Quarto, or rmarkdown in a new Rscript, on a report
+you opened, with the R you chose. The file must be in the same set of
 chosen files every read and write is checked against. The file name and
 format reach R as command line arguments, never inside the R code, so a
 file name cannot change what runs.
 
-The preview shows the rendered report in a frame. The report is the
-person's own work, but it carries scripts, so the frame is sandboxed: the
+The preview shows the rendered report in a frame. The report is
+your own work, but it carries scripts, so the frame is sandboxed: the
 report's scripts run, but it has its own origin and cannot reach the app or
 its commands. The files it loads come through Tauri's asset protocol,
 which starts with nothing allowed and is opened, after each render, only
@@ -65,7 +65,7 @@ files a render in this session made.
 ## Shiny apps
 
 Running a Shiny app starts it with `shiny::runApp()` in a new Rscript, on
-a script the person opened, with the R they chose. As with reports, the
+a script you opened, with the R you chose. As with reports, the
 file must be one of the chosen files, and its name and port reach R as
 command line arguments, never inside the R code. The app listens on the
 loopback address, 127.0.0.1, on a port the system picks as free, so it
@@ -86,8 +86,8 @@ window closes.
 
 ## Sharing an app as a web page
 
-Exporting runs `shinylive::export()` in a new Rscript on an app the person
-opened, into a new folder inside the folder they choose in the system
+Exporting runs `shinylive::export()` in a new Rscript on an app you
+opened, into a new folder inside the folder you choose in the system
 dialog. The app's path, the folder, and whether it is a single file reach
 R as command line arguments. The folder is always new, so an export never
 writes over existing files. shinylive bundles every file in the app's
@@ -105,7 +105,7 @@ R runs as a separate process, ark, started by the app and stopped with it.
 Each project, and each script that belongs to no project, has its own ark,
 so code in one cannot see another's objects. The interface names a session
 by a key the core checks: a project must be one that is open, and a script
-one the person chose, so the interface cannot start R in a folder of its
+one you chose, so the interface cannot start R in a folder of its
 choosing.
 The app and ark talk over ports on the loopback interface only. Each session
 generates a new random key, written to a connection file readable only by
@@ -125,7 +125,7 @@ names, so text in your code cannot turn into a different R call.
 
 ## The optional assistant
 
-The assistant is off until the person sets it up. It talks to Ollama over
+The assistant is off until you set it up. It talks to Ollama over
 its HTTP interface on the loopback address only, and the client is built
 to bypass any proxy, so no request can be routed off the machine. The
 interface never talks to Ollama itself; the core does, through commands
@@ -140,14 +140,14 @@ listens on its own loopback port, and keeps its models in the app's data
 folder. Removing it from the setup screen deletes that folder.
 
 The machine check reads total memory, free disk space, and the chip name
-with `sysctl` and `df`, only after the person agrees, and keeps nothing.
+with `sysctl` and `df`, only after you agree, and keeps nothing.
 
-The model is told the code the person asked about, R's error message, the
+The model is told the code you asked about, R's error message, the
 R version, and the names of objects and table columns in the session. It
 is never sent the values in the data. What the model writes is shown as
 text: answers are rendered as plain text and code, never as HTML, so a
 model cannot inject markup or script into the page. Its code is never run
-by the app. It is inserted into the script only when the person presses
+by the app. It is inserted into the script only when you press
 Insert or Replace, and Replace refuses to overwrite lines that changed
 since the question was asked.
 
@@ -159,7 +159,7 @@ and installing a package runs that package's code. Only install packages
 from sources you trust.
 
 The app sends no telemetry and has no accounts. It reaches the network only
-when R does, for example when installing from CRAN, and when the person
-sets up the assistant, to download Ollama or a model they chose. Models
+when R does, for example when installing from CRAN, and when you
+set up the assistant, to download Ollama or a model you chose. Models
 come from Ollama's own library, and their behavior is outside this
 project's control.
