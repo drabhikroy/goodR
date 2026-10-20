@@ -20,6 +20,7 @@ import { explainError, userFrames } from "../lib/errors";
 import { isQuiet, SLOW_MS, useStore, type Block, type OutputItem } from "../lib/store";
 import { StatsWriteUp } from "./StatsWriteUp";
 import { StreamText } from "./StreamText";
+import { WhatChanged } from "./WhatChanged";
 import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, PencilIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon, UndoIcon } from "./Icons";
 
 function seconds(ms: number) {
@@ -132,6 +133,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
             ))}
           </div>
         )}
+        {block.compared && !collapsed && (showLine || !block.compared.same) && <WhatChanged diff={block.compared} />}
         {block.stats && !collapsed && <StatsWriteUp report={block.stats} />}
       </div>
     </section>

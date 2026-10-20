@@ -11,6 +11,7 @@ import type { ShinyFinding } from "./shinyCheck";
 import type { ShinyGraph } from "./shinyGraph";
 import type { Frame } from "./shinyTrace";
 import type { LatexStatus, RunProfile, StatsReport } from "./types";
+import type { Difference } from "./resultDiff";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
@@ -82,6 +83,11 @@ export type Block = {
   /** The APA write-up and assumption checks, when the statement ran a
    * test or a model. */
   stats?: StatsReport;
+  /** The same line's result from the run before, kept to compare with,
+   * and the summaries of the objects it touches as they were then. */
+  before?: { items: OutputItem[]; objects: Record<string, string> };
+  /** What changed since that run, once this one has finished. */
+  compared?: Difference;
 };
 
 /** A run this long is worth a note on its result. Shorter ones would only
@@ -92,7 +98,8 @@ export const SLOW_MS = 1000;
  * beside the line rather than a result. A slow one still gets a result,
  * since how long it took, and why, is worth seeing. */
 export function isQuiet(block: Block) {
-  return block.status === "ok" && block.items.length === 0 && !block.stats && !block.paused && block.duration < SLOW_MS;
+  const changed = Boolean(block.compared && !block.compared.same);
+  return block.status === "ok" && block.items.length === 0 && !block.stats && !changed && !block.paused && block.duration < SLOW_MS;
 }
 
 /** One line or block in the console record. */
@@ -128,7 +135,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** What the canvas on the right shows: its own feed of results, or one of

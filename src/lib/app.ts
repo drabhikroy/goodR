@@ -11,6 +11,9 @@ import { forgetResults, initKeepResults, restoreKeptFor } from "./keepResults";
 import { checkFromScratch, initResultsTools, saveResultsAsReport } from "./resultsTools";
 import { initCite, openCitation } from "./cite";
 import { startGuide } from "./firstProject";
+import { openTrace } from "./trace";
+import { scriptSteps } from "./lineage";
+import { compareResults } from "./resultDiff";
 import { explainAtCursor, initEditing, openRename, refreshAllHints, tidyCode, updateHints } from "./editing";
 import { initReports, renderReport, stopRender } from "./report";
 import { checkShinyFile, initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
@@ -1756,10 +1759,31 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
     patchSession(session, (state) => ({ r: { ...state.r, runStarted: 0 } }));
     settleTiming(session);
   }
+  if (blockId && ok && !stopped && getState().blocks[blockId]?.before) waitingToCompare.add(blockId);
   refreshObjects(session);
   if (blockId && ok && !stopped) readStats(session, blockId);
   recheckAfterInstall();
   pump(session);
+}
+
+// Results that finished a rerun and wait for the objects list, which comes
+// a moment later, to say what changed since the run before.
+const waitingToCompare = new Set<string>();
+
+/** Compares each finished rerun in a session with the result it replaced,
+ * now that the objects list is up to date. */
+function settleComparisons(session: string) {
+  const objects = Object.fromEntries(sessionOf(session).objects.map((item) => [item.name, item.summary]));
+  for (const blockId of [...waitingToCompare]) {
+    const block = getState().blocks[blockId];
+    if (!block) {
+      waitingToCompare.delete(blockId);
+      continue;
+    }
+    if (sessionOfFile(block.file) !== session || !block.before) continue;
+    waitingToCompare.delete(blockId);
+    updateBlock(blockId, { compared: compareResults(block.before.items, block.items, block.before.objects, objects) });
+  }
 }
 
 // Statements that run a test or a model R can write up, as a quick first
@@ -1933,6 +1957,7 @@ function refreshObjects(session: string) {
       if (!isRunning(session)) return;
       const objects = await api.objects(session).catch(() => null);
       if (objects) patchSession(session, { objects });
+      settleComparisons(session);
       // Code can attach or install packages, so an open Packages pane is
       // brought up to date along with the objects.
       const { ui } = getState();
@@ -2014,14 +2039,22 @@ function newBlock(file: string, code: string, fromLine: number, toLine: number, 
   if (!live) editor.clearProblems(file);
   // A rerun replaces the output of the same statement rather than piling a
   // second card underneath it.
+  // The result it replaces is kept on the new card, to show what changed.
   const lines = editor.blockLines(file);
+  let previous: Block | undefined;
   for (const [existing, line] of lines) {
     if (line === toLine) {
+      previous = getState().blocks[existing];
       editor.detachBlock(file, existing);
       setState((state) => ({ blockOrder: state.blockOrder.filter((item) => item !== existing) }));
     }
   }
   const block: Block = { id, file, code, fromLine, toLine, status: "queued", items: [], started: 0, duration: 0, live, paused: false };
+  if (!live && previous && previous.status === "ok" && !previous.live && !previous.undone) {
+    const touched = scriptSteps(code).flatMap((step) => [...step.makes, ...step.changes]);
+    const objects = Object.fromEntries(sessionOf(sessionOfFile(file)).objects.filter((item) => touched.includes(item.name)).map((item) => [item.name, item.summary]));
+    block.before = { items: previous.items, objects };
+  }
   setState((state) => ({ blocks: { ...state.blocks, [id]: block }, blockOrder: [...state.blockOrder, id] }));
   editor.attachBlock(file, id, toLine);
   // The run takes its place at the bottom of the canvas's feed as it is
@@ -2134,6 +2167,22 @@ function runSpan(path: string, from: number, to: number) {
   }
   enqueue(jobs);
   return jobs.length;
+}
+
+/** Runs chosen statements of a file, in order, as one run that stops at
+ * the first error. Each range is a whole statement, counted from zero. */
+export function runRanges(path: string, ranges: { from: number; to: number }[]) {
+  const session = sessionOfFile(path);
+  if (!ranges.length || !requireR(session)) return;
+  const lines = runnableText(path).split("\n");
+  const batch = crypto.randomUUID();
+  enqueue(
+    ranges.map((range) => {
+      const code = lines.slice(range.from, range.to + 1).join("\n");
+      const block = newBlock(path, code, range.from, range.to);
+      return { code, batch, blockId: block.id, file: path, session };
+    }),
+  );
 }
 
 /** Runs every statement in the file, or those up to the cursor, each with
@@ -2621,6 +2670,7 @@ export function runCommand(id: string) {
     "assistant.show": () => focusPane(() => showPanel("assistant"), "assistant"),
     "assistant.explain": () => assistOnCode("explainCode"),
     "edit.explain": explainAtCursor,
+    "edit.trace": () => openTrace(),
     "run.fresh": checkFromScratch,
     "edit.cite": openCitation,
     "results.report": saveResultsAsReport,

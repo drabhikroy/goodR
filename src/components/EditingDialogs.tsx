@@ -10,6 +10,8 @@ import { openDialog } from "../lib/app";
 import { applyRename, currentRenameTarget, findInFiles, openMatch, renamePreview, searchableFiles, type FileMatches } from "../lib/editing";
 import { isPlainName } from "../lib/rename";
 import { citeDoi, doiIn, searchWorks, type Work } from "../lib/cite";
+import type { Step } from "../lib/lineage";
+import { currentTrace, goToStep, rerunAfter, traceInput, traceOf, type TraceTarget } from "../lib/trace";
 import { Modal } from "./Dialogs";
 
 const close = () => openDialog(null);
@@ -229,6 +231,108 @@ export function CiteDialog() {
           </ul>
         )}
       </form>
+    </Modal>
+  );
+}
+
+/** One step in the trace: its line, whether it makes or changes the name
+ * and which columns, and its first lines of code. */
+function TraceStep({ path, step, name }: { path: string; step: Step; name: string }) {
+  const made = step.makes.includes(name);
+  const columns = step.columns[name] ?? [];
+  const code = step.code.split("\n");
+  return (
+    <li>
+      <button type="button" className="trace-line" onClick={() => goToStep(path, step.from)}>
+        Line {step.from + 1}
+      </button>
+      <div>
+        <span className="trace-kind">
+          {made ? "Makes it" : "Changes it"}
+          {columns.length > 0 && `, ${columns.length === 1 ? "column" : "columns"} ${columns.join(", ")}`}
+        </span>
+        <pre>{code.slice(0, 3).join("\n") + (code.length > 3 ? "\n..." : "")}</pre>
+      </div>
+    </li>
+  );
+}
+
+/** Where did this come from: the lines behind a name, what it was made
+ * from, and the lines after it that depend on it. */
+export function TraceDialog() {
+  const [trace, setTrace] = useState<TraceTarget | null>(currentTrace());
+  const [history, setHistory] = useState<TraceTarget[]>([]);
+  if (!trace) return null;
+  const { behind, inputs, after } = traceOf(trace);
+  const follow = (name: string) => {
+    traceInput(name);
+    setHistory([...history, trace]);
+    setTrace(currentTrace());
+  };
+  const back = () => {
+    const previous = history[history.length - 1];
+    setHistory(history.slice(0, -1));
+    setTrace(previous);
+  };
+  const file = trace.path.split(/[\\/]/).pop();
+  return (
+    <Modal title={`Where ${trace.name} came from`} onClose={close} wide>
+      <div className="dialog-body trace">
+        {history.length > 0 && (
+          <button type="button" className="button small quiet" onClick={back}>
+            Back to {history[history.length - 1].name}
+          </button>
+        )}
+        <p className="hint">Read from {file}. Code typed at the R prompt is not part of it.</p>
+        <h3>Made and changed</h3>
+        <ol className="trace-steps">
+          {behind.map((step) => (
+            <TraceStep key={step.from} path={trace.path} step={step} name={trace.name} />
+          ))}
+        </ol>
+        {inputs.length > 0 && (
+          <>
+            <h3>Made from</h3>
+            <div className="trace-inputs">
+              {inputs.map((name) => (
+                <button key={name} type="button" className="button small" onClick={() => follow(name)}>
+                  Where {name} came from
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <h3>Used afterward</h3>
+        {after.length === 0 ? (
+          <p className="hint">Nothing later in {file} uses {trace.name}.</p>
+        ) : (
+          <>
+            <p className="hint">
+              {after.length === 1 ? "One line uses" : `${after.length} lines use`} {trace.name}, directly or through something made from it. After changing it, these are the lines to run again.
+            </p>
+            <ul className="trace-after">
+              {after.map((step) => (
+                <li key={step.from}>
+                  <button type="button" className="trace-line" onClick={() => goToStep(trace.path, step.from)}>
+                    Line {step.from + 1}
+                  </button>
+                  <code>{step.code.split("\n")[0]}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="button" onClick={close}>
+          Close
+        </button>
+        {after.length > 0 && (
+          <button type="button" className="button primary" onClick={() => rerunAfter(trace)}>
+            Run {after.length === 1 ? "that line" : `those ${after.length} lines`} again
+          </button>
+        )}
+      </div>
     </Modal>
   );
 }

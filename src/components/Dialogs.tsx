@@ -16,7 +16,7 @@ import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { LatexPanel } from "./LatexPanel";
-import { CiteDialog, FindInFilesDialog, RenameDialog } from "./EditingDialogs";
+import { CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
 import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, WarnIcon } from "./Icons";
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
@@ -94,6 +94,7 @@ export function Dialogs() {
       {dialog === "rename" && <RenameDialog />}
       {dialog === "findInFiles" && <FindInFilesDialog />}
       {dialog === "cite" && <CiteDialog />}
+      {dialog === "trace" && <TraceDialog />}
       {palette && <CommandPalette />}
     </>
   );

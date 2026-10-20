@@ -60,6 +60,7 @@ export const COMMANDS: Command[] = [
   { id: "edit.comment", title: "Comment lines", section: "Edit", keys: "⇧⌘C", combo: "Shift+Mod+c" },
   { id: "edit.rename", title: "Rename everywhere in this file", section: "Edit", keys: "F2", combo: "F2" },
   { id: "edit.tidy", title: "Tidy up my code", section: "Edit", keys: "⇧⌘A", combo: "Shift+Mod+a" },
+  { id: "edit.trace", title: "Where did this come from?", section: "Edit" },
   { id: "edit.explain", title: "What does this code do?", section: "Edit", keys: "⌥⌘E", combo: "Alt+Mod+e" },
   { id: "view.output.canvas", title: "Show results in the canvas", section: "View", keys: "⌥⌘1", combo: "Alt+Mod+1" },
   { id: "view.output.inline", title: "Show results under each line", section: "View", keys: "⌥⌘2", combo: "Alt+Mod+2" },

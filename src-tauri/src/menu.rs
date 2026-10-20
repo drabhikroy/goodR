@@ -108,6 +108,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .separator()
         // Changes that reach past one line, each undone by one Undo.
         .item(&MenuItemBuilder::with_id("edit.explain", "What Does This Code Do?").accelerator("CmdOrCtrl+Alt+E").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.trace", "Where Did This Come From?").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.rename", "Rename Everywhere in This File...").accelerator("F2").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.tidy", "Tidy Up My Code").accelerator("CmdOrCtrl+Shift+A").build(app)?)
         .separator()

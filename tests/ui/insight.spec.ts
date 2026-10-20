@@ -63,3 +63,45 @@ test("every step of the tour, and every Settings pane, keeps the same height", a
   }
   expect(sizes.size).toBe(1);
 });
+
+test("where did this come from traces an object back and finds the lines that depend on it", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "raw <- penguins\nclean <- subset(raw, !is.na(body_mass))\nclean$kg <- clean$body_mass / 1000\nsummary(clean)\nhist(clean$kg)\n");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.insertText("where did this come from");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Where clean came from" });
+  await expect(dialog.getByRole("button", { name: "Line 2" })).toBeVisible();
+  await expect(dialog).toContainText("Changes it, column kg");
+  await expect(dialog).toContainText("2 lines use clean");
+  // Following the trace back to what clean was made from, and returning.
+  await dialog.getByRole("button", { name: "Where raw came from" }).click();
+  await expect(page.getByRole("dialog", { name: "Where raw came from" })).toContainText("Makes it");
+  await page.getByRole("button", { name: "Back to clean" }).click();
+  await expect(page.getByRole("dialog", { name: "Where clean came from" })).toBeVisible();
+  await page.getByRole("button", { name: "Run those 2 lines again" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("running a line again says what changed since last time", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "x <- 1\nx\n");
+  await runLine(page);
+  await runLine(page);
+  const stage = page.getByRole("region", { name: "Stage" });
+  await expect(stage).toContainText("[1] 1");
+  // Change the first line, run it, then run the second line again.
+  const editor = page.locator(".editor-host .cm-content");
+  await editor.focus();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.insertText("2");
+  await runLine(page);
+  await runLine(page);
+  await expect(stage).toContainText("[1] 2");
+  const changed = stage.getByRole("region", { name: "What changed since last time" });
+  await changed.getByRole("button", { name: /Since last time: 1 number moved/ }).click();
+  await expect(changed).toContainText("1 to 2");
+});

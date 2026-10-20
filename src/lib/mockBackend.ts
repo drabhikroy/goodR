@@ -229,7 +229,11 @@ function helpHtml(name: string, page: { package: string; title: string; usage: s
 }
 
 /** Functions the stand-in completes, and the arguments of a few. */
-const MOCK_DOI = "10.1111/maps.13863";
+// Numbers assigned at the prompt or in a script, by name, as R would keep
+// them, so a printed name shows its latest value.
+const NUMBERS = new Map<string, string>();
+
+const MOCK_DOI ="10.1111/maps.13863";
 const MOCK_BIBTEX = "@article{Gattacceca_2022, title={The Meteoritical Bulletin}, journal={Meteoritics & Planetary Science}, DOI={10.1111/maps.13863}, year={2022}}";
 // references.bib as the stand-in writes it.
 let bibFile = "";
@@ -424,6 +428,9 @@ export function createMockBackend(): Backend {
       else if (/lm\(/.test(trimmed)) setObject(r, { name, kind: "model", class: "lm", summary: "linear model, R squared 0.76", columns: [] });
       else if (/aggregate|data\.frame|na\.omit/.test(trimmed)) setObject(r, { name, kind: "data", class: "data.frame", summary: "data frame, 3 rows, 2 columns", columns: ["species", "body_mass"] });
       else setObject(r, { name, kind: "value", class: "numeric", summary: "numeric, 1 value", columns: [] });
+      // A plain number is remembered, so printing the name shows it.
+      const literal = /<-\s*(-?\d+(?:\.\d+)?)\s*$/.exec(trimmed);
+      if (literal) NUMBERS.set(name, literal[1]);
       return true;
     }
         // Plotting functions return a picture.
@@ -478,7 +485,7 @@ export function createMockBackend(): Backend {
         return true;
       }
       if (!r.objects.some((object) => object.name === name)) return error(`object '${name}' not found`);
-      emit(r, { kind: "output", run, text: "[1] 1", html: null, png: null, svg: null });
+      emit(r, { kind: "output", run, text: `[1] ${NUMBERS.get(name) ?? "1"}`, html: null, png: null, svg: null });
     }
     return true;
   }

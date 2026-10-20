@@ -6568,3 +6568,182 @@ legend {
 .stats-checks .stats-advice {
   color: var(--text);
 }
+
+/* Where did this come from: the lines behind a name, each with its line
+   number as a link, and the lines after it that depend on it. */
+.trace h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.trace-steps,
+.trace-after {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.trace-steps li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.trace-steps pre {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+}
+
+.trace-kind {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.trace-line {
+  min-height: var(--target);
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 0.4rem;
+  background: none;
+  color: var(--link, var(--accent));
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.trace-after li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.trace-after code {
+  overflow-wrap: anywhere;
+}
+
+.trace-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* What changed since a line last ran: a summary line that opens to the
+   numbers, lines, objects, and plot that differ. */
+.what-changed {
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+
+.what-changed.is-same {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.85rem;
+}
+
+.what-changed-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 0.7rem;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.what-changed-toggle svg:last-child {
+  margin-left: auto;
+}
+
+.what-changed-body {
+  padding: 0 0.75rem 0.65rem;
+}
+
+.what-changed-body p {
+  margin: 0.3rem 0;
+}
+
+.what-changed-numbers,
+.what-changed-lines {
+  list-style: none;
+  margin: 0.3rem 0;
+  padding: 0;
+}
+
+.what-changed-numbers li,
+.what-changed-lines li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.2rem 0;
+}
+
+.what-changed-move {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.what-changed code {
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.what-changed-lines li > span {
+  flex: none;
+  width: 2.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.what-changed-lines .is-gone {
+  background: var(--danger-soft);
+}
+
+.what-changed-lines .is-new {
+  background: var(--ok-soft);
+}
+
+.what-changed-frame {
+  position: relative;
+}
+
+.what-changed-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.what-changed-frame img + img {
+  position: absolute;
+  inset: 0;
+}
+
+.what-changed-wipe {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--target);
+  font-size: 0.85rem;
+}
+
+.what-changed-wipe input {
+  flex: 1;
+}

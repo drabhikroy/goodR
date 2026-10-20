@@ -36,6 +36,7 @@ import {
   viewPlot,
 } from "../lib/app";
 import { saveResultsAsReport } from "../lib/resultsTools";
+import { openTrace } from "../lib/trace";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { cleanHelp } from "../lib/helpHtml";
@@ -208,6 +209,9 @@ function ObjectCards() {
       {chosen && (
         <div className="object-detail" role="status">
           <code>{chosen.name}</code> <span className="muted">{chosen.summary}</span>
+          <button type="button" className="button small quiet" onClick={() => openTrace(chosen.name)}>
+            Where it came from
+          </button>
           {chosen.columns.length > 0 && (
             <ul className="columns">
               {chosen.columns.map((column) => (

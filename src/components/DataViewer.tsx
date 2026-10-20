@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { changeData, dataMeta, dataRows, runInConsole } from "../lib/app";
+import { openTrace } from "../lib/trace";
 import { useStore } from "../lib/store";
 import type { DataColumn, DataMeta, DataRow } from "../lib/types";
 import { ArrowIcon, ChartIcon } from "./Icons";
@@ -113,6 +114,9 @@ export function DataViewer({ name }: { name: string }) {
           {meta.rows.toLocaleString()} rows, {meta.columns.length} columns
         </span>
         <span className="muted data-sorted">{sortedBy}</span>
+        <button type="button" className="button small quiet" onClick={() => openTrace(name)}>
+          Where it came from
+        </button>
       </header>
       <div className="data-body">
         <div className="data-table-wrap">
