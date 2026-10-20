@@ -85,6 +85,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("file.saveAs", "Save As...").accelerator("CmdOrCtrl+Shift+S").build(app)?)
         .item(&MenuItemBuilder::with_id("file.saveAll", "Save All").accelerator("CmdOrCtrl+Alt+S").build(app)?)
         .item(&MenuItemBuilder::with_id("file.exportPlot", "Export Plot...").accelerator("CmdOrCtrl+Shift+E").build(app)?)
+        .item(&MenuItemBuilder::with_id("results.report", "Save Results as a Report").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("file.close", "Close Tab").accelerator("CmdOrCtrl+W").build(app)?)
         .item(&MenuItemBuilder::with_id("project.close", "Close Project").build(app)?)
@@ -102,13 +103,20 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&PredefinedMenuItem::select_all(app, None)?)
         .separator()
         .item(&MenuItemBuilder::with_id("edit.find", "Find and Replace").accelerator("CmdOrCtrl+F").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.findInFiles", "Find in All Files...").accelerator("CmdOrCtrl+Shift+F").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.comment", "Comment Lines").accelerator("CmdOrCtrl+Shift+C").build(app)?)
+        .separator()
+        // Changes that reach past one line, each undone by one Undo.
+        .item(&MenuItemBuilder::with_id("edit.explain", "What Does This Code Do?").accelerator("CmdOrCtrl+Alt+E").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.rename", "Rename Everywhere in This File...").accelerator("F2").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.tidy", "Tidy Up My Code").accelerator("CmdOrCtrl+Shift+A").build(app)?)
         .separator()
         // RStudio's own shortcuts for the three things R code types most.
         .item(&MenuItemBuilder::with_id("edit.pipe", "Insert Pipe").accelerator("CmdOrCtrl+Shift+M").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.assign", "Insert Assignment").accelerator("Alt+Minus").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.section", "Insert Section").accelerator("CmdOrCtrl+Shift+R").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.chunk", "Insert Chunk").accelerator("CmdOrCtrl+Alt+I").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.cite", "Insert Citation...").build(app)?)
         .build()?;
 
     // The four output layouts behave as one choice, so exactly one carries
@@ -148,6 +156,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("run.undo", "Undo Last Run", Some("CmdOrCtrl+Alt+Z"), false),
         ("run.restart", "Restart R", Some("CmdOrCtrl+Shift+0"), false),
         ("run.restartRunAll", "Restart R and Run File", None, true),
+        ("run.fresh", "Check It Runs from Scratch", None, false),
         ("run.chooseR", "Choose R Version", None, false),
         ("", "", None, false),
         // Shift Command K is RStudio's Knit, so hands that know it find it.
@@ -181,7 +190,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
     // The assistant's requests act on the code at the cursor, as the run
     // commands do, so they get a menu of their own beside Run.
     let assistant = custom(app, "Assistant", everything, &[
-        ("assistant.explain", "Explain This Code", Some("CmdOrCtrl+Alt+E"), false),
+        ("assistant.explain", "Ask the Assistant to Explain This Code", None, false),
         ("assistant.comment", "Add Comments to This Code", None, false),
         ("assistant.improve", "Suggest a Clearer Version", None, false),
         ("assistant.write", "Write Code from a Description", None, false),
@@ -209,6 +218,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
     let help = custom(app, "Help", everything, &[
         ("help.guide", "R: What Is It Good For? Help", Some("CmdOrCtrl+Shift+/"), false),
         ("help.tour", "Take the Tour", None, false),
+        ("help.firstProject", "Do a First Project...", None, false),
         ("help.examples", "Open the Example Project", None, false),
         ("", "", None, false),
         ("help.atCursor", "R Help for the Name at the Cursor", Some("F1"), false),

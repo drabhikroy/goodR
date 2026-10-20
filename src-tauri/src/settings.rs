@@ -92,6 +92,16 @@ pub struct Settings {
     pub pdf_engine: String,
     /// The folder of the LaTeX to use, or empty to use the first found.
     pub latex_dir: String,
+    /// Whether the editor points out habits that cause trouble later.
+    pub hints: bool,
+    /// Whether results are kept and shown again when the app opens.
+    pub keep_results: bool,
+    /// Whether new plots take the app's colors and type.
+    pub plot_style: bool,
+    /// Tighter spacing around panes.
+    pub compact: bool,
+    /// Whether document text keeps to a comfortable line length.
+    pub reading_width: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
@@ -168,6 +178,11 @@ impl Default for Settings {
             render_on_save: true,
             pdf_engine: "auto".into(),
             latex_dir: String::new(),
+            hints: true,
+            keep_results: true,
+            plot_style: false,
+            compact: false,
+            reading_width: true,
         }
     }
 }

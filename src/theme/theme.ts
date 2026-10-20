@@ -36,7 +36,7 @@ export const CODE_FONTS: Record<CodeFont, { label: string; stack: string; ligatu
  * reading research favors for running text, about 1.5 to 1.7. */
 export const LINE_HEIGHTS: Record<LineSpacing, number> = { compact: 1.45, normal: 1.65, relaxed: 1.9 };
 
-type ThemeSettings = Pick<Settings, "appearance" | "palette" | "textSize" | "reduceMotion" | "codeFont" | "codeSize" | "lineSpacing" | "ligatures" | "resultStyle">;
+type ThemeSettings = Pick<Settings, "appearance" | "palette" | "textSize" | "reduceMotion" | "codeFont" | "codeSize" | "lineSpacing" | "ligatures" | "resultStyle" | "compact" | "readingWidth">;
 
 export function applyTheme(settings: ThemeSettings) {
   const mode = resolveMode(settings.appearance);
@@ -63,6 +63,9 @@ export function applyTheme(settings: ThemeSettings) {
   root.dataset.results = settings.resultStyle === "plain" ? "plain" : "cards";
   const reduce = settings.reduceMotion || Boolean(motionQuery?.matches);
   root.dataset.motion = reduce ? "reduce" : "full";
+  // Compact tightens the space around panes, not the size of targets.
+  root.dataset.density = settings.compact ? "compact" : "comfortable";
+  root.dataset.reading = settings.readingWidth ? "narrow" : "full";
   // Paper is a light page, so the browser's own controls stay light on it.
   root.style.colorScheme = mode === "dark" ? "dark" : "light";
 }

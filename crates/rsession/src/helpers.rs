@@ -104,6 +104,61 @@ local({
     cat("true\n")
   }
 
+  # Plots that match the app: its background, text, and grid colors, for
+  # base graphics through a hook run before each new plot, and for ggplot2
+  # through its default theme, set now or when ggplot2 loads. The hooks
+  # carry a mark, so turning the style off removes only the app's own and
+  # leaves any the person added.
+  gf$.gf_plot_style <- function(on, bg, fg, muted, grid) {
+    ours <- function(h) isTRUE(attr(h, "goodr"))
+    setHook("before.plot.new", Filter(Negate(ours), getHook("before.plot.new")), "replace")
+    load_event <- packageEvent("ggplot2", "onLoad")
+    setHook(load_event, Filter(Negate(ours), getHook(load_event)), "replace")
+    gg <- function(...) {
+      if (on) {
+        ggplot2::theme_set(ggplot2::theme_minimal(base_size = 13) + ggplot2::theme(
+          plot.background = ggplot2::element_rect(fill = bg, color = NA),
+          panel.grid = ggplot2::element_line(color = grid),
+          text = ggplot2::element_text(color = fg),
+          axis.text = ggplot2::element_text(color = muted)))
+      } else if (isTRUE(gf$.gf_styled)) {
+        ggplot2::theme_set(ggplot2::theme_gray())
+      }
+    }
+    if (on) {
+      base <- function() graphics::par(bg = bg, fg = muted, col.axis = muted, col.lab = fg, col.main = fg, col.sub = muted)
+      attr(base, "goodr") <- TRUE
+      setHook("before.plot.new", base)
+      attr(gg, "goodr") <- TRUE
+      setHook(load_event, gg)
+    }
+    if (isNamespaceLoaded("ggplot2")) gg()
+    assign(".gf_styled", on, envir = gf)
+    cat("true\n")
+  }
+
+  # Citations: the BibTeX for a DOI from doi.org, or the works matching a
+  # title from Crossref, as text. Only these two addresses are ever asked,
+  # and the reply is passed on as it came, to be read by the interface.
+  gf$.gf_cite <- function(kind, query) {
+    target <- if (identical(kind, "doi")) {
+      paste0("https://doi.org/", utils::URLencode(query, reserved = FALSE))
+    } else {
+      paste0("https://api.crossref.org/works?rows=6&select=DOI,title,author,issued,container-title&query.bibliographic=", utils::URLencode(query, reserved = TRUE))
+    }
+    accept <- if (identical(kind, "doi")) "application/x-bibtex" else "application/json"
+    out <- tryCatch({
+      con <- url(target, method = "libcurl", headers = c(Accept = accept, `User-Agent` = "goodR (https://github.com/drabhikroy/goodr)"))
+      on.exit(close(con))
+      suppressWarnings(paste(readLines(con, warn = FALSE, encoding = "UTF-8"), collapse = "\n"))
+    }, error = function(e) structure(conditionMessage(e), class = "gf_error"))
+    if (inherits(out, "gf_error")) {
+      cat(paste0("{\"ok\":false,\"text\":", .gf_str(unclass(out)), "}"), "\n")
+    } else {
+      cat(paste0("{\"ok\":true,\"text\":", .gf_str(out), "}"), "\n")
+    }
+  }
+
   # The data viewer reads a data frame a page at a time. It asks for a
   # description of every column first: its type, how many values are
   # missing, a short summary, and the bar heights of a small distribution
@@ -446,6 +501,22 @@ local({
                ",\"usage\":", .gf_str(usage), "}"), "\n")
   }
 
+  # Tidy code: the code restyled by styler, the tidyverse style, or a note
+  # that styler is not installed, or why the code could not be styled,
+  # which is usually that it does not parse yet.
+  gf$.gf_style <- function(code) {
+    if (!requireNamespace("styler", quietly = TRUE)) {
+      cat("{\"missing\":true}", "\n")
+      return(invisible(NULL))
+    }
+    out <- tryCatch(paste(styler::style_text(code), collapse = "\n"), error = function(e) structure(conditionMessage(e), class = "gf_error"))
+    if (inherits(out, "gf_error")) {
+      cat(paste0("{\"missing\":false,\"error\":", .gf_str(unclass(out)), "}"), "\n")
+    } else {
+      cat(paste0("{\"missing\":false,\"text\":", .gf_str(out), "}"), "\n")
+    }
+  }
+
   gf$.gf_info <- function() {
     cat(paste0("{\"version\":", .gf_str(as.character(getRversion())),
                ",\"wd\":", .gf_str(getwd()),
@@ -518,6 +589,27 @@ pub fn parse_problem_call(code: &str) -> String {
 pub fn step_call(summarize: bool, fresh: bool, keep: bool, profile: bool) -> String {
     let flag = |value: bool| if value { "TRUE" } else { "FALSE" };
     format!(".gf_step({}, {}, {}, {})", flag(summarize), flag(fresh), flag(keep), flag(profile))
+}
+
+/// Asks R to restyle code with styler, for Tidy code.
+/// The call that turns the app's plot style on or off. Colors are checked
+/// as hex values such as #1F5F8B before they are written into it.
+pub fn plot_style_call(on: bool, colors: &[String]) -> Option<String> {
+    let valid = colors.len() == 4 && colors.iter().all(|color| color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit()));
+    if !valid {
+        return None;
+    }
+    let list: Vec<String> = colors.iter().map(|color| format!("\"{color}\"")).collect();
+    Some(format!(".gf_plot_style({}, {})", if on { "TRUE" } else { "FALSE" }, list.join(", ")))
+}
+
+/// Asks R to look up a citation: `kind` is "doi" or "search".
+pub fn cite_call(kind: &str, query: &str) -> Option<String> {
+    matches!(kind, "doi" | "search").then(|| format!(".gf_cite({}, {})", r_string(kind), r_string(query)))
+}
+
+pub fn style_call(code: &str) -> String {
+    format!(".gf_style({})", r_string(code))
 }
 
 /// Asks for the quick help shown when the pointer rests on a function.

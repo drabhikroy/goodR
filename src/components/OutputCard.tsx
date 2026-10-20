@@ -70,11 +70,15 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
   const [showTime, setShowTime] = useState(false);
   const done = block.status !== "running" && block.status !== "queued";
   const slow = done && !quiet && block.duration >= SLOW_MS;
-  const words = block.undone ? "Undone. The objects this run changed are back as they were." : STATE_WORDS[block.status];
+  const words = block.undone
+    ? "Undone. The objects this run changed are back as they were."
+    : block.restored
+      ? "From last time. Run it again to work with what it made."
+      : STATE_WORDS[block.status];
 
   return (
     <section
-      className={`output-card status-${block.status} ${showLine ? "is-standalone" : ""} ${quiet ? "is-quiet" : ""}`}
+      className={`output-card status-${block.status} ${showLine ? "is-standalone" : ""} ${quiet ? "is-quiet" : ""} ${block.restored ? "is-restored" : ""}`}
       aria-label={`Result of ${label.toLowerCase()}`}
       title={done && !quiet ? `${label}, took ${seconds(block.duration)}` : undefined}
       {...link}

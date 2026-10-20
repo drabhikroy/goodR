@@ -12,7 +12,7 @@ import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, StreamLangu
 import { markdown } from "@codemirror/lang-markdown";
 import { r } from "@codemirror/legacy-modes/mode/r";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
-import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type TransactionSpec } from "@codemirror/state";
+import { Prec, Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type TransactionSpec } from "@codemirror/state";
 import {
   closeHoverTooltips,
   Decoration,
@@ -20,6 +20,8 @@ import {
   EditorView,
   hoverTooltip,
   placeholder,
+  showTooltip,
+  type Tooltip,
   gutter,
   GutterMarker,
   highlightActiveLine,
@@ -258,6 +260,66 @@ const lintField = StateField.define<DecorationSet>({
   },
   provide: (field) => EditorView.decorations.from(field),
 });
+
+// Gentle hints about habits that cause trouble later, such as T for TRUE.
+// They have a layer of their own, apart from the Shiny checks, and each
+// mark carries its hint, so quick help can show it with its fix.
+export type HintMark = { line: number; from: number; to: number; title: string; detail: string; fix?: string };
+const setHintMarks = StateEffect.define<{ from: number; to: number; hint: HintMark }[]>();
+const hintField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, transaction) {
+    let next = marks.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (effect.is(setHintMarks)) {
+        next = Decoration.set(
+          effect.value.filter((item) => item.to > item.from).map((item) => Decoration.mark({ class: "cm-hint", hint: item.hint }).range(item.from, item.to)),
+          true,
+        );
+      }
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+/** Marks the hints in a document, replacing the ones before. */
+export function setHints(path: string, hints: HintMark[]) {
+  const state = stateOf(path);
+  if (!state) return;
+  const marks = hints
+    .filter((hint) => hint.line < state.doc.lines)
+    .map((hint) => {
+      const row = state.doc.line(hint.line + 1);
+      return { from: row.from + Math.min(hint.from, row.length), to: row.from + Math.min(hint.to, row.length), hint };
+    });
+  apply(path, { effects: setHintMarks.of(marks) });
+}
+
+// A note pinned at the cursor, such as the explanation of a line. It stays
+// until the cursor moves, the text changes, or Escape is pressed.
+const setNote = StateEffect.define<Tooltip | null>();
+const noteField = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(note, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setNote)) return effect.value;
+    if (note && (transaction.docChanged || transaction.selection)) return null;
+    return note;
+  },
+  provide: (field) => showTooltip.from(field),
+});
+
+/** Shows a note above a line of the document in front. */
+export function showNote(line: number, build: () => HTMLElement) {
+  if (!view) return;
+  const row = view.state.doc.line(Math.min(view.state.doc.lines, line + 1));
+  view.dispatch({ effects: setNote.of({ pos: row.from, above: true, create: () => ({ dom: build() }) }) });
+}
+
+/** Closes the note at the cursor, if there is one. */
+export function closeNote() {
+  if (view?.state.field(noteField, false)) view.dispatch({ effects: setNote.of(null) });
+}
 
 // Effects that add or remove a card. Cards are anchored to a position, so
 // they move with edits made above them.
@@ -541,6 +603,20 @@ export function setQuickHelp(source: typeof quickHelp) {
  */
 const quickHelpTooltip = hoverTooltip(
   async (view, pos) => {
+    // A hint under the pointer is shown first, with its fix.
+    let hint: { from: number; to: number; mark: HintMark } | null = null;
+    view.state.field(hintField).between(pos, pos, (from, to, value) => {
+      hint = { from, to, mark: (value.spec as { hint: HintMark }).hint };
+    });
+    if (hint) {
+      const found = hint as { from: number; to: number; mark: HintMark };
+      return {
+        pos: found.from,
+        end: found.to,
+        above: true,
+        create: () => ({ dom: hintDom(view, found) }),
+      };
+    }
     const line = view.state.doc.lineAt(pos);
     const masked = maskText(line.text);
     const at = pos - line.from;
@@ -582,12 +658,48 @@ const quickHelpTooltip = hoverTooltip(
   { hoverTime: 450 },
 );
 
+/** A hint as quick help shows it: what to change, why, and a button that
+ * makes the change when there is one. */
+function hintDom(view: EditorView, hint: { from: number; to: number; mark: HintMark }) {
+  const dom = document.createElement("div");
+  dom.className = "quick-help is-hint";
+  const heading = document.createElement("p");
+  heading.className = "quick-help-heading";
+  heading.textContent = `Suggestion: ${hint.mark.title}`;
+  const detail = document.createElement("p");
+  detail.textContent = hint.mark.detail;
+  dom.append(heading, detail);
+  if (hint.mark.fix) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button small";
+    button.textContent = `Change to ${hint.mark.fix}`;
+    button.addEventListener("click", () => {
+      view.dispatch({ changes: { from: hint.from, to: hint.to, insert: hint.mark.fix! }, effects: closeHoverTooltips, userEvent: "input" });
+      view.focus();
+    });
+    dom.append(button);
+  }
+  return dom;
+}
+
+// Shortcuts the app uses that the editor would otherwise also read: with
+// Shift held, CodeMirror can fall back to the plain key, so Shift Command F
+// would open the editor's own find bar and Shift Command A would select
+// everything. The editor skips them here, before its keymaps, and the
+// key press goes on to the app's own commands.
+const appKeys = Prec.highest(
+  EditorView.domEventHandlers({
+    keydown: (event) => (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && /^(KeyF|KeyA)$/.test(event.code),
+  }),
+);
+
 // Escape closes quick help, wherever the pointer is.
 const closeQuickHelp = keymap.of([
   {
     key: "Escape",
     run: (view) => {
-      view.dispatch({ effects: closeHoverTooltips });
+      view.dispatch({ effects: [closeHoverTooltips, setNote.of(null)] });
       return false;
     },
   },
@@ -629,10 +741,14 @@ function extensions(path: string): Extension[] {
     highlightSelectionMatches(),
     search({ top: true }),
     isR ? StreamLanguage.define(rMode) : [],
-    isDoc ? [documentLanguage(), chunkBands(path)] : [],
+    // A document is marked, so its text can keep to a reading width.
+    isDoc ? [documentLanguage(), chunkBands(path), EditorView.editorAttributes.of({ class: "is-document" })] : [],
     syntaxHighlighting(highlight),
     quickHelpTooltip,
     closeQuickHelp,
+    appKeys,
+    hintField,
+    noteField,
     // An empty script says where ready made code is, for a first step.
     placeholder(isDoc ? "" : `Type R here, or press ${/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl+K"} and type insert for ready made code`),
     copyWithResults,
@@ -908,6 +1024,33 @@ export function replaceLines(path: string, fromLine: number, toLine: number, tex
   const start = state.doc.line(Math.min(state.doc.lines, fromLine + 1)).from;
   const end = state.doc.line(Math.min(state.doc.lines, toLine + 1)).to;
   apply(path, { changes: { from: start, to: end, insert: text }, selection: EditorSelection.cursor(start + text.length), scrollIntoView: true, userEvent: "input.paste" });
+}
+
+/** Changes several places in a document as one edit, so one Undo takes
+ * all of them back. Places count lines and columns from zero. */
+export function replacePlaces(path: string, places: { line: number; from: number; to: number }[], text: string) {
+  const state = stateOf(path);
+  if (!state || !places.length) return;
+  const changes = places.map((place) => {
+    const row = state.doc.line(place.line + 1);
+    return { from: row.from + place.from, to: row.from + place.to, insert: text };
+  });
+  apply(path, { changes, userEvent: "input" });
+}
+
+/** Replaces the whole text from one offset to another, as one edit. Used
+ * by Tidy code, which rewrites a selection or the file. */
+export function replaceSpan(path: string, from: number, to: number, text: string) {
+  if (!stateOf(path)) return;
+  apply(path, { changes: { from, to, insert: text }, userEvent: "input" });
+}
+
+/** The selection in the document in front, as offsets, or null when
+ * nothing is selected. */
+export function selectionOffsets(): { from: number; to: number } | null {
+  if (!view) return null;
+  const { from, to } = view.state.selection.main;
+  return from === to ? null : { from, to };
 }
 
 /** Shows or hides inline cards when the output layout changes. */

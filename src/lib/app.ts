@@ -7,6 +7,11 @@
 
 import { assistOnCode, initAssistant, openAssistantSetup } from "./assistant";
 import { initLatex } from "./latex";
+import { forgetResults, initKeepResults, restoreKeptFor } from "./keepResults";
+import { checkFromScratch, initResultsTools, saveResultsAsReport } from "./resultsTools";
+import { initCite, openCitation } from "./cite";
+import { startGuide } from "./firstProject";
+import { explainAtCursor, initEditing, openRename, refreshAllHints, tidyCode, updateHints } from "./editing";
 import { initReports, renderReport, stopRender } from "./report";
 import { checkShinyFile, initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
 import { backend, type Backend } from "./backend";
@@ -76,7 +81,7 @@ function activeKey() {
 }
 
 /** The session a tab's code runs in. */
-function sessionOfFile(path: string | null | undefined): string {
+export function sessionOfFile(path: string | null | undefined): string {
   return getState().tabs.find((tab) => tab.path === path)?.session ?? activeKey();
 }
 
@@ -117,7 +122,10 @@ export async function init() {
   if (settings.outputLayout !== "inline" || !settings.layoutChosen) settings.outputLayout = "canvas";
   setState({ info, settings, installs, loaded: true });
   applyTheme(settings);
-  watchSystemAppearance(() => applyTheme(getState().settings));
+  watchSystemAppearance(() => {
+    applyTheme(getState().settings);
+    if (getState().settings.plotStyle) for (const session of runningKeys()) applyPlotStyle(session);
+  });
   editor.setInlineVisible(settings.outputLayout === "inline");
   editor.setPreferences(editorPrefs(settings));
   // A code typeface loads only when first chosen, and its letters are a
@@ -157,6 +165,9 @@ export async function init() {
   await initReports(api);
   await initApps(api);
   await initLatex(api);
+  initEditing(api);
+  initResultsTools(api);
+  initCite(api);
   // When only the window reloaded, each R is still running with the
   // person's objects in it, so the interface reconnects rather than
   // restarting them. This comes first, before reopening files can start
@@ -165,6 +176,7 @@ export async function init() {
   if (!reconnected) chooseRIfNeeded(settings);
   await restoreSession(settings);
   restoreDrafts();
+  await initKeepResults();
   // An R for untitled work starts as the app opens, so R is ready before
   // the first line runs even when nothing has been opened yet.
   if (sessionOf(SCRATCH).r.status === "none") startR(SCRATCH);
@@ -210,10 +222,19 @@ async function reconnectR() {
   return running.length > 0;
 }
 
+/** Sends the app's plot style to one R: the colors of the page the plots
+ * sit on, read from the theme in use, so dark mode gets dark plots. */
+function applyPlotStyle(session: string) {
+  const style = getComputedStyle(document.documentElement);
+  const colors = ["--code-bg", "--text", "--text-muted", "--border"].map((name) => style.getPropertyValue(name).trim().toUpperCase());
+  return api.setPlotStyle(session, getState().settings.plotStyle, colors).catch(() => {});
+}
+
 /** Sends a fresh or reconnected R the plot colors and size, and reads its
  * objects. */
 async function prepareSession(session: string) {
   await api.setPalette(session, plotColors(getState().settings.palette)).catch(() => {});
+  if (getState().settings.plotStyle) await applyPlotStyle(session);
   await api.setPlotSize(session, plotArea.width, plotArea.height, window.devicePixelRatio || 1).catch(() => {});
   refreshObjects(session);
 }
@@ -360,7 +381,12 @@ export function updateSettings(patch: Partial<Settings>) {
   // A new code size, face, or spacing changes every line's height.
   if (patch.codeSize !== undefined || patch.codeFont || patch.lineSpacing || patch.textSize !== undefined) setTimeout(editor.requestMeasure, 60);
   if (patch.palette) for (const session of runningKeys()) api.setPalette(session, plotColors(settings.palette)).catch(() => {});
+  // The plot style follows the appearance, so it is sent again when either
+  // changes. Turning it off is sent too, to put R's own look back.
+  if (patch.plotStyle !== undefined || (settings.plotStyle && patch.appearance)) for (const session of runningKeys()) applyPlotStyle(session);
   if (patch.layer || patch.outputLayout || patch.missingPackages) syncMenu();
+  if (patch.hints !== undefined) refreshAllHints();
+  if (patch.keepResults === false) forgetResults();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => api.saveSettings(getState().settings).catch((error) => notify(String(error), "error")), 250);
 }
@@ -617,6 +643,7 @@ export async function openFile(path: string, activate = true) {
     if (getState().tabs.some((tab) => tab.path === path)) return activate ? activateTab(path) : undefined;
     editor.openDocument(path, text);
     setState((state) => ({ tabs: [...state.tabs, { path, name: baseName(path), dirty: false, untitled: false, session: context.key }] }));
+    restoreKeptFor(path);
   }
   if (activate) activateTab(path);
   else ensureR(sessionOfFile(path));
@@ -1025,6 +1052,7 @@ export function activateTab(path: string) {
   const tab = getState().tabs.find((item) => item.path === path);
   api.setTitle(tab ? `${tab.name}, R: What Is It Good For?` : "R: What Is It Good For?").catch(() => {});
   updateOutline(path);
+  updateHints(path);
   checkPackages(path);
   checkShinyFile(path);
   rememberTabs();
@@ -1186,6 +1214,7 @@ function onDocumentChanged(path: string) {
   clearTimeout(changeTimer);
   changeTimer = setTimeout(() => {
     updateOutline(path);
+    updateHints(path);
     checkPackages(path);
     checkShinyFile(path);
   }, 1200);
@@ -1441,7 +1470,7 @@ async function pump(session: string) {
 }
 
 /** Adds a line to a session's console record. */
-function appendConsole(session: string, entry: Omit<ConsoleEntry, "id">) {
+export function appendConsole(session: string, entry: Omit<ConsoleEntry, "id">) {
   consoleId += 1;
   patchSession(session, (state) => {
     const last = state.console[state.console.length - 1];
@@ -1966,7 +1995,7 @@ function echo(session: string, code: string, batch?: string) {
  * cannot. Code sent while R is still starting waits in the queue and runs
  * as soon as R is ready, since every new script starts an R of its own
  * and making people press Run twice would be a needless chore. */
-function requireR(session = activeKey()): boolean {
+export function requireR(session = activeKey()): boolean {
   const { status } = sessionOf(session).r;
   if (status === "ready" || status === "busy" || status === "starting") return true;
   if (status === "none") {
@@ -2520,11 +2549,19 @@ export function runCommand(id: string) {
     "help.guide": showHelpScreen,
     "help.examples": openExamples,
     "help.tour": startTour,
+    "help.firstProject": startGuide,
     "help.license": () => openDialog("about"),
     "help.report": () => openUrl("issues"),
     "assistant.setup": openAssistantSetup,
     "assistant.show": () => focusPane(() => showPanel("assistant"), "assistant"),
     "assistant.explain": () => assistOnCode("explainCode"),
+    "edit.explain": explainAtCursor,
+    "run.fresh": checkFromScratch,
+    "edit.cite": openCitation,
+    "results.report": saveResultsAsReport,
+    "edit.tidy": tidyCode,
+    "edit.rename": openRename,
+    "edit.findInFiles": () => openDialog("findInFiles"),
     "assistant.comment": () => assistOnCode("comment"),
     "assistant.improve": () => assistOnCode("improve"),
     "assistant.write": () => focusPane(() => showPanel("assistant"), "assistant"),

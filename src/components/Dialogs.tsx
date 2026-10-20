@@ -16,6 +16,7 @@ import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { LatexPanel } from "./LatexPanel";
+import { CiteDialog, FindInFilesDialog, RenameDialog } from "./EditingDialogs";
 import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, WarnIcon } from "./Icons";
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
@@ -90,6 +91,9 @@ export function Dialogs() {
       {dialog === "exportPlot" && <ExportPlotDialog />}
       {dialog === "importData" && <ImportDataDialog />}
       {dialog === "assistantSetup" && <AssistantSetupDialog />}
+      {dialog === "rename" && <RenameDialog />}
+      {dialog === "findInFiles" && <FindInFilesDialog />}
+      {dialog === "cite" && <CiteDialog />}
       {palette && <CommandPalette />}
     </>
   );
@@ -187,6 +191,25 @@ function AppearancePane() {
           <span className="muted">{settings.textSize} percent</span>
         </div>
       </fieldset>
+      <fieldset>
+        <legend>Space</legend>
+        <div className="checks">
+          <label className="check">
+            <input type="checkbox" checked={settings.compact} onChange={(event) => updateSettings({ compact: event.target.checked })} />
+            <span>
+              Compact
+              <span className="hint">Less space around panes and lists, for a small screen. Buttons stay just as easy to click.</span>
+            </span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.readingWidth} onChange={(event) => updateSettings({ readingWidth: event.target.checked })} />
+            <span>
+              Comfortable line length for documents
+              <span className="hint">The text of a Quarto or R Markdown document wraps at about 80 characters, however wide the window is. Scripts are not affected.</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
     </>
   );
 }
@@ -257,7 +280,7 @@ function CodePane() {
 /** How the script editor behaves as you type and read. */
 function EditorPrefsPane() {
   const settings = useStore((state) => state.settings);
-  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets" | "autosave", label: string, hint: string) => (
+  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets" | "autosave" | "hints", label: string, hint: string) => (
     <label className="check">
       <input type="checkbox" checked={settings[key]} onChange={(event) => updateSettings({ [key]: event.target.checked })} />
       <span>
@@ -280,6 +303,16 @@ function EditorPrefsPane() {
       <fieldset>
         <legend>Typing</legend>
         <div className="checks">{toggle("closeBrackets", "Close brackets and quotes", "Typing ( adds the ) after the cursor")}</div>
+      </fieldset>
+      <fieldset>
+        <legend>Suggestions</legend>
+        <div className="checks">
+          {toggle(
+            "hints",
+            "Point out habits that cause trouble later",
+            "A dotted line under code such as T for TRUE or 1:length(x). Rest the pointer on it to see why, and change it with one click. It never stops code from running.",
+          )}
+        </div>
       </fieldset>
       <fieldset>
         <legend>Saving</legend>
@@ -355,6 +388,25 @@ function ResultsPane() {
             <span className="hint">Turn this off to copy only the code</span>
           </span>
         </label>
+      </fieldset>
+      <fieldset>
+        <legend>Keeping and styling</legend>
+        <div className="checks">
+          <label className="check">
+            <input type="checkbox" checked={settings.keepResults} onChange={(event) => updateSettings({ keepResults: event.target.checked })} />
+            <span>
+              Keep results for next time
+              <span className="hint">They come back when the app opens, marked as from last time. The objects behind them do not, so run the script again to work with them.</span>
+            </span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.plotStyle} onChange={(event) => updateSettings({ plotStyle: event.target.checked })} />
+            <span>
+              Plots match the app
+              <span className="hint">New plots use the page, text, and grid colors of the app, light or dark to match, for base R plots and ggplot2 alike.</span>
+            </span>
+          </label>
+        </div>
       </fieldset>
     </>
   );

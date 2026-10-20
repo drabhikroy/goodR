@@ -31,6 +31,7 @@ import {
   startTour,
 } from "../lib/app";
 import { keyLabel } from "../lib/commands";
+import { startGuide } from "../lib/firstProject";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { useStore } from "../lib/store";
 import type { RecentFile } from "../lib/types";
@@ -154,6 +155,9 @@ export function OpeningScreen() {
               </button>
               <button type="button" className="button quiet" onClick={startTour}>
                 Take the tour
+              </button>
+              <button type="button" className="button quiet" onClick={startGuide}>
+                Do a first project
               </button>
             </div>
           </div>

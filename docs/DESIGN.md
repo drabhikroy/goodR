@@ -978,6 +978,87 @@ base R plots, since a ggplot2 color is often mapped from the data and a
 single color would change what the plot shows. Undo restores objects but
 not files or a database, and it says so rather than pretend.
 
+### Thirteen more, placed where people already look
+
+A second list followed the first: finding text in every file, renaming,
+tidying code, explaining a line without the assistant, gentle hints about
+common pitfalls, results that last between sessions, turning a session
+into a report, checking a script runs from scratch, plots styled like the
+app, citations, a guided first project, a compact layout, and a reading
+width for reports. The rule from the first list held: each lives in a
+place that already exists, and the few new surfaces appear only while
+they are in use.
+
+- **Find in all files**, Shift Command F as in RStudio, is a dialog like
+  the search: type, and every line that matches is listed under its file,
+  with the match marked. A press opens the file at that line. Searching
+  more than one file is the step people take when they cannot remember
+  where they wrote something, so it searches every open file and every
+  script in the project, open or not, and an open file is searched as it
+  stands, unsaved changes included.
+- **Rename**, F2 as in most editors, renames an object everywhere it
+  appears in the script, and only where it is that object: not inside
+  text, comments, a column after a dollar sign, or an argument name. It
+  lists every place before changing anything, and the change is one edit,
+  so Command Z takes all of it back.
+- **Tidy code**, Shift Command A as in RStudio, reformats the selection,
+  or the file, with the styler package, the tidyverse style many courses
+  teach, as one undoable edit. When styler is missing it offers the
+  install, as a missing package does anywhere else.
+- **What does this code do?**, Option Command E, now works without the
+  assistant, from the Edit menu. It reads the line itself: each function
+  in the order R finishes it, with the title of its help page, such as
+  "read.csv(): Data Input", and then where the result is stored. When the
+  assistant is set up, the same note has a button to ask it for more. The
+  Assistant menu keeps its own entry, without the shortcut, so the
+  shortcut always gives the answer that needs nothing installed.
+- **Gentle hints** point out a few pitfalls that are not errors: T and F
+  for TRUE and FALSE, setwd() inside a project, rm(list = ls()) at the
+  top of a script, 1:length(x), and x == NA. They use a dotted underline
+  in the muted text color, quieter than the warning color of a likely
+  mistake, and the note with a Change button shows in the same quick help
+  that shows on hover, so nothing new appears on screen. They can be
+  turned off in Settings, under Editor.
+- **Results that last**: the latest sixty outputs of saved files are
+  kept on this computer, in the window's own storage, and come back,
+  marked as from last time, when their file opens again, so a plot from
+  yesterday is still there to look at. A result goes back beside its line
+  only when the line still holds the same code. The timeline's Clear
+  removes them, and Settings can turn this off.
+- **Save results as a report** turns the session's results into a draft
+  Quarto document, each script statement that made an output becoming a
+  chunk, in order, opened as a new file to edit and render.
+- **Check it runs from scratch**, in the Run menu, runs the script in a
+  fresh R of its own, with no saved workspace or startup files, one
+  statement at a time, without touching the session.
+  It names the first line that fails there, which is almost always a line
+  that depended on something made at the prompt, or by a line since
+  deleted. The result shows above the script, with Go to line.
+- **Plots styled like the app** is a choice under Results: base R and
+  ggplot2 plots get the app's page, text, and grid colors, light or dark
+  to match, on top of the palette they already share. It is off by
+  default, since a plot saved from the session then carries the app's
+  look too. Turning it off removes only the app's own hooks.
+- **Citations**: Insert citation, in a report, finds a work by its DOI
+  or by words from its title, writes it to references.bib beside the
+  report, adds the bibliography to the header if it is missing, and puts
+  the citation at the cursor.
+- **A guided first project** walks through one real piece of work, from
+  reading data to a written report, on the person's own data. A small
+  card at the foot of the sidebar says what to do next and notices when
+  it is done, however it was done, rather than asking the person to press
+  Next, so they learn by doing the work itself (Carroll and Rosson 1987).
+  Each step has one button that shows a way, using the part of the app
+  made for it. It starts from Help, the opening screen, and the search,
+  and can be left at any step.
+- **Compact spacing** is a choice under Appearance for small screens. It
+  tightens padding and gaps only. Every control keeps the app's 44 pixel
+  target, well above the 24 that WCAG 2.2 asks for, since a smaller
+  target is slower to hit (Fitts 1954).
+- **Reading width** keeps the lines of a report's writing to a
+  comfortable length, about 80 characters, on wide screens, where very
+  long lines are slower to read.
+
 ## What the evidence does not settle
 
 - Hiding result actions until hover makes them cost nothing to look at,
@@ -1077,6 +1158,10 @@ novices: Readability and its constituent factors. In *Proceedings of the
 Findlater, L., and McGrenere, J. (2004). A comparison of static, adaptive,
 and adaptable menus. In *Proceedings of the SIGCHI Conference on Human
 Factors in Computing Systems*, 89 to 96. ACM.
+
+Fitts, P. M. (1954). The information capacity of the human motor system in
+controlling the amplitude of movement. *Journal of Experimental Psychology,
+47*(6), 381-391.
 
 Ginns, P. (2006). Integrating information: A meta-analysis of the spatial
 contiguity and temporal contiguity effects. *Learning and Instruction,

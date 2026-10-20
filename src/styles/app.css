@@ -1118,6 +1118,18 @@ kbd.on-accent {
   background: var(--danger-soft);
 }
 
+.banner.tone-ok {
+  background: var(--ok-soft);
+}
+
+.banner.tone-info {
+  background: var(--accent-soft);
+}
+
+.banner-text p {
+  margin: 0.15rem 0 0;
+}
+
 .banner-text {
   flex: 1;
   min-width: 12rem;
@@ -2450,6 +2462,14 @@ body.is-resizing-columns * {
 
 .timeline-clear {
   flex: none;
+}
+
+.timeline-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
 }
 
 /* A command typed at the prompt, and what it printed. */
@@ -6040,4 +6060,272 @@ legend {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.4rem;
+}
+
+/* A gentle hint about a habit that causes trouble later: a dotted line in
+   the faint text color, quieter still than a likely mistake, since nothing
+   is wrong yet. Resting the pointer on it says why. */
+.editor-host .cm-hint {
+  text-decoration: underline dotted var(--text-muted);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.quick-help.is-hint .button,
+.explain-note .button {
+  margin-top: 0.35rem;
+  min-height: var(--target);
+}
+
+/* The explanation of a line: numbered steps in the order R takes them. */
+.explain-note ol {
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1.3rem;
+}
+
+.explain-note li {
+  margin: 0.15rem 0;
+}
+
+.explain-note .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.quick-help.explain-note p:last-child {
+  color: inherit;
+}
+
+/* Rename: the lines that will change, each with its number. */
+.rename-lines {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  max-height: 14rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.rename-lines li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.35rem 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.rename-lines li:first-child {
+  border-top: 0;
+}
+
+.rename-lines code {
+  overflow-wrap: anywhere;
+}
+
+/* Find in all files: lines grouped under their file. */
+.find-files .checks.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+.find-results {
+  max-height: min(50vh, 28rem);
+  overflow: auto;
+}
+
+.find-results h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.find-results ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.find-results button {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.find-results button:hover {
+  background: var(--hover);
+}
+
+.find-results code {
+  overflow-wrap: anywhere;
+}
+
+.find-results mark {
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: 0.2rem;
+}
+
+.find-line {
+  min-width: 2.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Comfortable reading width: a document's lines wrap at about 80
+   characters, the length readers follow most easily, on any window. */
+[data-reading="narrow"] .editor-host .cm-editor.is-document .cm-line {
+  max-width: calc(80ch + 2rem);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Compact: less space around panes and lists. Targets keep their size,
+   since a smaller target is slower and harder to hit, so only padding and
+   gaps shrink. */
+[data-density="compact"] .workspace-body {
+  padding: 0 0 0.3rem 0.3rem;
+}
+
+[data-density="compact"] .canvas {
+  margin-left: 0.3rem;
+}
+
+[data-density="compact"] .sidebar {
+  width: 14rem;
+}
+
+[data-density="compact"] .project-head {
+  padding: 0.2rem 0.75rem 0.5rem;
+}
+
+[data-density="compact"] .sidebar section + section {
+  margin-top: 0.5rem;
+}
+
+[data-density="compact"] .canvas-sheet > section {
+  padding: 0.5rem 0.6rem 0.6rem;
+}
+
+[data-density="compact"] .editor-host .cm-content {
+  padding-top: 0.4rem;
+}
+
+[data-density="compact"] .dialog-body {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+[data-density="compact"] .stage-head {
+  padding: 0.35rem 0.6rem;
+}
+
+/* Insert citation: the works found, each one button to cite it. */
+.cite .field-inline input {
+  flex: 1;
+}
+
+.cite-works {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(45vh, 24rem);
+  overflow: auto;
+}
+
+.cite-works button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cite-works button:hover {
+  background: var(--hover);
+}
+
+/* The guided first project: a small card at the foot of the sidebar, in
+   the room under the file list, so it covers neither the script nor the
+   R prompt. */
+.first-project {
+  position: fixed;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 30;
+  width: min(15rem, calc(100vw - 1.2rem));
+  padding: 0.6rem 0.75rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.75rem;
+  background: var(--raised);
+  box-shadow: 0 8px 24px var(--card-shadow);
+}
+
+.first-project-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.first-project-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.first-project-head .icon-button {
+  margin-left: auto;
+}
+
+.first-project-steps {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+
+.first-project-steps li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  padding: 0.25rem 0;
+}
+
+.first-project-steps li > svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.first-project-steps li.is-done .first-project-title {
+  color: var(--text-muted);
+}
+
+.first-project-steps li.is-next .first-project-title {
+  font-weight: 600;
+}
+
+.first-project-steps .hint {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.first-project-steps .button {
+  min-height: var(--target);
+}
+
+.first-project-count {
+  margin: 0;
+  font-size: 0.9rem;
 }

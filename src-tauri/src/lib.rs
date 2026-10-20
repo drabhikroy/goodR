@@ -11,8 +11,10 @@
 //! stand-in backend, and that the file rules in `files.rs` cannot be skipped.
 
 mod assistant;
+mod bib;
 mod examples;
 mod files;
+mod fresh;
 mod menu;
 mod latex;
 mod render;
@@ -442,6 +444,29 @@ fn read_text(state: State<'_, AppState>, path: String) -> CommandResult<String> 
     files::read_text(&path).map_err(text_error)
 }
 
+/// Adds a BibTeX entry to references.bib beside a document the person
+/// opened, and returns the key to cite it by.
+#[tauri::command]
+fn bib_add(state: State<'_, AppState>, document: String, entry: String) -> CommandResult<String> {
+    let document = state.allowed.lock().unwrap().check(Path::new(&document)).map_err(text_error)?;
+    let file = document.parent().ok_or("The document has no folder.")?.join("references.bib");
+    let existing = if file.exists() { files::read_text(&file).map_err(text_error)? } else { String::new() };
+    let (text, key) = bib::add_entry(&existing, &entry)?;
+    if text != existing {
+        files::write_bytes(&file, text.as_bytes()).map_err(text_error)?;
+    }
+    Ok(key)
+}
+
+/// Looks up a citation in R, which reaches doi.org and Crossref with its
+/// own web access: the BibTeX for a DOI, or the works matching a title.
+#[tauri::command]
+async fn r_cite(state: State<'_, AppState>, session: String, kind: String, query: String) -> CommandResult<Value> {
+    let call = rsession::helpers::cite_call(&kind, &query).ok_or("kind must be doi or search")?;
+    let text = current(&state, &session).await?.query(&call).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 #[tauri::command]
 fn write_text(state: State<'_, AppState>, path: String, contents: String) -> CommandResult<()> {
     let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
@@ -760,6 +785,13 @@ async fn r_undo(state: State<'_, AppState>, session: String) -> CommandResult<Va
     parse_helper_json(&text).map_err(text_error)
 }
 
+/// Code restyled by styler, for Tidy code.
+#[tauri::command]
+async fn r_style(state: State<'_, AppState>, session: String, code: String) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(&rsession::helpers::style_call(&code)).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 /// A function's title, package, and usage, for quick help on hover.
 #[tauri::command]
 async fn r_brief(state: State<'_, AppState>, session: String, name: String) -> CommandResult<Value> {
@@ -784,6 +816,14 @@ async fn r_missing_packages(state: State<'_, AppState>, session: String, names: 
 /// Sets the default plot colors to the chosen color vision palette, for
 /// base graphics and for ggplot2 discrete scales. Only hex colors pass, so
 /// nothing but colors can reach R through this call.
+/// Turns the app's plot style on or off in one session. The four colors
+/// are the background, text, quieter text, and grid, checked as hex values.
+#[tauri::command]
+async fn r_plot_style(state: State<'_, AppState>, session: String, on: bool, colors: Vec<String>) -> CommandResult<()> {
+    let call = rsession::helpers::plot_style_call(on, &colors).ok_or_else(|| "plot colors must be four hex values such as #1F5F8B".to_string())?;
+    current(&state, &session).await?.query(&call).await.map(|_| ()).map_err(text_error)
+}
+
 #[tauri::command]
 async fn r_set_palette(state: State<'_, AppState>, session: String, colors: Vec<String>) -> CommandResult<()> {
     let valid = colors.iter().all(|color| color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit()));
@@ -840,6 +880,7 @@ pub fn run() {
         .manage(assistant::AssistantState::new())
         .manage(render::RenderState::default())
         .manage(latex::LatexState::new())
+        .manage(fresh::FreshState::default())
         .manage(shiny::ShinyState::default())
         .setup(move |app| {
             let state = menu::MenuState {
@@ -945,8 +986,12 @@ pub fn run() {
             r_step,
             r_undo,
             r_brief,
+            r_style,
             r_set_plot_size,
             r_set_palette,
+            r_plot_style,
+            r_cite,
+            bib_add,
             r_set_working_dir,
             r_data_meta,
             r_data_rows,
@@ -963,6 +1008,8 @@ pub fn run() {
             assistant::assistant_stop,
             render::render_start,
             latex::latex_status,
+            fresh::fresh_check,
+            fresh::fresh_stop,
             latex::latex_install,
             latex::latex_cancel,
             latex::latex_remove,

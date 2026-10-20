@@ -77,8 +77,23 @@ export interface Backend {
   undo(session: string): Promise<UndoResult>;
   /** A function's title, package, and usage, for quick help. */
   brief(session: string, name: string): Promise<Brief>;
+  /** Code restyled by styler, or that styler is missing, or why it failed. */
+  style(session: string, code: string): Promise<{ missing: boolean; text?: string; error?: string }>;
+  /** Runs code in a new R, with no saved objects or startup files, in the
+   * folder of `file` or its project, and says where it first failed. */
+  freshCheck(file: string | null, code: string): Promise<{ ok: boolean; line: number | null; message: string; ran: number }>;
+  freshStop(): Promise<void>;
+  /** Looks up a citation through R: BibTeX for a DOI, or Crossref's
+   * reply to a search, as text, or why it could not. */
+  cite(session: string, kind: "doi" | "search", query: string): Promise<{ ok: boolean; text: string }>;
+  /** Adds a BibTeX entry to references.bib beside a document, returning
+   * the key to cite. */
+  bibAdd(document: string, entry: string): Promise<string>;
   setPlotSize(session: string, width: number, height: number, ratio: number): Promise<void>;
   setPalette(session: string, colors: string[]): Promise<void>;
+  /** Turns the app's plot style on or off: background, text, quieter
+   * text, and grid colors, in that order. */
+  setPlotStyle(session: string, on: boolean, colors: string[]): Promise<void>;
   /** Moves R to the folder of a script that was opened, returning it. */
   setWorkingDir(session: string, file: string): Promise<string>;
   dataMeta(session: string, name: string): Promise<DataMeta>;
@@ -205,7 +220,13 @@ async function tauriBackend(): Promise<Backend> {
     step: (session, summarize, fresh, keep, profile) => invoke("r_step", { session, summarize, fresh, keep, profile }),
     undo: (session) => invoke("r_undo", { session }),
     brief: (session, name) => invoke("r_brief", { session, name }),
+    style: (session, code) => invoke("r_style", { session, code }),
+    freshCheck: (file, code) => invoke("fresh_check", { file, code }),
+    freshStop: () => invoke("fresh_stop"),
+    cite: (session, kind, query) => invoke("r_cite", { session, kind, query }),
+    bibAdd: (document, entry) => invoke("bib_add", { document, entry }),
     setPlotSize: (session, width, height, ratio) => invoke("r_set_plot_size", { session, width, height, ratio }),
+    setPlotStyle: (session, on, colors) => invoke("r_plot_style", { session, on, colors }),
     setPalette: (session, colors) => invoke("r_set_palette", { session, colors }),
     setWorkingDir: (session, file) => invoke("r_set_working_dir", { session, file }),
     dataMeta: (session, name) => invoke("r_data_meta", { session, name }),

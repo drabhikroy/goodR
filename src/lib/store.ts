@@ -48,6 +48,10 @@ export type OutputItem =
 /** A card moves from queued to running to one of the four endings. */
 export type BlockStatus = "queued" | "running" | "ok" | "error" | "stopped" | "skipped";
 
+/** The check that a script runs in a new R: running, or how it ended,
+ * with the zero based line that failed. */
+export type FreshCheck = { file: string; status: "running" | "ok" | "failed"; line: number | null; message: string; ran: number };
+
 /** One run of editor code and everything it produced. */
 export type Block = {
   id: string;
@@ -72,6 +76,9 @@ export type Block = {
   profile?: RunProfile | null;
   /** Set once Undo has put back what this run changed. */
   undone?: boolean;
+  /** Set on a result kept from the last time the app was open. Its
+   * objects are not in R until the code runs again. */
+  restored?: boolean;
 };
 
 /** A run this long is worth a note on its result. Shorter ones would only
@@ -118,7 +125,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** What the canvas on the right shows: its own feed of results, or one of
@@ -261,6 +268,8 @@ export type State = {
     showStart: boolean;
     /** Hides everything but the script and the result on the stage. */
     focus: boolean;
+    /** Whether the guided first project's card is showing. */
+    guide: boolean;
   };
   /** The help page on show, with the pages before and after it. */
   help: { page: HelpView | null; back: HelpRef[]; forward: HelpRef[]; query: string; loading: boolean; missing: string };
@@ -269,6 +278,8 @@ export type State = {
   /** Installed packages, read when the Packages pane is shown. */
   packages: PackageInfo[] | null;
   notice: { text: string; tone: "info" | "error" } | null;
+  /** Check it runs from scratch, for one file: under way, or what it found. */
+  freshCheck: FreshCheck | null;
   announce: string;
   assistant: AssistantState;
   /** The latest render, or null before the first one. */
@@ -342,6 +353,11 @@ export const defaultSettings: Settings = {
   renderOnSave: true,
   pdfEngine: "auto",
   latexDir: "",
+  hints: true,
+  keepResults: true,
+  plotStyle: false,
+  compact: false,
+  readingWidth: true,
 };
 
 const initial: State = {
@@ -367,11 +383,12 @@ const initial: State = {
   cursorLine: 0,
   dropHover: -1,
   consoleDraft: null,
-  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false, focus: false },
+  ui: { inspector: true, sidebar: true, palette: false, dialog: null, paletteQuery: "", panel: "canvas", plotView: null, stage: null, stagePin: null, beacon: null, newProjectTemplate: "analysis", showHelp: false, tour: null, showStart: false, focus: false, guide: false },
   help: { page: null, back: [], forward: [], query: "", loading: false, missing: "" },
   packages: null,
   importFile: null,
   notice: null,
+  freshCheck: null,
   announce: "",
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
   report: null,

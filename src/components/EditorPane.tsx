@@ -6,8 +6,9 @@ import { createRoot } from "react-dom/client";
 import { dismissMissing, goToLine, installPackages, lastRanLine, newFile, restartAndRunTo, restartR } from "../lib/app";
 import * as editor from "../lib/editor";
 import { applyShinyFix, goToAppLine } from "../lib/shiny";
+import { checkFromScratch, dismissCheck, goToCheckLine, stopCheck } from "../lib/resultsTools";
 import { getState, useStore } from "../lib/store";
-import { AlertIcon, ChevronIcon, TriangleIcon, WarnIcon } from "./Icons";
+import { AlertIcon, CheckIcon, ChevronIcon, TriangleIcon, WarnIcon } from "./Icons";
 import { OutputCard } from "./OutputCard";
 
 // Output cards inside the editor are separate React roots, mounted into the
@@ -26,6 +27,7 @@ export function EditorPane() {
       <RStatusBanner />
       <PackageBanner />
       <ShinyBanner />
+      <FreshBanner />
       <div className={`editor-area layout-${layout}`}>
         <div className="editor-host-wrap">
           <EditorHost />
@@ -205,6 +207,63 @@ function ShinyBanner() {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * What Check it runs from scratch found, for the file in front: under
+ * way, ran to the end, or the line that failed in a new R and why. A
+ * failure there usually means the script leans on something done by hand,
+ * so the banner says so in those words.
+ */
+function FreshBanner() {
+  const check = useStore((state) => state.freshCheck);
+  const active = useStore((state) => state.active);
+  if (!check || check.file !== active) return null;
+  if (check.status === "running") {
+    return (
+      <div className="banner tone-info" role="status">
+        <span className="banner-text">Running this script in a new R, from the first line to the last.</span>
+        <button type="button" className="button quiet" onClick={stopCheck}>
+          Stop
+        </button>
+      </div>
+    );
+  }
+  if (check.status === "ok") {
+    return (
+      <div className="banner tone-ok" role="status">
+        <CheckIcon size={16} />
+        <span className="banner-text">
+          <strong>It runs from scratch.</strong> All {check.ran} {check.ran === 1 ? "statement" : "statements"} ran in a new R, so it should run the same on another computer.
+        </span>
+        <button type="button" className="button quiet" onClick={dismissCheck}>
+          Close
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="banner tone-warn" role="alert">
+      <WarnIcon size={16} />
+      <div className="banner-text">
+        <strong>{check.line === null ? "It did not run from scratch." : `In a new R, line ${check.line + 1} fails.`}</strong> {check.message}
+        <p className="muted">
+          It works here because of something R already has, such as an object made at the prompt, a package loaded by hand, or a line since deleted. Write that step into the script.
+        </p>
+      </div>
+      {check.line !== null && (
+        <button type="button" className="button primary" onClick={goToCheckLine}>
+          Go to line {check.line + 1}
+        </button>
+      )}
+      <button type="button" className="button" onClick={checkFromScratch}>
+        Check again
+      </button>
+      <button type="button" className="button quiet" onClick={dismissCheck}>
+        Close
+      </button>
     </div>
   );
 }

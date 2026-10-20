@@ -17,6 +17,8 @@
 //!   ready, errors inside the running app, and why it ended. It also
 //!   plans exporting an app as a web page that runs without R.
 //! - `serve` previews an exported web page on a loopback port.
+//! - `fresh` runs a script in a new R, one statement at a time, to check
+//!   that it works from a clean start.
 //! - `latex` finds a LaTeX on the computer for PDFs, or installs TinyTeX
 //!   into a folder of the app's own.
 //!
@@ -25,6 +27,7 @@
 //! clean start, and nothing in the person's workspace is changed by it.
 
 pub mod find;
+pub mod fresh;
 pub mod latex;
 pub mod parse;
 pub mod plan;

@@ -77,6 +77,20 @@ export type Settings = {
   pdfEngine: PdfEngine;
   /** The folder of the LaTeX to use, or empty for the first one found. */
   latexDir: string;
+  /** Whether the editor points out habits that cause trouble later, such
+   * as T for TRUE, with a dotted line and a suggestion. */
+  hints: boolean;
+  /** Whether results are kept on this computer and shown again, marked
+   * as from last time, when the app opens. */
+  keepResults: boolean;
+  /** Whether new plots take the app's colors and type, so they match the
+   * canvas. Plots saved to files are unchanged either way. */
+  plotStyle: boolean;
+  /** Tighter spacing around panes, for small screens. Targets stay large
+   * enough to hit. */
+  compact: boolean;
+  /** Whether a document's text is kept to a comfortable line length. */
+  readingWidth: boolean;
 };
 
 export type PdfEngine = "auto" | "typst" | "latex";

@@ -12,6 +12,7 @@
 // report or a running app now slide over the canvas as sheets, opened from
 // the buttons on its top bar, and close back to it.
 
+import { saveResultsAsReport } from "../lib/resultsTools";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   activateTab,
@@ -612,7 +613,10 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
               {item.name} <span className="timeline-count">{counts[item.id]}</span>
             </button>
           ))}
-          <button type="button" className="button small quiet timeline-clear" onClick={clearConsole}>
+          <button type="button" className="button small quiet timeline-clear" onClick={saveResultsAsReport}>
+            Save as report
+          </button>
+          <button type="button" className="button small quiet" onClick={clearConsole}>
             Clear
           </button>
         </div>
@@ -651,9 +655,14 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
           {!shown.length && <span className="muted timeline-none">Nothing of this kind yet</span>}
         </div>
         {outputs.length <= FILTER_FROM && (
-          <button type="button" className="button small quiet timeline-clear" onClick={clearConsole}>
-            Clear
-          </button>
+          <div className="timeline-actions">
+            <button type="button" className="button small quiet" onClick={saveResultsAsReport}>
+              Save as report
+            </button>
+            <button type="button" className="button small quiet" onClick={clearConsole}>
+              Clear
+            </button>
+          </div>
         )}
       </div>
     </div>

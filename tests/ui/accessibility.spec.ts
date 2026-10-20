@@ -358,3 +358,30 @@ for (const appearance of ["Light", "Dark", "Paper"]) {
     expect(await smallTargets(page)).toEqual([]);
   });
 }
+
+test("the editing dialogs, the first project, and the compact layout pass the same checks", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "keep <- c(T, F)\nkeep\n");
+  await page.keyboard.press("F2");
+  await expect(page.getByRole("dialog", { name: "Rename keep" })).toBeVisible();
+  await audit(page);
+  expect(await smallTargets(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+Shift+f");
+  await page.getByRole("searchbox", { name: "Find" }).fill("penguins");
+  await expect(page.getByRole("dialog", { name: "Find in all files" }).getByRole("region").first()).toBeVisible();
+  await audit(page);
+  expect(await smallTargets(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.insertText("first project");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Your first project" })).toBeVisible();
+  await audit(page);
+  expect(await smallTargets(page)).toEqual([]);
+  await page.keyboard.press("Control+,");
+  await page.getByRole("checkbox", { name: /^Compact/ }).check();
+  await page.keyboard.press("Escape");
+  await audit(page);
+  expect(await smallTargets(page)).toEqual([]);
+});

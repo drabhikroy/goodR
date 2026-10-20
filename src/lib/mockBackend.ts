@@ -229,6 +229,11 @@ function helpHtml(name: string, page: { package: string; title: string; usage: s
 }
 
 /** Functions the stand-in completes, and the arguments of a few. */
+const MOCK_DOI = "10.1111/maps.13863";
+const MOCK_BIBTEX = "@article{Gattacceca_2022, title={The Meteoritical Bulletin}, journal={Meteoritics & Planetary Science}, DOI={10.1111/maps.13863}, year={2022}}";
+// references.bib as the stand-in writes it.
+let bibFile = "";
+
 const MOCK_FUNCTIONS = ["mean", "median", "merge", "message", "summary", "subset", "sum", "lm", "library", "length", "read.csv", "plot", "print", "head", "aggregate", "confint"];
 const MOCK_ARGS: Record<string, string[]> = { mean: ["x", "trim", "na.rm"], lm: ["formula", "data", "subset", "weights"], "read.csv": ["file", "header", "sep", "na.strings"], head: ["x", "n"] };
 
@@ -282,6 +287,11 @@ export function createMockBackend(): Backend {
     renderOnSave: true,
     pdfEngine: "auto",
     latexDir: "",
+    hints: true,
+    keepResults: true,
+    plotStyle: false,
+    compact: false,
+    readingWidth: true,
   };
     // Listeners for R events and menu clicks, as the real backend has.
   const listeners = new Set<(session: string, generation: number, event: REvent) => void>();
@@ -757,6 +767,37 @@ export function createMockBackend(): Backend {
       r.snap = null;
       return { ok: true, restored, removed };
     },
+    // A rough stand-in for styler: spaces around arrows and after commas.
+    // A test can say styler is missing with window.goodforNoStyler.
+    style: async (_session, code) => {
+      if ((window as unknown as { goodforNoStyler?: boolean }).goodforNoStyler && !installed.has("styler")) return { missing: true };
+      return { missing: false, text: code.replace(/\s*<-\s*/g, " <- ").replace(/,(?=\S)/g, ", ") };
+    },
+    // A fresh run passes, unless a test names the line that fails with
+    // window.goodforFreshFail.
+    freshCheck: async (_file, code) => {
+      await delay(300);
+      const fail = (window as unknown as { goodforFreshFail?: { line: number; message: string } }).goodforFreshFail;
+      const statements = code.split("\n").filter((line) => line.trim() && !line.trim().startsWith("#")).length;
+      if (fail) return { ok: false, line: fail.line, message: fail.message, ran: Math.max(0, fail.line - 1) };
+      return { ok: true, line: null, message: "", ran: statements };
+    },
+    freshStop: async () => {},
+    // One reference to find, by its DOI or by words from its title.
+    cite: async (_session, kind, query) => {
+      await delay(120);
+      if (kind === "doi") {
+        return query === MOCK_DOI ? { ok: true, text: MOCK_BIBTEX } : { ok: false, text: "cannot open the connection" };
+      }
+      const items = /meteor/i.test(query)
+        ? [{ DOI: MOCK_DOI, title: ["The Meteoritical Bulletin"], author: [{ family: "Gattacceca" }, { family: "McCubbin" }], issued: { "date-parts": [[2022]] }, "container-title": ["Meteoritics & Planetary Science"] }]
+        : [];
+      return { ok: true, text: JSON.stringify({ message: { items } }) };
+    },
+    bibAdd: async (_document, entry) => {
+      bibFile = bibFile.includes(entry) ? bibFile : `${bibFile}${entry}\n`;
+      return /\{([^,]+),/.exec(entry)?.[1] ?? "ref";
+    },
     brief: async (_session, name) => {
       const page = MOCK_HELP[name];
       if (page) return { found: true, package: page.package, title: page.title, usage: page.usage };
@@ -765,6 +806,7 @@ export function createMockBackend(): Backend {
     },
     setPlotSize: async () => {},
     setPalette: async () => {},
+    setPlotStyle: async () => {},
     // Only the example data frame can be viewed, and only once R has it.
     dataMeta: async (session, name) => {
       if (!["penguins", "mass_by_species"].includes(name) || !fake(session).objects.some((object) => object.name === name)) throw new Error(`object '${name}' not found`);

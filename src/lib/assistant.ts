@@ -213,7 +213,7 @@ export function clearConversation() {
 
 /** The selected code, or the statement under the cursor when nothing is
  * selected, with the lines it covers. */
-function codeAtCursor(): { file: string; code: string; from: number; to: number } | null {
+export function codeAtCursor(): { file: string; code: string; from: number; to: number } | null {
   const { active } = getState();
   if (!active || active.startsWith("data:")) return null;
   const position = editor.cursor(active);

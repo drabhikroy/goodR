@@ -9,6 +9,7 @@ import { OpeningScreen } from "./components/OpeningScreen";
 import { Beacon, Tour } from "./components/Tour";
 import { setTour } from "./lib/app";
 import { Workspace } from "./components/Workspace";
+import { FirstProject } from "./components/FirstProject";
 
 let started = false;
 let tourOffered = false;
@@ -89,6 +90,7 @@ export function App() {
     <>
       <div className="window">{showHelp ? <HelpScreen /> : hasFiles && !showStart ? <Workspace /> : <OpeningScreen />}</div>
       {!showHelp && <Tour />}
+      {!showHelp && hasFiles && !showStart && <FirstProject />}
       <Beacon />
       <DropOverlay />
       <Dialogs />

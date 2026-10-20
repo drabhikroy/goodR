@@ -12,6 +12,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { hideHelpScreen, openExamples, openUrl, showMe, startTour } from "../lib/app";
+import { startGuide } from "../lib/firstProject";
 import { TARGETS, type GuideTarget } from "../lib/guide";
 import { COMMANDS, keyLabel } from "../lib/commands";
 import { useStore } from "../lib/store";
@@ -134,6 +135,10 @@ function StartHere({ go }: { go: (id: string) => void }) {
           <span className="start-card-title">Open the examples</span>
           <span className="start-card-hint">Scripts, a report, and Shiny apps to try things on</span>
         </button>
+        <button type="button" className="start-card" onClick={startGuide}>
+          <span className="start-card-title">Do a first project</span>
+          <span className="start-card-hint">Five steps with your own data, from a file to a report</span>
+        </button>
       </div>
       <h3>Find your way around</h3>
       <p>Press any part of this drawing and Help will close and point it out in the app.</p>
@@ -168,7 +173,7 @@ const TOPICS: Topic[] = [
     group: "Get started",
     label: "Start here",
     summary: "Write R on the left and see what it makes on the right. Here is how to find your feet.",
-    words: "tour examples map welcome",
+    words: "tour examples map welcome first project guide steps",
     body: () => null,
   },
   {
@@ -198,6 +203,36 @@ const TOPICS: Topic[] = [
         <p>
           Not sure how to start? Press <kbd>{keyLabel("⌘K")}</kbd> and type <strong>insert</strong> for ready made code, such as reading a CSV file, a bar chart, or a t-test. It goes in at the cursor,
           and Tab moves between the parts to fill in.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "editing",
+    group: "Writing and running",
+    label: "Changing code",
+    summary: "Find in every file, rename, tidy up, and see what a line does.",
+    words: "find search all files rename refactor tidy format style styler explain lint hint suggestion",
+    body: () => (
+      <>
+        <p>
+          <kbd>{keyLabel("⇧⌘F")}</kbd> finds text in every open file and every script in the project, listed by file. Choose a line to go straight to it.
+        </p>
+        <p>
+          <kbd>F2</kbd> on a name renames it everywhere in the file. Before anything changes, it shows each line that will, and it leaves alone the same word in text, in comments, after a <code>$</code>, and as
+          an argument name such as <code>data =</code>.
+        </p>
+        <p>
+          <kbd>{keyLabel("⇧⌘A")}</kbd> tidies the code: spaces around arrows, even indenting, one style throughout. It uses styler, the tidyverse&#8217;s own tool, and offers to install it the first time. It works
+          on the selection, the chunk you are in, or the whole script, and one Undo puts it back.
+        </p>
+        <p>
+          <kbd>{keyLabel("⌥⌘E")}</kbd> says what the code at the cursor does, step by step, in the order R does it, with what each function is for. No assistant is needed. When the assistant is set up, it can
+          say more.
+        </p>
+        <p>
+          A dotted line under some code is a suggestion, not an error: a habit that works today and causes trouble later, such as <code>T</code> for <code>TRUE</code> or <code>1:length(x)</code>. Rest the
+          pointer on it to see why, and change it with one click. Settings, under Editor, turns these off.
         </p>
       </>
     ),
@@ -324,9 +359,37 @@ const TOPICS: Topic[] = [
           turns that off.
         </p>
         <p>
+          Insert citation, in the Edit menu, cites a paper from its DOI or a few words of its title. It finds the reference, adds it to references.bib beside the document, names that file in the header,
+          and puts the citation at the cursor. The list of references appears when the report renders.
+        </p>
+        <p>
           New report, on the opening screen, starts one for you. The examples include a short Quarto report and two R Markdown files to try.
         </p>
         <ExamplesButton />
+      </>
+    ),
+  },
+  {
+    id: "keeping",
+    group: "Making things",
+    label: "Keeping and sharing results",
+    summary: "Results that last, a report from them, and a check that the script runs anywhere.",
+    words: "keep restore last time save report quarto reproducible fresh scratch clean plot theme style match",
+    body: () => (
+      <>
+        <p>
+          Results stay on the canvas when you close the app, and come back next time beside the code that made them, marked From last time. The objects behind them are not in R until you run the code
+          again. Clear, under the timeline, forgets them, and Settings, under Results, turns keeping off.
+        </p>
+        <p>
+          Save as report, under the timeline, turns the results on the canvas into a Quarto document, one chunk for each result, in the order you made them. Write what they mean between the chunks, then
+          render it. The code runs again as it renders, so the report is made fresh from your data.
+        </p>
+        <p>
+          Check it runs from scratch, in the Run menu, runs the whole script in a new R, with nothing left over from your work. A script often works only because of something done by hand, such as an object
+          made at the prompt or a package loaded and never written in. If so, the check says which line fails, and why.
+        </p>
+        <p>Plots match the app, in Settings under Results, gives new plots the app&#8217;s page, text, and grid colors, light or dark, for base R plots and ggplot2 alike.</p>
       </>
     ),
   },
@@ -474,6 +537,10 @@ const TOPICS: Topic[] = [
         <p>Appearance offers Light, Dark, and Paper, a warm, softer page for long reading, or matches your computer.</p>
         <p>
           Accessibility has color palettes for each kind of color vision, and one in grays. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
+        </p>
+        <p>
+          Compact, under Appearance, tightens the space around panes for a small screen, and keeps every button just as easy to hit. Documents wrap at a comfortable line length unless you turn that off
+          there too.
         </p>
         <p>Menus can show just the essentials, which keeps things simple while you learn, or every command.</p>
       </>

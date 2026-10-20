@@ -220,6 +220,36 @@ to download Ollama and the models you choose.
   or a t-test, with the parts to fill in selected in turn by Tab
 - **Focus mode.** Option Command F leaves only the script and the result on
   the stage, with Leave focus always in view
+- **Find, rename, and tidy.** Shift Command F finds text in every open
+  file and every script in the project. F2 renames an object everywhere in
+  the file, and only where it is that object, after showing each line it
+  will change. Shift Command A tidies code with styler, the tidyverse
+  style, as one edit that one Undo takes back
+- **What does this code do?** Option Command E explains the code at the
+  cursor step by step, in the order R runs it, with what each function is
+  for, read from R's own help. No assistant is needed
+- **Gentle hints.** A dotted line marks habits that work today and cause
+  trouble later, such as T for TRUE, 1:length(x), or setwd() in a project.
+  Rest the pointer on it for the reason and a one click change
+- **Results that last.** Results come back the next time a file opens,
+  marked as from last time, beside the code that made them
+- **Results into a report.** Save as report, under the timeline, turns the
+  results on the canvas into a Quarto document, one chunk per result
+- **Check it runs from scratch.** In the Run menu. The script runs in a
+  new R with nothing left over from your work, and the line that fails
+  there, if any, is named with the reason it most likely fails
+- **Plots that match the app.** An optional style, under Results, gives
+  base R and ggplot2 plots the app's page, text, and grid colors, light or
+  dark
+- **Citations.** Insert citation finds a paper by its DOI or its title,
+  adds it to references.bib beside the document, names that file in the
+  header, and puts the citation at the cursor
+- **A guided first project.** Five steps on your own data, from reading a
+  file to a written report. Each step ticks itself off when you do it, by
+  any means
+- **Compact and comfortable.** A compact layout for small screens that
+  keeps every target easy to hit, and documents that wrap at a
+  comfortable line length
 - **An optional assistant on your own computer.** Set it up in three
   steps: use the Ollama already on your Mac or a private copy kept inside
   the app, let the app check your Mac's memory and disk if you wish, and
