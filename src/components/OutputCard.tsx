@@ -17,6 +17,7 @@ import { applyFix, copyResult, editPlotCode, installPackages, openExportPlot, ru
 import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
+import { openAskOnline } from "../lib/trace";
 import { isQuiet, SLOW_MS, useStore, type Block, type OutputItem } from "../lib/store";
 import { ExerciseResult } from "./ExerciseResult";
 import { StatsWriteUp } from "./StatsWriteUp";
@@ -388,6 +389,9 @@ function ErrorItem({ message, traceback, parsed, blockId }: { message: string; t
             <SparkIcon size={14} /> Ask the assistant
           </button>
         )}
+        <button type="button" className="button quiet" onClick={() => openAskOnline(blockId)}>
+          Ask for help online
+        </button>
         <button type="button" className="button quiet" aria-expanded={showOriginal} onClick={() => setShowOriginal(!showOriginal)}>
           {showOriginal ? "Hide the R message" : "Show the R message"}
         </button>

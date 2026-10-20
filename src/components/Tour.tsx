@@ -190,6 +190,42 @@ const STEPS: Step[] = [
       </>
     ),
   },
+  {
+    title: "Help as you write",
+    body: () => `Each line is tidied as you finish it, with spaces where R style puts them. Write a comment saying what the next lines should do and press ${keyLabel("⌥⌘G")}, and the assistant drafts the code under it. Nothing goes in until you press Insert.`,
+    art: (
+      <>
+        <Card x={14} y={18} w={292} h={134} />
+        <text x={30} y={46} className="v-code">
+          # mean magnitude by kind
+        </text>
+        <rect x={24} y={60} width="272" height="62" rx="6" className="v-band rise d1" />
+        <Line x={36} y={74} w={180} className="is-on fade d2" />
+        <Line x={36} y={90} w={128} className="is-on fade d3" />
+        <Line x={36} y={106} w={150} className="is-on fade d4" />
+        <rect x={228} y={128} width="64" height="16" rx="5" className="v-badge rise d5" />
+      </>
+    ),
+  },
+  {
+    title: "When a line fails",
+    body: () => "You get the reason in plain words, the spot underlined, and often a button that fixes it. If you are still stuck, Ask for help online writes the question forums want: the lines that led there, a sample of your data, and the error.",
+    target: "stage",
+    art: (
+      <>
+        <Card x={14} y={18} w={128} h={134} />
+        <Line x={28} y={40} w={80} />
+        <Line x={28} y={62} w={92} className="is-on" />
+        <path d="M28 76 q6 -5 12 0 t12 0 t12 0 t12 0" className="v-arrow fade d1" fill="none" />
+        <Arrow x={150} y={65} className="pulse" />
+        <Card x={196} y={30} w={110} h={110} className="rise d2" />
+        <Line x={208} y={48} w={70} className="fade d3" />
+        <Line x={208} y={64} w={86} className="fade d3" />
+        <rect x={208} y={84} width="86" height="18" rx="5" className="v-badge rise d4" />
+        <rect x={208} y={110} width="86" height="18" rx="5" className="v-band rise d5" />
+      </>
+    ),
+  },
 ];
 
 /** Ends the tour, remembering it was seen so it does not open by itself

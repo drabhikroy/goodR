@@ -173,7 +173,7 @@ test("the assistant's setup steps and conversation pass the same checks", async 
   await dialog.getByRole("button", { name: "Check this Mac" }).click();
   await audit(page);
   await dialog.getByRole("button", { name: "Continue" }).click();
-  await expect(dialog.locator(".model-card")).toHaveCount(6);
+  await expect(dialog.locator(".model-card")).toHaveCount(4);
   await audit(page);
   expect(await smallTargets(page)).toEqual([]);
   await dialog.locator(".model-card").filter({ hasText: "Qwen2.5 Coder 3B" }).getByRole("button", { name: /^Download/ }).click();

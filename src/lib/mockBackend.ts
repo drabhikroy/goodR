@@ -292,6 +292,8 @@ export function createMockBackend(): Backend {
     pdfEngine: "auto",
     latexDir: "",
     hints: true,
+    formatOnType: true,
+    scriptItalics: false,
     keepResults: true,
     plotStyle: false,
     compact: false,
@@ -843,6 +845,13 @@ export function createMockBackend(): Backend {
       if (MOCK_FUNCTIONS.includes(name)) return { found: true, package: "base", title: "", usage: `${name}(...)` };
       return { found: false };
     },
+    // A sample written the way dput() writes it, for the objects the mock
+    // knows, so the question dialog can be tested without R.
+    reprex: async (session, names) => {
+      const known = fake(session).objects.map((object) => object.name);
+      const data = Object.fromEntries(names.filter((name) => known.includes(name)).map((name) => [name, `structure(list(species = c("Adelie", "Gentoo"), body_mass_g = c(3750L, 5000L)), row.names = 1:2, class = "data.frame")`]));
+      return { data, r: "R version 4.4.1 (2024-06-14)", platform: "macOS Sonoma 14.5", packages: ["dplyr 1.1.4"] };
+    },
     setPlotSize: async () => {},
     setPalette: async () => {},
     setPlotStyle: async () => {},
@@ -1258,8 +1267,6 @@ const answerEmit = (event: AnswerEvent) => answerListeners.forEach((listener) =>
 const MOCK_MODELS = [
   { id: "qwen2.5-coder:3b", name: "Qwen2.5 Coder 3B", kind: "Small code model", sizeGb: 1.9, memoryFloorGb: 8, pros: ["Quick on any Apple silicon Mac", "Trained mostly on code, so it writes R that runs", "Small download"], cons: ["Explanations are brief and can miss the bigger picture", "Less able to reason through why a result looks odd"], thinks: false },
   { id: "qwen2.5-coder:7b", name: "Qwen2.5 Coder 7B", kind: "Code model", sizeGb: 4.7, memoryFloorGb: 16, pros: ["Clearly better code and error fixes than the small model", "Still quick on a Mac with 16 GB of memory"], cons: ["Slow on a Mac with 8 GB of memory", "Explanations lean technical unless asked to keep them plain"], thinks: false },
-  { id: "gemma3:4b", name: "Gemma 3 4B", kind: "General model", sizeGb: 3.3, memoryFloorGb: 8, pros: ["Explains output and statistics in clear, everyday words", "Fits a Mac with 8 GB of memory"], cons: ["Writes less reliable R than the code models, especially longer code"], thinks: false },
-  { id: "qwen3:8b", name: "Qwen3 8B", kind: "General model", sizeGb: 5.2, memoryFloorGb: 16, pros: ["Good at walking through why an error happened", "Balances explanation and code well"], cons: ["Larger download than the code models of similar skill", "Can be wordy, though the app asks for short answers"], thinks: true },
   { id: "qwen2.5-coder:14b", name: "Qwen2.5 Coder 14B", kind: "Large code model", sizeGb: 9.0, memoryFloorGb: 24, pros: ["The strongest code of the models that fit a 24 to 32 GB Mac", "Handles longer scripts and pipelines"], cons: ["A 9 GB download", "Answers arrive noticeably slower"], thinks: false },
   { id: "qwen3-coder:30b", name: "Qwen3 Coder 30B", kind: "Very large code model", sizeGb: 19.0, memoryFloorGb: 32, pros: ["The best code quality in this list", "Quicker than its size suggests, since only part of it works on each word"], cons: ["A 19 GB download", "Needs 32 GB of memory or more"], thinks: false },
 ];

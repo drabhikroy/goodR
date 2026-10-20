@@ -149,7 +149,17 @@ function onSetup(event: SetupEvent) {
   patch({ setup: event.done ? null : event });
 }
 
+// Answers that go somewhere other than the conversation, such as a draft
+// in the script, by request id.
+const answerListeners = new Map<string, (event: AnswerEvent) => void>();
+
 function onAnswer(event: AnswerEvent) {
+  const listener = answerListeners.get(event.id);
+  if (listener) {
+    listener(event);
+    if (event.done) answerListeners.delete(event.id);
+    return;
+  }
   patch((current) => ({
     turns: current.turns.map((turn) =>
       turn.id === event.id ? { ...turn, text: turn.text + event.text, done: event.done, error: event.error ? event.error.replace(/^Error: /, "") : turn.error } : turn,
@@ -200,6 +210,32 @@ export async function askAssistant(task: AssistantTask, label: string, replace: 
       answering: current.answering === id ? null : current.answering,
     }));
   }
+}
+
+/**
+ * Asks the assistant for code outside the conversation, handing each piece
+ * of the answer to `onText` as it arrives and the outcome to `onDone`.
+ * Returns false when no model is set up, after opening the setup.
+ */
+export async function askForCode(request: string, onText: (text: string) => void, onDone: (error: string) => void): Promise<boolean> {
+  const { model } = getState().assistant;
+  if (!model) {
+    notify("Set up the assistant first. It runs on this computer and takes a few minutes.");
+    openAssistantSetup();
+    return false;
+  }
+  const id = crypto.randomUUID();
+  answerListeners.set(id, (event) => {
+    if (event.text) onText(event.text);
+    if (event.done) onDone(event.error ? event.error.replace(/^Error: /, "") : "");
+  });
+  try {
+    await api.assistantAsk(id, model, { kind: "writeCode", request }, context(), []);
+  } catch (error) {
+    answerListeners.delete(id);
+    onDone(String(error).replace(/^Error: /, ""));
+  }
+  return true;
 }
 
 export function stopAnswer() {

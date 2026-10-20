@@ -138,7 +138,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace" | "askOnline";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** What the canvas on the right shows: its own feed of results, or one of
@@ -369,6 +369,8 @@ export const defaultSettings: Settings = {
   pdfEngine: "auto",
   latexDir: "",
   hints: true,
+  formatOnType: true,
+  scriptItalics: false,
   keepResults: true,
   plotStyle: false,
   compact: false,

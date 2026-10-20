@@ -34,3 +34,35 @@ barplot(table(floor(seen$year / 10) * 10), las = 2, col = "#1F5F8B", border = NA
 boxplot(log10(mass_g) ~ fall, data = subset(meteorites, mass_g > 0),
         names = c("Seen falling", "Found later"), col = c("#C8601F", "#1F5F8B"),
         ylab = "Mass, as a power of ten grams")
+
+# The night sky ----
+#
+# bright_stars.csv holds every star you could see from a town on a
+# clear night: its name, how bright it looks, how far away it is, and
+# its true color, as a hex code ready for plotting.
+
+stars <- read.csv("data/bright_stars.csv")
+
+# The whole sky, flattened, on a dark background. Brighter stars are
+# shown larger, as the eye sees them. Lower magnitude means brighter.
+old <- par(bg = "#0B1020", fg = "#8A93A8", col.axis = "#8A93A8",
+           col.lab = "#C9D1E0", col.main = "#E8ECF4", mar = c(5, 6, 4, 2))
+plot(dec_degrees ~ ra_hours, data = stars, pch = 16,
+     cex = 0.25 + (4.6 - stars$magnitude) * 0.42, col = stars$color,
+     xlim = c(24, 0), ylim = c(-90, 90), xaxs = "i", yaxs = "i",
+     main = "Every star brighter than magnitude 4.5",
+     xlab = "Right ascension, hours", ylab = "Declination, degrees")
+brightest <- subset(stars, magnitude < 1)
+text(brightest$ra_hours, brightest$dec_degrees, brightest$name,
+     pos = 3, cex = 0.6, col = "#C9D1E0")
+
+# Temperature against the light a star gives off, on log scales: the
+# Hertzsprung-Russell diagram. Most stars sit on one diagonal band,
+# the main sequence. The giants float above it.
+plot(luminosity_sun ~ temperature_k, data = stars, log = "xy",
+     xlim = rev(range(stars$temperature_k)), pch = 16, col = stars$color,
+     yaxt = "n", main = "Hot, cool, faint, and brilliant",
+     xlab = "Surface temperature, kelvin", ylab = "")
+axis(2, at = 10^(-1:5), labels = format(10^(-1:5), big.mark = ",", scientific = FALSE), las = 1)
+mtext("Light given off, times the Sun's", side = 2, line = 4.5, col = "#C9D1E0")
+par(old)

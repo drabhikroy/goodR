@@ -19,8 +19,8 @@ distance_au <- c(Mercury = 0.39, Venus = 0.72, Earth = 1.00, Mars = 1.52,
 distance_au
 mean(distance_au)
 
-# Every object you make appears as a chip along the top of the
-# canvas. Point at a chip to see what it is.
+# Every object you make appears as a small card along the top of the
+# canvas. Point at a card to see what it is.
 light_minutes <- round(distance_au * 8.32, 1)
 light_minutes
 

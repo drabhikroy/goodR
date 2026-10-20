@@ -98,8 +98,10 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   opening anything from the opening screen does the same
 - **Text you can read, set your way.** The interface text is larger by
   default and scales from 90 to 150 percent. Code has its own settings:
-  six typefaces, each shown in a live sample, a size from 11 to 24 points,
-  three line spacings, and joined symbols for typefaces that have them.
+  fourteen free typefaces, each shown in a live sample, a size from 11 to
+  24 points, three line spacings, and joined symbols for typefaces that
+  have them. Script italics sets comments in Victor Mono's flowing italic
+  beside any of them, the look Fira Code iScript is known for.
   Line numbers, the current line band, wrapping, closing brackets,
   brackets colored by depth, and indent width are each one switch. Light,
   Dark, and Paper, a warm page for long reading, each pass the same
@@ -128,15 +130,17 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   screen or in the Help menu, copies a small project into R Examples in
   your Documents folder and opens it. Instead of the iris and mtcars
   everyone has seen, the examples use real data with a story in it:
-  meteorites seen falling and found on the Antarctic ice (NASA), birds
-  killed by lit windows in Chicago (Winger et al. 2019), planets around
+  meteorites seen falling and found on the Antarctic ice (NASA), the 894
+  stars bright enough to see from a town, with their true colors (HYG
+  Database), planets around
   other stars from which a model finds Kepler's third law again (Open
   Exoplanet Catalogue), and sixty years of space launches (Jonathan <!-- standards: proper name -->
   McDowell). There are first steps, data frames, plots, a model, errors
-  made on purpose, a Quarto report, two R Markdown files, and three Shiny
-  apps, one with mistakes for the checker to find. They run on a fresh R
-  with no extra packages, and opening them again brings back any file you
-  deleted while keeping your changes. Where each dataset comes from, and
+  made on purpose, a Quarto field guide to the night sky, two R Markdown
+  files, and four Shiny apps, one with mistakes for the checker to find.
+  They run on a fresh R with no extra packages. Opening them again brings
+  back any file you deleted, updates the files you have not changed to
+  the newest version, and keeps every change you made. Where each dataset comes from, and
   its license, is in the project's README
 - **Reports rendered beside the code.** A Quarto (.qmd) or R Markdown
   (.Rmd) file gets a Render button. The report renders in its own fresh R,
@@ -193,6 +197,12 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   Go to the Spot selects it. A misspelled name gets a one click fix with the
   name you probably meant. Errors at the prompt get the same treatment. R's own
   message is one click away
+- **Ask for help online.** On a result that failed, one press writes the
+  question the way Posit Community and Stack Overflow ask for it: only the
+  lines that led to the error, traced through the script, the error, and
+  the R and package versions. Data read from a file is replaced by a small
+  sample written with dput(), so anyone can run it. Review and edit it,
+  untick the sample if the data is private, then copy it. Nothing is sent
 - **Warnings in plain words too.** A warning, such as values that would not
   turn into numbers or rows a plot left out, is explained the same way,
   with a round mark instead of an error's triangle. A package that fails to
@@ -234,6 +244,9 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   the file, and only where it is that object, after showing each line it
   will change. Shift Command A tidies code with styler, the tidyverse
   style, as one edit that one Undo takes back
+- **Tidy as you type.** Finishing a line with Return sets its spacing:
+  around arrows and operators, after commas, none inside brackets. Only
+  that line changes, text in quotes is left alone, and Undo puts it back
 - **What does this code do?** Option Command E explains the code at the
   cursor step by step, in the order R runs it, with what each function is
   for, read from R's own help. No assistant is needed
@@ -263,8 +276,11 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   steps: use the Ollama already on your Mac or a private copy kept inside
   the app, let the app check your Mac's memory and disk if you wish, and
   choose a model from a short list that says what each is good and weaker
-  at. It explains errors and code in plain words, adds comments, suggests a
-  clearer version, and writes R from a description. Its code goes into your
+  at. Only code models are listed, since they write R that runs. It
+  explains errors and code in plain words, adds comments, suggests a
+  clearer version, and writes R from a description. Write a comment that
+  says what you want and press Option Command G, and a draft appears under
+  it, using your objects and columns, to insert, try again, or discard. Its code goes into your
   script only when you press Insert or Replace, after R's parser has
   checked that it can read it. Nothing leaves your computer
 - **An R for each project, found for you.** Every project has its own R,
@@ -311,8 +327,12 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   and `pkg::` calls, checks which packages are missing, and offers to
   install them. You can have it ask every time or install automatically
 - **Menus that grow with you.** Essentials shows what a new R user needs.
-  Everything adds advanced tools such as Run to Here and Restart and Run
-  All. A command palette finds any command by name
+  Everything adds six commands to the menus and the search: Run to Here,
+  Restart R and Run File, rendering straight to HTML, Word, or PDF, and
+  opening a Shiny app in the browser. It changes nothing else. A command
+  palette finds any command by name
+- **Reset.** Each Settings pane can be put back to how it started, or all
+  settings at once. Both ask first and leave your files alone
 - **Every R on the machine.** The app looks in the standard install folders
   for every R version, lists the newest first, and lets you switch
 
@@ -570,13 +590,14 @@ your computer.
 2. **This Mac.** If you agree, the app reads your Mac's memory, free disk
    space, and chip, to mark which models fit. You can skip this step.
    Nothing is saved or sent.
-3. **Models.** A short list of free models, each with what it is good and
-   weaker at for help with R, how much it downloads, and whether it fits
-   your Mac. The suggestion is the largest code model that fits well.
+3. **Models.** A short list of free code models, Qwen2.5 Coder in three
+   sizes and Qwen3 Coder, each with what it is good and weaker at for help
+   with R, how much it downloads, and whether it fits your Mac. The
+   suggestion is the largest that fits well.
    Models you already downloaded with Ollama are found and can be used.
    Add, remove, and switch models at any time.
 
-![The assistant's third setup step, Models. Six model cards are listed,
+![The assistant's third setup step, Models. Four model cards are listed,
 each with its size, a note on how well it fits this Mac, and what it is
 good and weaker at. One is marked Suggested for this Mac, and the largest
 is marked too large for this Mac's memory.](docs/images/assistant-setup.png)

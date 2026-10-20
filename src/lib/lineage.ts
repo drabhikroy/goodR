@@ -151,3 +151,27 @@ export function stepsAfter(steps: Step[], name: string, after: number): Step[] {
   }
   return found;
 }
+
+/** The lines a statement needs before it can run, first to last: the
+ * packages loaded before it, and for each name it reads, the steps behind
+ * that name and, in turn, behind the names those were made from. A name
+ * made only from files or built in data, with nothing else in the script
+ * behind it, is a root: a sample of it can stand in for its steps. */
+export function stepsLeadingTo(steps: Step[], reads: string[], before: number): { steps: Step[]; roots: Record<string, Step[]> } {
+  const needed = new Set<Step>();
+  const roots: Record<string, Step[]> = {};
+  const seen = new Set<string>();
+  const visit = (name: string, upTo: number) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const chain = stepsBehind(steps, name, upTo);
+    if (!chain.length) return;
+    for (const step of chain) needed.add(step);
+    const inputs = inputsOf(chain, name).filter((input) => steps.some((step) => step.from < chain[0].from && touches(step, input)));
+    if (!inputs.length) roots[name] = chain;
+    for (const input of inputs) visit(input, chain[0].from);
+  };
+  for (const name of reads) visit(name, before);
+  for (const step of steps) if (step.from < before && /^\s*(library|require|suppressPackageStartupMessages)\s*\(/.test(step.code)) needed.add(step);
+  return { steps: [...needed].sort((a, b) => a.from - b.from), roots };
+}

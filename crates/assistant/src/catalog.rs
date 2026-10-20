@@ -2,9 +2,11 @@
 //! it does poorly for help with R, and a fit check against this computer.
 //!
 //! The list is short on purpose. More choices make a first choice slower
-//! and harder (Hick 1952; Iyengar and Lepper 2000), and every model here
-//! answers a different need: a small one for any Mac, a larger one for
-//! better code, and general models that explain things in plainer words.
+//! and harder (Hick 1952; Iyengar and Lepper 2000). Every model here is
+//! trained mostly on code and writes R that runs, and each answers a
+//! different size of Mac, from a small one for any Mac to a large one for
+//! the best code. General models, which write less reliable R, are left
+//! out.
 //! The suggestion is worked out from fit alone, never from the maker, so
 //! the list stays even handed. Any other Ollama model the person installs
 //! themselves is found and can be used too.
@@ -53,26 +55,6 @@ pub const MODELS: &[Model] = &[
         pros: &["Clearly better code and error fixes than the small model", "Still quick on a Mac with 16 GB of memory"],
         cons: &["Slow on a Mac with 8 GB of memory", "Explanations lean technical unless asked to keep them plain"],
         thinks: false,
-    },
-    Model {
-        id: "gemma3:4b",
-        name: "Gemma 3 4B",
-        kind: "General model",
-        size_gb: 3.3,
-        memory_floor_gb: 8,
-        pros: &["Explains output and statistics in clear, everyday words", "Fits a Mac with 8 GB of memory"],
-        cons: &["Writes less reliable R than the code models, especially longer code"],
-        thinks: false,
-    },
-    Model {
-        id: "qwen3:8b",
-        name: "Qwen3 8B",
-        kind: "General model",
-        size_gb: 5.2,
-        memory_floor_gb: 16,
-        pros: &["Good at walking through why an error happened", "Balances explanation and code well"],
-        cons: &["Larger download than the code models of similar skill", "Can be wordy, though the app asks for short answers"],
-        thinks: true,
     },
     Model {
         id: "qwen2.5-coder:14b",

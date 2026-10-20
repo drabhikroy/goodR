@@ -150,7 +150,7 @@ export function OpeningScreen() {
               </button>
               <button type="button" className="examples-action" aria-labelledby="way-tour" aria-describedby="way-tour-hint" onClick={startTour}>
                 <span id="way-tour" className="examples-action-title">Take the tour</span>
-                <span id="way-tour-hint" className="examples-action-hint">Nine short steps around the workspace</span>
+                <span id="way-tour-hint" className="examples-action-hint">Eleven short steps around the workspace</span>
               </button>
               <button type="button" className="examples-action" aria-labelledby="way-first" aria-describedby="way-first-hint" onClick={startGuide}>
                 <span id="way-first" className="examples-action-title">Do a first project</span>

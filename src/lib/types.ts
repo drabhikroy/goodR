@@ -15,7 +15,21 @@ export type Layer = "essentials" | "everything";
 export type OutputLayout = "canvas" | "inline";
 /** How results under the code look: as cards, or as plain text. */
 export type ResultStyle = "cards" | "plain";
-export type CodeFont = "dm-mono" | "jetbrains-mono" | "ibm-plex-mono" | "fira-code" | "source-code-pro" | "system";
+export type CodeFont =
+  | "dm-mono"
+  | "jetbrains-mono"
+  | "ibm-plex-mono"
+  | "fira-code"
+  | "source-code-pro"
+  | "cascadia-code"
+  | "victor-mono"
+  | "monaspace-neon"
+  | "commit-mono"
+  | "geist-mono"
+  | "iosevka"
+  | "atkinson-hyperlegible-mono"
+  | "intel-one-mono"
+  | "system";
 export type LineSpacing = "compact" | "normal" | "relaxed";
 /** What the Run button runs: the line or selection, the chunk or section
  * the cursor is in, or the whole file. */
@@ -80,6 +94,12 @@ export type Settings = {
   /** Whether the editor points out habits that cause trouble later, such
    * as T for TRUE, with a dotted line and a suggestion. */
   hints: boolean;
+  /** Whether Return tidies the line it finishes: spaces around operators
+   * and after commas, as the tidyverse style guide lays code out. */
+  formatOnType: boolean;
+  /** Whether comments are written in a flowing script italic, beside
+   * whichever typeface the code uses. */
+  scriptItalics: boolean;
   /** Whether results are kept on this computer and shown again, marked
    * as from last time, when the app opens. */
   keepResults: boolean;
@@ -176,6 +196,10 @@ export type StatsCheck = { name: string; ok: boolean | null; detail: string; adv
 /** The write-up of a test or model: an APA sentence, one per term for
  * models with several, and the assumptions checked. */
 export type StatsReport = { found: boolean; title?: string; sentence?: string; terms?: { term: string; sentence: string }[]; checks?: StatsCheck[] };
+
+/** Samples of data frames as dput() writes them, by name, with the R
+ * version, the system, and the attached packages, for a forum question. */
+export type Reprex = { data: Record<string, string>; r: string; platform: string; packages: string[] };
 
 export type Brief ={ found: boolean; package?: string; title?: string; usage?: string };
 

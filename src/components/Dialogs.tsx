@@ -3,10 +3,10 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
+import { resetSettings, openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
 import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
 import { explainApp, exportApp, previewExport, revealExport, stopExport } from "../lib/shiny";
-import { keyLabel, searchCommands, searchSnippets, visibleCommands } from "../lib/commands";
+import { COMMANDS, keyLabel, searchCommands, searchSnippets, visibleCommands } from "../lib/commands";
 import { SNIPPETS } from "../lib/snippets";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, useStore } from "../lib/store";
@@ -16,8 +16,8 @@ import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { LatexPanel } from "./LatexPanel";
-import { CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
-import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, WarnIcon } from "./Icons";
+import { AskOnlineDialog, CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
+import { AppWindowIcon, ChartIcon, CheckIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, TriangleIcon, WarnIcon } from "./Icons";
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
@@ -95,6 +95,7 @@ export function Dialogs() {
       {dialog === "findInFiles" && <FindInFilesDialog />}
       {dialog === "cite" && <CiteDialog />}
       {dialog === "trace" && <TraceDialog />}
+      {dialog === "askOnline" && <AskOnlineDialog />}
       {palette && <CommandPalette />}
     </>
   );
@@ -157,6 +158,16 @@ function SettingsDialog() {
           {pane === "r" && <RPane />}
           {pane === "menus" && <MenusPane />}
         </div>
+      </div>
+      {/* Resetting is kept apart from the choices, at the foot, and asks
+          first, so it is found when wanted and never pressed by accident. */}
+      <div className="dialog-foot settings-foot">
+        <button type="button" className="button quiet" onClick={() => resetSettings(null)}>
+          Reset all settings
+        </button>
+        <button type="button" className="button" onClick={() => resetSettings(pane)}>
+          Reset {PANES.find((item) => item.id === pane)?.label}
+        </button>
       </div>
     </Modal>
   );
@@ -234,7 +245,10 @@ function CodePane() {
   return (
     <>
       <pre className="code-sample" aria-label="Sample of code in the chosen typeface">
-        {CODE_SAMPLE}
+        {/* The comment line is styled as the editor styles comments, so the
+            script italic shows here when it is chosen. */}
+        <span className="sample-comment">{CODE_SAMPLE.split("\n")[0]}</span>
+        {"\n" + CODE_SAMPLE.split("\n").slice(1).join("\n")}
       </pre>
       <fieldset>
         <legend>Typeface</legend>
@@ -271,7 +285,17 @@ function CodePane() {
         <legend>Joined symbols</legend>
         <label className="check">
           <input type="checkbox" checked={settings.ligatures} disabled={!font.ligatures} onChange={(event) => updateSettings({ ligatures: event.target.checked })} />
-          {font.ligatures ? "Draw symbols such as <- and != as single shapes" : `${font.label} has no joined symbols. JetBrains Mono and Fira Code do.`}
+          {font.ligatures ? "Draw symbols such as <- and != as single shapes" : `${font.label} has no joined symbols. Fira Code, JetBrains Mono, Cascadia Code, and Iosevka do.`}
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Comments</legend>
+        <label className="check">
+          <input type="checkbox" checked={settings.scriptItalics} onChange={(event) => updateSettings({ scriptItalics: event.target.checked })} />
+          <span>
+            Write comments in a script italic
+            <span className="hint">Comments take the flowing italic of Victor Mono, beside whichever typeface the code uses, so notes stand apart from code at a glance.</span>
+          </span>
         </label>
       </fieldset>
     </>
@@ -281,7 +305,7 @@ function CodePane() {
 /** How the script editor behaves as you type and read. */
 function EditorPrefsPane() {
   const settings = useStore((state) => state.settings);
-  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets" | "autosave" | "hints", label: string, hint: string) => (
+  const toggle = (key: "lineNumbers" | "highlightLine" | "wrapLines" | "closeBrackets" | "rainbowBrackets" | "autosave" | "hints" | "formatOnType", label: string, hint: string) => (
     <label className="check">
       <input type="checkbox" checked={settings[key]} onChange={(event) => updateSettings({ [key]: event.target.checked })} />
       <span>
@@ -303,7 +327,14 @@ function EditorPrefsPane() {
       </fieldset>
       <fieldset>
         <legend>Typing</legend>
-        <div className="checks">{toggle("closeBrackets", "Close brackets and quotes", "Typing ( adds the ) after the cursor")}</div>
+        <div className="checks">
+          {toggle("closeBrackets", "Close brackets and quotes", "Typing ( adds the ) after the cursor")}
+          {toggle(
+            "formatOnType",
+            "Tidy each line as you finish it",
+            "Return adds spaces around <- and other operators and after commas, the way the tidyverse lays out code. Text in quotes and comments is never changed, and Undo puts a line back.",
+          )}
+        </div>
       </fieldset>
       <fieldset>
         <legend>Suggestions</legend>
@@ -439,6 +470,28 @@ function AccessibilityPane() {
             );
           })}
         </div>
+        {/* The palette changes the colors of status and of code, not the
+            app's blue, which every kind of color vision tells apart. This
+            shows those colors as they are now, so a change is seen at once. */}
+        <div className="palette-preview" role="group" aria-label="How the palette looks now">
+          <p className="palette-status">
+            <span className="tone-ok">
+              <CheckIcon size={15} label="" /> Ran
+            </span>
+            <span className="tone-warn">
+              <WarnIcon size={15} /> Warning
+            </span>
+            <span className="tone-danger">
+              <TriangleIcon size={15} label="" /> Did not run
+            </span>
+          </p>
+          <pre className="palette-code">
+            <span className="syn-comment"># Mean brightness</span>
+            {"\n"}
+            <span className="syn-function">mean</span>(x, na.rm = <span className="syn-number">TRUE</span>) <span className="syn-keyword">|&gt;</span> <span className="syn-function">round</span>(
+            <span className="syn-number">1</span>){"\n"}label &lt;- <span className="syn-string">"magnitude"</span>
+          </pre>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Motion</legend>
@@ -557,6 +610,14 @@ function MenusPane() {
           </span>
         </Radio>
       </div>
+      {/* Saying exactly what Everything adds, read from the command list,
+          so the choice is not a guess. */}
+      <p className="hint">Everything adds these to the menus and the search, and changes nothing else:</p>
+      <ul className="menus-extra">
+        {COMMANDS.filter((command) => command.advanced).map((command) => (
+          <li key={command.id}>{command.title}</li>
+        ))}
+      </ul>
     </fieldset>
   );
 }

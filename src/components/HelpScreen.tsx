@@ -129,11 +129,11 @@ function StartHere({ go }: { go: (id: string) => void }) {
       <div className="start-cards">
         <button type="button" className="start-card" onClick={startTour}>
           <span className="start-card-title">Take the tour</span>
-          <span className="start-card-hint">Nine short steps, about two minutes</span>
+          <span className="start-card-hint">Eleven short steps, about two minutes</span>
         </button>
         <button type="button" className="start-card" onClick={openExamples}>
           <span className="start-card-title">Open the examples</span>
-          <span className="start-card-hint">Scripts, a report, and Shiny apps to try things on</span>
+          <span className="start-card-hint">Scripts, reports, and Shiny apps built on real data, from the night sky to rocket launches</span>
         </button>
         <button type="button" className="start-card" onClick={startGuide}>
           <span className="start-card-title">Do a first project</span>
@@ -212,7 +212,7 @@ const TOPICS: Topic[] = [
     group: "Writing and running",
     label: "Changing code",
     summary: "Find in every file, rename, tidy up, and see what a line does.",
-    words: "find search all files rename refactor tidy format style styler explain lint hint suggestion",
+    words: "find search all files rename refactor tidy format style styler explain lint hint suggestion spaces as you type",
     body: () => (
       <>
         <p>
@@ -225,6 +225,10 @@ const TOPICS: Topic[] = [
         <p>
           <kbd>{keyLabel("⇧⌘A")}</kbd> tidies the code: spaces around arrows, even indenting, one style throughout. It uses styler, the tidyverse&#8217;s own tool, and offers to install it the first time. It works
           on the selection, the chunk you are in, or the whole script, and one Undo puts it back.
+        </p>
+        <p>
+          As you finish a line and press Return, its spacing is tidied for you: spaces around <code>&lt;-</code> and <code>==</code>, one after each comma, none inside brackets. It only touches the line
+          you just finished, never text inside quotes, and <kbd>{keyLabel("⌘Z")}</kbd> puts a line back as you typed it. Settings, under Editor, turns it off.
         </p>
         <p>
           <kbd>{keyLabel("⌥⌘E")}</kbd> says what the code at the cursor does, step by step, in the order R does it, with what each function is for. No assistant is needed. When the assistant is set up, it can
@@ -386,7 +390,7 @@ const TOPICS: Topic[] = [
           and puts the citation at the cursor. The list of references appears when the report renders.
         </p>
         <p>
-          New report, on the opening screen, starts one for you. The examples include a short Quarto report and two R Markdown files to try.
+          New report, on the opening screen, starts one for you. The examples include a short Quarto report, a field guide to the night sky, and two R Markdown files to try.
         </p>
         <ExamplesButton />
       </>
@@ -482,7 +486,9 @@ const TOPICS: Topic[] = [
           The App sheet also shows how the app connects: inputs on the left, reactives in the middle, and outputs on the right, joined by lines. Choose any part to see what it uses and what uses it. An
           output that uses nothing is easy to spot, and is often a mistake.
         </p>
-        <p>The examples include a simple app, and one with a few mistakes on purpose so you can see the checks at work.</p>
+        <p>
+          The examples include a simple app, a night sky explorer with sliders and tabs, and one with a few mistakes on purpose so you can see the checks at work.
+        </p>
         <ExamplesButton />
       </>
     ),
@@ -493,7 +499,7 @@ const TOPICS: Topic[] = [
     show: ["stage"],
     label: "Errors and fixes",
     summary: "What happened, in plain words, and how to fix it.",
-    words: "error warning fail problem fix crash restart",
+    words: "error warning fail problem fix crash restart forum stack overflow posit community question reprex",
     body: () => (
       <>
         <p>
@@ -506,6 +512,11 @@ const TOPICS: Topic[] = [
         </p>
         <p>If R itself stops, your files stay open and safe. Restart and run brings R back and runs your script again up to where you were, so your objects return.</p>
         <p>If you have the assistant set up, Ask the assistant on a failed result explains the error and suggests a fix.</p>
+        <p>
+          Still stuck? Ask for help online, on a failed result, writes the question the way forums such as Posit Community and Stack Overflow ask for it: only the lines that led to the error, worked out
+          the same way as Where did this come from, the error itself, and your R and package versions. Data read from a file on your computer is replaced by a small sample, the first few rows, so
+          anyone can run the code. Read it, untick the sample if the data is private, add what you expected, then copy it. Nothing is sent until you paste it yourself.
+        </p>
       </>
     ),
   },
@@ -558,11 +569,19 @@ const TOPICS: Topic[] = [
     show: ["sheets"],
     label: "The assistant",
     summary: "Optional help with R that stays on your computer.",
-    words: "ai ollama model chat explain suggest",
+    words: "ai ollama model chat explain suggest write generate comment draft code",
     body: () => (
       <>
         <p>
           The assistant answers questions about R and your code, explains errors, and suggests code. It is off until you turn it on. It runs on your own computer through Ollama, so nothing you write leaves it.
+        </p>
+        <p>
+          To have it write code, type a comment that says what the code should do, such as <code># mean magnitude for each kind of star</code>, and press <kbd>{keyLabel("⌥⌘G")}</kbd>. The draft
+          appears under the comment as it is written, using the objects and columns you have. Insert puts it in, Try again asks for another, and Discard leaves your script as it was. On a line that is
+          not a comment, the same keys ask what the code should do.
+        </p>
+        <p>
+          Setup lists only models trained on code, since those write R that runs, and marks the one that suits your computer best.
         </p>
         <p>
           Treat its answers as suggestions. Its code never runs on its own. It only goes into your script when you press Insert or Replace, and R checks first that the code makes sense, so a broken suggestion is
@@ -592,7 +611,7 @@ const TOPICS: Topic[] = [
     group: "Reference",
     label: "Settings and accessibility",
     summary: "Make it look and behave the way you like.",
-    words: "theme dark light paper font size color blind contrast motion menus preferences autosave focus",
+    words: "theme dark light paper font size color blind contrast motion menus preferences autosave focus reset defaults typeface ligatures italic script comments essentials everything",
     body: () => (
       <>
         <p>
@@ -600,13 +619,22 @@ const TOPICS: Topic[] = [
         </p>
         <p>Appearance offers Light, Dark, and Paper, a warm, softer page for long reading, or matches your computer.</p>
         <p>
-          Accessibility has color palettes for each kind of color vision, and one in grays. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
+          Code text has more than a dozen typefaces, all free to use, among them Fira Code, JetBrains Mono, Cascadia Code, Atkinson Hyperlegible Mono, and Iosevka. Script italics writes comments in
+          Victor Mono&#8217;s flowing italic beside any of them, the look Fira Code iScript is known for.
+        </p>
+        <p>
+          Accessibility has color palettes for each kind of color vision, and one in grays. A palette changes the colors that carry meaning: ran, warning, and did not run, the colors of code, and the
+          colors of plots. The preview under the choices shows them. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
         </p>
         <p>
           Compact, under Appearance, tightens the space around panes for a small screen, and keeps every button just as easy to hit. Documents wrap at a comfortable line length unless you turn that off
           there too.
         </p>
-        <p>Menus can show just the essentials, which keeps things simple while you learn, or every command.</p>
+        <p>
+          Menus can show the essentials, or everything. Everything adds a few commands for people who know what they want, such as Run to here, Restart R and run the file, and rendering straight to
+          HTML, Word, or PDF. It changes nothing else, and the Menus pane lists exactly what it adds.
+        </p>
+        <p>Each pane has a button to put just that pane back to how it started, and Reset all settings puts everything back. Both ask first, and neither touches your files.</p>
       </>
     ),
   },

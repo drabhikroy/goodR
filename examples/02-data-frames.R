@@ -8,7 +8,7 @@ meteorites <- read.csv("data/meteorites.csv")
 head(meteorites)
 dim(meteorites)
 
-# Press the meteorites chip at the top of the canvas to open it in
+# Press the meteorites card at the top of the canvas to open it in
 # the data viewer, where every column shows its type, its range, and
 # how many values are missing.
 summary(meteorites)

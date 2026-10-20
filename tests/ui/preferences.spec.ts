@@ -112,3 +112,54 @@ test("under each line, copying a selection that crosses several results copies t
   await page.keyboard.press("Control+a");
   expect(await copySelection(page)).toBe("1 + 1\n2 * 3\n10 - 4\n");
 });
+
+test("the palette preview changes with the palette, in light and dark", async ({ page }) => {
+  await openExample(page);
+  const dialog = await openSettings(page, "Accessibility");
+  const ok = dialog.getByRole("group", { name: "How the palette looks now" }).locator(".tone-ok");
+  const before = await ok.evaluate((element) => getComputedStyle(element).color);
+  await dialog.getByRole("radio", { name: /Tritanopia/ }).check();
+  await expect.poll(() => ok.evaluate((element) => getComputedStyle(element).color)).not.toBe(before);
+  await openSettings(page, "Appearance");
+  await dialog.getByRole("radio", { name: "Paper", exact: true }).check();
+  await openSettings(page, "Accessibility");
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "tritanopia");
+  await expect(dialog.getByRole("radio", { name: /Tritanopia/ })).toBeChecked();
+});
+
+test("a line is tidied as it is finished, and the setting turns it off", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "");
+  const content = page.locator(".editor-host .cm-content");
+  await page.keyboard.type("x<-c(1,2,3)");
+  await page.keyboard.press("Enter");
+  await expect(content).toContainText("x <- c(1, 2, 3)");
+  // Undo puts the line back as it was typed.
+  await page.keyboard.press("Control+z");
+  await expect(content).toContainText("x<-c(1,2,3)");
+  const dialog = await openSettings(page, "Editor");
+  await dialog.getByRole("checkbox", { name: /Tidy each line as you finish it/ }).uncheck();
+  await page.keyboard.press("Escape");
+  await content.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("y<-1");
+  await page.keyboard.press("Enter");
+  await expect(content).toContainText("y<-1");
+});
+
+test("script italics set comments apart, and Reset puts a pane back after asking", async ({ page }) => {
+  await openExample(page);
+  const dialog = await openSettings(page, "Code text");
+  await dialog.getByRole("checkbox", { name: /Write comments in a script italic/ }).check();
+  expect(await page.locator("html").evaluate((element) => element.style.getPropertyValue("--comment-font"))).toContain("Victor Mono");
+  await expect.poll(() => dialog.locator(".sample-comment").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Victor Mono");
+  await dialog.getByRole("radio", { name: "Fira Code" }).check();
+  // Declining the question changes nothing.
+  page.once("dialog", (question) => question.dismiss());
+  await dialog.getByRole("button", { name: "Reset Code text" }).click();
+  await expect(dialog.getByRole("radio", { name: "Fira Code" })).toBeChecked();
+  page.once("dialog", (question) => question.accept());
+  await dialog.getByRole("button", { name: "Reset Code text" }).click();
+  await expect(dialog.getByRole("radio", { name: "DM Mono" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: /Write comments in a script italic/ })).not.toBeChecked();
+});

@@ -196,6 +196,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("assistant.explain", "Ask the Assistant to Explain This Code", None, false),
         ("assistant.comment", "Add Comments to This Code", None, false),
         ("assistant.improve", "Suggest a Clearer Version", None, false),
+        ("assistant.writeHere", "Write Code for This Comment", Some("CmdOrCtrl+Alt+G"), false),
         ("assistant.write", "Write Code from a Description", None, false),
         ("", "", None, false),
         ("assistant.setup", "Set Up the Assistant and Models...", None, false),

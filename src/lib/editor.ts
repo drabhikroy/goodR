@@ -7,12 +7,12 @@
 // and back.
 
 import { closeBrackets, closeBracketsKeymap, completionKeymap, snippet } from "@codemirror/autocomplete";
-import { defaultKeymap, history, historyKeymap, indentWithTab, toggleLineComment } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, insertNewlineAndIndent, toggleLineComment } from "@codemirror/commands";
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { markdown } from "@codemirror/lang-markdown";
 import { r } from "@codemirror/legacy-modes/mode/r";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
-import { Prec, Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type TransactionSpec } from "@codemirror/state";
+import { Prec, Compartment, EditorSelection, EditorState, StateEffect, StateField, Text, type Extension, type Transaction, type TransactionSpec } from "@codemirror/state";
 import {
   closeHoverTooltips,
   Decoration,
@@ -35,6 +35,7 @@ import {
 import { tags } from "@lezer/highlight";
 import { rCompletion } from "./completion";
 import { chunksOf, isDocument } from "./chunks";
+import { formatLine } from "./formatLine";
 import { maskText } from "./errors";
 
 // The R mode tags a function call as a plain variable. Looking ahead for an
@@ -54,7 +55,7 @@ const rMode = {
 export const highlight = HighlightStyle.define([
   { tag: tags.keyword, color: "var(--keyword)" },
   { tag: [tags.string, tags.special(tags.string)], color: "var(--string)" },
-  { tag: tags.comment, color: "var(--comment)", fontStyle: "italic" },
+  { tag: tags.comment, color: "var(--comment)", fontStyle: "italic", fontFamily: "var(--comment-font, inherit)" },
   { tag: [tags.number, tags.atom, tags.bool], color: "var(--number)" },
   { tag: [tags.function(tags.variableName), tags.standard(tags.variableName)], color: "var(--function)" },
   { tag: tags.operator, color: "var(--keyword)" },
@@ -314,10 +315,10 @@ const noteField = StateField.define<Tooltip | null>({
 });
 
 /** Shows a note above a line of the document in front. */
-export function showNote(line: number, build: () => HTMLElement) {
+export function showNote(line: number, build: () => HTMLElement, below = false) {
   if (!view) return;
   const row = view.state.doc.line(Math.min(view.state.doc.lines, line + 1));
-  view.dispatch({ effects: setNote.of({ pos: row.from, above: true, create: () => ({ dom: build() }) }) });
+  view.dispatch({ effects: setNote.of({ pos: below ? row.to : row.from, above: !below, create: () => ({ dom: build() }) }) });
 }
 
 /** Closes the note at the cursor, if there is one. */
@@ -363,8 +364,9 @@ export type EditorPrefs = {
   closeBrackets: boolean;
   rainbowBrackets: boolean;
   copyResults: boolean;
+  formatOnType: boolean;
 };
-let prefs: EditorPrefs = { lineNumbers: true, highlightLine: true, wrapLines: false, tabWidth: 2, closeBrackets: true, rainbowBrackets: false, copyResults: true };
+let prefs: EditorPrefs = { lineNumbers: true, highlightLine: true, wrapLines: false, tabWidth: 2, closeBrackets: true, rainbowBrackets: false, copyResults: true, formatOnType: true };
 const prefsSlot = new Compartment();
 
 // Matching brackets share a color by depth, so the pair that closes a long
@@ -694,6 +696,44 @@ const appKeys = Prec.highest(
   }),
 );
 
+// Return tidies the line it finishes, when that is turned on: spaces
+// around operators and after commas, the way the tidyverse lays code out.
+// It applies only with the cursor at the end of an R line, so a line being
+// split in two is left as typed, and the newline then goes in as usual.
+const tidyOnReturn = Prec.high(
+  keymap.of([
+    {
+      key: "Enter",
+      run: (view) => {
+        if (!prefs.formatOnType || !view.state.selection.main.empty) return false;
+        const head = view.state.selection.main.head;
+        const line = view.state.doc.lineAt(head);
+        if (head !== line.to || !isRLine(view, line.number - 1)) return false;
+        const tidy = formatLine(line.text);
+        if (tidy === line.text) return false;
+        // The tidied line and the new line go in as one change, so one
+        // Undo puts the line back exactly as it was typed.
+        const tidied = view.state.update({ changes: { from: line.from, to: line.to, insert: tidy } });
+        let newline: Transaction | null = null;
+        insertNewlineAndIndent({ state: tidied.state, dispatch: (tr) => (newline = tr) });
+        if (!newline) return false;
+        const after: Transaction = newline;
+        view.dispatch({ changes: tidied.changes.compose(after.changes), selection: after.selection, scrollIntoView: true, userEvent: "input" });
+        return true;
+      },
+    },
+  ]),
+);
+
+/** Whether a line, counted from zero, holds R: any line of a script, or a
+ * line inside an R chunk of a document. */
+function isRLine(view: EditorView, line: number) {
+  const path = shown;
+  if (!path || !isDocument(path)) return true;
+  const chunk = chunksOf(view.state.doc.toString()).find((item) => line >= item.from && line <= item.to);
+  return Boolean(chunk && chunk.engine === "r");
+}
+
 // Escape closes quick help, wherever the pointer is.
 const closeQuickHelp = keymap.of([
   {
@@ -748,6 +788,7 @@ function extensions(path: string): Extension[] {
     quickHelpTooltip,
     closeQuickHelp,
     appKeys,
+    isDoc || isR ? tidyOnReturn : [],
     hintField,
     noteField,
     // An empty script says where ready made code is, for a first step.

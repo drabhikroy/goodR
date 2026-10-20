@@ -822,6 +822,13 @@ async fn r_style(state: State<'_, AppState>, session: String, code: String) -> C
     parse_helper_json(&text).map_err(text_error)
 }
 
+/// Data samples and versions for a question to ask online.
+#[tauri::command]
+async fn r_reprex(state: State<'_, AppState>, session: String, names: Vec<String>) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(&rsession::helpers::reprex_call(&names)).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 /// A function's title, package, and usage, for quick help on hover.
 #[tauri::command]
 async fn r_brief(state: State<'_, AppState>, session: String, name: String) -> CommandResult<Value> {
@@ -1016,6 +1023,7 @@ pub fn run() {
             r_step,
             r_undo,
             r_brief,
+            r_reprex,
             r_style,
             r_set_plot_size,
             r_set_palette,

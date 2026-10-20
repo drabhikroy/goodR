@@ -155,6 +155,25 @@ test("a misspelled column gets a plain explanation and a working fix", async ({ 
   await expect(page.locator(".output-card.status-error")).toHaveCount(0);
 });
 
+test("a failed line becomes a forum question with the lines behind it and a sample of the data", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "data(penguins)\nunused <- 1\nlm(body_mass ~ flipper_length_mm, data = penguins)\n");
+  await runLine(page);
+  await runLine(page);
+  await runLine(page);
+  await page.locator(".output-card.status-error").getByRole("button", { name: "Ask for help online" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ask for help online" });
+  const question = dialog.getByRole("textbox", { name: "The question" });
+  await expect(question).toHaveValue(/penguins <- structure\(list\(species/);
+  await expect(question).toHaveValue(/lm\(body_mass ~ flipper_length_mm, data = penguins\)/);
+  await expect(question).toHaveValue(/object 'flipper_length_mm' not found/);
+  await expect(question).toHaveValue(/dplyr 1\.1\.4/);
+  await expect(question).not.toHaveValue(/unused/);
+  await dialog.getByRole("checkbox", { name: /Include a sample of penguins/ }).uncheck();
+  await expect(question).toHaveValue(/data\(penguins\)/);
+  await expect(question).not.toHaveValue(/structure/);
+});
+
 test("missing packages are offered for install before anyone hits the error", async ({ page }) => {
   await openExample(page);
   const banner = page.getByRole("status").filter({ hasText: "Line 19 uses gt, which is not installed yet." });
@@ -779,9 +798,9 @@ test("the example project opens with every example, and its first script runs", 
   for (const name of ["01-first-steps.R", "03-plots.R", "05-when-things-go-wrong.R", "06-report.qmd", "07-notebook.Rmd", "08-rmarkdown-basics.Rmd"]) {
     await expect(sidebar.getByRole("button", { name })).toBeVisible();
   }
-  // Three Shiny apps, each in a folder of its own.
-  await expect(sidebar.getByRole("button", { name: "app.R" })).toHaveCount(3);
-  for (const name of ["meteorites.csv", "exoplanets.csv", "launches.csv", "bird_nights.csv"]) {
+  // Four Shiny apps, each in a folder of its own.
+  await expect(sidebar.getByRole("button", { name: "app.R" })).toHaveCount(4);
+  for (const name of ["meteorites.csv", "exoplanets.csv", "launches.csv", "bright_stars.csv"]) {
     await expect(sidebar.getByRole("button", { name: `Import ${name}` })).toBeVisible();
   }
   await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toHaveAttribute("aria-selected", "true");
@@ -814,7 +833,8 @@ test("the tour steps through the workspace, and Show me points at each part in p
   // The arrow keys move between steps, and the last one starts work.
   await page.keyboard.press("ArrowLeft");
   await expect(tour).toBeVisible();
-  for (let step = 0; step < 8; step += 1) await page.keyboard.press("ArrowRight");
+  for (let step = 0; step < 10; step += 1) await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog", { name: "When a line fails" })).toBeVisible();
   await page.getByRole("button", { name: "Start working" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await appState<boolean>(page, "state.settings.tourSeen")).toBe(true);

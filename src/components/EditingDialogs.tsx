@@ -6,12 +6,13 @@
 // every other dialog.
 
 import { useEffect, useMemo, useState } from "react";
-import { openDialog } from "../lib/app";
+import { notify, openDialog, openUrl } from "../lib/app";
 import { applyRename, currentRenameTarget, findInFiles, openMatch, renamePreview, searchableFiles, type FileMatches } from "../lib/editing";
 import { isPlainName } from "../lib/rename";
 import { citeDoi, doiIn, searchWorks, type Work } from "../lib/cite";
 import type { Step } from "../lib/lineage";
-import { currentTrace, goToStep, rerunAfter, traceInput, traceOf, type TraceTarget } from "../lib/trace";
+import { currentQuestion, currentTrace, goToStep, rerunAfter, traceInput, traceOf, type TraceTarget } from "../lib/trace";
+import { questionText } from "../lib/question";
 import { Modal } from "./Dialogs";
 
 const close = () => openDialog(null);
@@ -332,6 +333,61 @@ export function TraceDialog() {
             Run {after.length === 1 ? "that line" : `those ${after.length} lines`} again
           </button>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+/** Ask for help online: the question written from a failed statement, to
+ * read, edit, and copy into a forum. Nothing is sent from here; the
+ * person pastes it themselves, after reading what it holds. */
+export function AskOnlineDialog() {
+  const question = currentQuestion();
+  const samples = question?.about ? Object.keys(question.plan.roots).filter((name) => question.about!.data[name]) : [];
+  const [withData, setWithData] = useState(samples.length > 0);
+  const [text, setText] = useState(() => (question ? questionText(question.plan, question.error, question.about, withData) : ""));
+  if (!question) return null;
+  const toggle = (on: boolean) => {
+    setWithData(on);
+    setText(questionText(question.plan, question.error, question.about, on));
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Copied the question. Paste it into a new post.");
+    } catch {
+      notify("The question could not be copied.", "error");
+    }
+  };
+  return (
+    <Modal title="Ask for help online" onClose={close} wide>
+      <div className="dialog-body ask-online">
+        <p className="hint">
+          Forums answer fastest when anyone can run the code and see the error. This has the lines that led to it, the error, and your versions. Fill in what you expected, then copy it.
+        </p>
+        {samples.length > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={withData} onChange={(event) => toggle(event.target.checked)} />
+            <span>
+              Include a sample of {samples.join(", ")}, the first rows only, in place of the lines that make {samples.length === 1 ? "it" : "them"}, so others can run the code without your files. Check it holds nothing private.
+            </span>
+          </label>
+        )}
+        <label className="field">
+          <span>The question</span>
+          <textarea className="ask-online-text" value={text} spellCheck={false} onChange={(event) => setText(event.target.value)} />
+        </label>
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="button quiet" onClick={() => openUrl("posit")}>
+          Open Posit Community
+        </button>
+        <button type="button" className="button quiet" onClick={() => openUrl("stackoverflow")}>
+          Open Stack Overflow
+        </button>
+        <button type="button" className="button primary" onClick={copy}>
+          Copy the question
+        </button>
       </div>
     </Modal>
   );

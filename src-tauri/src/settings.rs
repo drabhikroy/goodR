@@ -94,6 +94,10 @@ pub struct Settings {
     pub latex_dir: String,
     /// Whether the editor points out habits that cause trouble later.
     pub hints: bool,
+    /// Whether Return tidies the line it finishes.
+    pub format_on_type: bool,
+    /// Whether comments use a script italic beside the code's typeface.
+    pub script_italics: bool,
     /// Whether results are kept and shown again when the app opens.
     pub keep_results: bool,
     /// Whether new plots take the app's colors and type.
@@ -179,6 +183,8 @@ impl Default for Settings {
             pdf_engine: "auto".into(),
             latex_dir: String::new(),
             hints: true,
+            format_on_type: true,
+            script_italics: false,
             keep_results: true,
             plot_style: false,
             compact: false,

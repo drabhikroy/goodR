@@ -6,17 +6,25 @@
 // the dialog, and runs the lines that depend on a name after a change.
 
 import * as editor from "./editor";
-import { goToLine, notify, openDialog, openFile, runRanges } from "./app";
+import { goToLine, notify, openDialog, openFile, reprexFor, runRanges } from "./app";
+import { planQuestion, type QuestionPlan } from "./question";
+import type { Reprex } from "./types";
 import { codeOnly, isDocument } from "./chunks";
 import { isPlainName } from "./rename";
 import { inputsOf, scriptSteps, stepsAfter, stepsBehind, touches, type Step } from "./lineage";
 import { getState } from "./store";
 
 export type TraceTarget = { path: string; name: string };
+export type Question = { plan: QuestionPlan; error: string; about: Reprex | null };
+let question: Question | null = null;
 let target: TraceTarget | null = null;
 
 export function currentTrace() {
   return target;
+}
+
+export function currentQuestion() {
+  return question;
 }
 
 function stepsOf(path: string): Step[] {
@@ -71,4 +79,19 @@ export function rerunAfter(trace: TraceTarget) {
   const { after } = traceOf(trace);
   openDialog(null);
   runRanges(trace.path, after);
+}
+
+/** Ask for help online: writes a forum question from a statement that
+ * failed, with the lines behind it and samples of its data from R. */
+export async function openAskOnline(blockId: string) {
+  const block = getState().blocks[blockId];
+  const error = block?.items.find((item) => item.type === "error");
+  if (!block || !error || error.type !== "error") return;
+  const text = editor.getText(block.file);
+  const script = isDocument(block.file) ? codeOnly(text) : text;
+  const line = editor.blockLines(block.file).get(blockId) ?? block.toLine;
+  const plan = planQuestion(script, block.code, line - (block.toLine - block.fromLine));
+  const about = await reprexFor(block.file, Object.keys(plan.roots));
+  question = { plan, error: error.message, about };
+  openDialog("askOnline");
 }

@@ -524,6 +524,30 @@ local({
     }
   }
 
+  # Ask for help online: what a forum question needs beside the code. A
+  # small sample of each named data frame or vector, written by dput() so
+  # anyone can paste it and run it, the R version, the system, and the
+  # packages attached with their versions.
+  gf$.gf_reprex <- function(names) {
+    env <- globalenv()
+    data <- list()
+    for (name in names) {
+      if (!exists(name, envir = env, inherits = FALSE)) next
+      obj <- get(name, envir = env)
+      if (is.function(obj) || is.environment(obj)) next
+      sample <- if (is.data.frame(obj)) utils::head(obj, 5) else if (is.atomic(obj) && length(obj) > 20) obj[seq_len(20)] else obj
+      text <- tryCatch(paste(deparse(sample, width.cutoff = 70L, control = c("keepNA", "keepInteger", "niceNames", "showAttributes")), collapse = "\n"), error = function(e) "")
+      if (nzchar(text) && nchar(text) <= 4000) data[[name]] <- text
+    }
+    base <- c("stats", "graphics", "grDevices", "utils", "datasets", "methods", "base")
+    attached <- setdiff(sub("^package:", "", grep("^package:", search(), value = TRUE)), base)
+    packages <- vapply(attached, function(p) paste(p, as.character(utils::packageVersion(p))), "")
+    cat(paste0("{\"data\":", if (length(data)) .gf_to_json(data) else "{}",
+               ",\"r\":", .gf_str(R.version.string),
+               ",\"platform\":", .gf_str(utils::sessionInfo()$running),
+               ",\"packages\":", .gf_array(vapply(unname(packages), .gf_str, "")), "}"), "\n")
+  }
+
   gf$.gf_info <- function() {
     cat(paste0("{\"version\":", .gf_str(as.character(getRversion())),
                ",\"wd\":", .gf_str(getwd()),
@@ -926,6 +950,20 @@ pub fn stats_call(code: &str) -> String {
     format!(".gf_stats({})", r_string(code))
 }
 
+/// Asks for data samples and versions for a forum question. Only plain R
+/// names are passed on, so nothing else reaches R.
+pub fn reprex_call(names: &[String]) -> String {
+    let list: Vec<String> = names.iter().filter(|name| is_plain_name(name)).map(|name| r_string(name)).collect();
+    format!(".gf_reprex(c({}))", list.join(", "))
+}
+
+/// A syntactic R name: a letter or dot, then letters, digits, dots, and
+/// underscores.
+fn is_plain_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(first) if first.is_ascii_alphabetic() || first == '.') && chars.all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+}
+
 pub fn brief_call(name: &str) -> String {
     format!(".gf_brief({})", r_string(name))
 }
@@ -937,6 +975,12 @@ pub fn setwd_call(dir: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reprex_passes_only_plain_names() {
+        let names = vec!["stars".to_string(), "x); system(1".to_string(), ".hidden".to_string(), "1a".to_string()];
+        assert_eq!(reprex_call(&names), ".gf_reprex(c(\"stars\", \".hidden\"))");
+    }
 
     #[test]
     fn quotes_cannot_escape_the_literal() {

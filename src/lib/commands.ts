@@ -109,6 +109,7 @@ export const COMMANDS: Command[] = [
   { id: "assistant.explain", title: "Ask the assistant to explain this code", section: "Assistant" },
   { id: "assistant.comment", title: "Add comments to this code", section: "Assistant" },
   { id: "assistant.improve", title: "Suggest a clearer version of this code", section: "Assistant" },
+  { id: "assistant.writeHere", title: "Write code for this comment", section: "Assistant", keys: "⌥⌘G", combo: "Alt+Mod+g" },
   { id: "assistant.write", title: "Write code from a description", section: "Assistant" },
   { id: "assistant.setup", title: "Set up the assistant and its models", section: "Assistant" },
 ];

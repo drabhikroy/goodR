@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, Brief, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, Brief, Reprex, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -77,6 +77,8 @@ export interface Backend {
   undo(session: string): Promise<UndoResult>;
   /** A function's title, package, and usage, for quick help. */
   brief(session: string, name: string): Promise<Brief>;
+  /** Samples of the named objects and the versions, for a forum question. */
+  reprex(session: string, names: string[]): Promise<Reprex>;
   /** Code restyled by styler, or that styler is missing, or why it failed. */
   style(session: string, code: string): Promise<{ missing: boolean; text?: string; error?: string }>;
   /** The APA sentence and assumption checks for a test or model, when the
@@ -226,6 +228,7 @@ async function tauriBackend(): Promise<Backend> {
     step: (session, summarize, fresh, keep, profile) => invoke("r_step", { session, summarize, fresh, keep, profile }),
     undo: (session) => invoke("r_undo", { session }),
     brief: (session, name) => invoke("r_brief", { session, name }),
+    reprex: (session, names) => invoke("r_reprex", { session, names }),
     style: (session, code) => invoke("r_style", { session, code }),
     stats: (session, code) => invoke("r_stats", { session, code }),
     exercise: (session, student, answer) => invoke("r_exercise", { session, student, answer }),

@@ -12,6 +12,7 @@ import { checkFromScratch, initResultsTools, saveResultsAsReport } from "./resul
 import { initCite, openCitation } from "./cite";
 import { startGuide } from "./firstProject";
 import { openTrace } from "./trace";
+import { writeCodeHere } from "./draftCode";
 import { scriptSteps } from "./lineage";
 import { compareResults } from "./resultDiff";
 import { checkExercise, initTeaching, makeExercise, saveExercises } from "./teaching";
@@ -84,6 +85,12 @@ function activeKey() {
   return getState().activeSession;
 }
 
+/** Samples of the named objects and the versions, from the session a
+ * file runs in, for a forum question. Null when R cannot answer. */
+export function reprexFor(path: string, names: string[]) {
+  return api.reprex(sessionOfFile(path), names).catch(() => null);
+}
+
 /** The session a tab's code runs in. */
 export function sessionOfFile(path: string | null | undefined): string {
   return getState().tabs.find((tab) => tab.path === path)?.session ?? activeKey();
@@ -103,6 +110,8 @@ const RELEASES = "https://github.com/drabhikroy/goodR/releases/latest";
 const ISSUES = "https://github.com/drabhikroy/goodR/issues";
 const CRAN = "https://cran.r-project.org/";
 const OLLAMA = "https://ollama.com/download";
+const POSIT_COMMUNITY = "https://forum.posit.co/new-topic";
+const STACK_OVERFLOW = "https://stackoverflow.com/questions/ask?tags=r";
 
 // Live runs that take longer than this are paused, so live output never
 // makes typing wait on a slow model fit.
@@ -399,8 +408,37 @@ export function updateSettings(patch: Partial<Settings>) {
   saveTimer = setTimeout(() => api.saveSettings(getState().settings).catch((error) => notify(String(error), "error")), 250);
 }
 
+/** The settings each section of Settings shows, so a section can be put
+ * back to its defaults on its own. */
+export const SETTINGS_SECTIONS: Record<string, (keyof Settings)[]> = {
+  appearance: ["appearance", "textSize", "compact", "readingWidth"],
+  code: ["codeFont", "codeSize", "lineSpacing", "ligatures", "scriptItalics"],
+  editor: ["lineNumbers", "highlightLine", "wrapLines", "closeBrackets", "rainbowBrackets", "autosave", "hints", "formatOnType", "tabWidth"],
+  results: ["outputLayout", "resultStyle", "copyResults", "keepResults", "plotStyle"],
+  reports: ["pdfEngine", "latexDir", "renderOnSave"],
+  accessibility: ["palette", "reduceMotion"],
+  r: ["missingPackages", "undoRuns"],
+  menus: ["layer"],
+};
+
+/** Puts one section's settings back to their defaults, or every setting
+ * when no section is named, after asking. Recent files, the R chosen, the
+ * assistant, and the sizes of the panes are kept, since they are the
+ * person's work and setup rather than preferences. */
+export async function resetSettings(section: string | null) {
+  const keys = section ? SETTINGS_SECTIONS[section] : [...Object.values(SETTINGS_SECTIONS).flat(), "consoleInputHeight", "inspectorWidth", "paneSplit"];
+  const sure = await api.confirm(
+    section ? "Put the settings in this section back to how they were when the app was new?" : "Put every setting back to how it was when the app was new? Your files, recent lists, the R you chose, and the assistant stay as they are.",
+    section ? "Reset section" : "Reset all settings",
+  );
+  if (!sure) return;
+  const patch = Object.fromEntries(keys.map((key) => [key, defaultSettings[key as keyof Settings]])) as Partial<Settings>;
+  updateSettings(patch);
+  notify(section ? "The section is back to its defaults." : "Every setting is back to its default.");
+}
+
 // Settings that change how the script editor behaves.
-const EDITOR_KEYS = ["lineNumbers", "highlightLine", "wrapLines", "tabWidth", "closeBrackets", "rainbowBrackets", "copyResults"] as const;
+const EDITOR_KEYS = ["lineNumbers", "highlightLine", "wrapLines", "tabWidth", "closeBrackets", "rainbowBrackets", "copyResults", "formatOnType"] as const;
 
 function editorPrefs(settings: Settings): editor.EditorPrefs {
   return {
@@ -411,6 +449,7 @@ function editorPrefs(settings: Settings): editor.EditorPrefs {
     closeBrackets: settings.closeBrackets,
     rainbowBrackets: settings.rainbowBrackets,
     copyResults: settings.copyResults,
+    formatOnType: settings.formatOnType,
   };
 }
 
@@ -2600,8 +2639,9 @@ function focusConsole() {
 }
 
 /** Opens one of the app's fixed links in the default browser. */
-export function openUrl(kind: "releases" | "issues" | "cran" | "ollama") {
-  const url = kind === "releases" ? RELEASES : kind === "issues" ? ISSUES : kind === "ollama" ? OLLAMA : CRAN;
+export function openUrl(kind: "releases" | "issues" | "cran" | "ollama" | "posit" | "stackoverflow") {
+  const urls = { releases: RELEASES, issues: ISSUES, cran: CRAN, ollama: OLLAMA, posit: POSIT_COMMUNITY, stackoverflow: STACK_OVERFLOW };
+  const url = urls[kind];
   api.openUrl(url).catch(() => notify(`The browser did not open. The address is ${url}`, "error"));
 }
 
@@ -2691,6 +2731,7 @@ export function runCommand(id: string) {
     "assistant.comment": () => assistOnCode("comment"),
     "assistant.improve": () => assistOnCode("improve"),
     "assistant.write": () => focusPane(() => showPanel("assistant"), "assistant"),
+    "assistant.writeHere": writeCodeHere,
     "render.report": () => renderReport(),
     "render.html": () => renderReport("html"),
     "render.word": () => renderReport("word"),

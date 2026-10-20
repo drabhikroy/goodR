@@ -14,13 +14,14 @@ file.
 | --- | --- |
 | 01-first-steps.R | Running lines, vectors, and a first plot, timing sunlight across the solar system |
 | 02-data-frames.R | Reading a file, cleaning real mess, groups, and the data viewer, with 5,000 meteorites |
-| 03-plots.R | Several kinds of plot, a map from coordinates, and adding to a plot |
+| 03-plots.R | Several kinds of plot, a map from coordinates, and a chart of the whole night sky |
 | 04-a-model.R | A linear model that finds Kepler's third law again in planets around other stars |
 | 05-when-things-go-wrong.R | Errors and a warning explained in plain words, with fixes |
-| 06-report.qmd | A Quarto report on lit windows and migrating birds |
+| 06-report.qmd | A Quarto field guide to the stars you can see from a town |
 | 07-notebook.Rmd | An R Markdown notebook on sixty years of space launches |
 | 08-rmarkdown-basics.Rmd | R Markdown from the start: text, numbers in sentences, tables, plots |
-| shiny-basic/app.R | The smallest useful Shiny app, to check everything works |
+| shiny-basic/app.R | The smallest useful Shiny app: pick a constellation and see its stars |
+| shiny-night-sky/app.R | A fuller Shiny app that filters the night sky by brightness, distance, and kind of star |
 | shiny-launches/app.R | A Shiny app exploring space launches by year and by who launched them |
 | shiny-mistakes/app.R | A Shiny app with four mistakes on purpose, to see them found and fixed |
 
@@ -34,13 +35,11 @@ from the Help menu brings back any file you delete.
   Society's Meteoritical Bulletin, as published by NASA on its open data
   portal (Meteorite Landings). United States government work, in the
   public domain.
-- **data/bird_nights.csv** and **data/bird_species.csv**: birds killed by
-  flying into McCormick Place, Chicago, counted each night with how many
-  window bays were lit, and in total by species. Winger, B. M., Weeks,
-  B. C., Farnsworth, A., Jones, A. W., Hennen, M., and Willard, D. E.
-  (2019). Data from: Nocturnal flight-calling behaviour predicts <!-- standards: title of a cited work -->
-  vulnerability to artificial light in migratory birds. Dryad Digital
-  Repository, doi:10.5061/dryad.8rr0498. Released under CC0.
+- **data/bright_stars.csv**: the 894 stars of magnitude 4.5 or brighter,
+  with names, distance in light years, temperature, and true color, from
+  the HYG Database 4.1 by David Nash (github.com/astronexus/HYG-Database),
+  under the Creative Commons Attribution-ShareAlike 4.0 license. The
+  details are in data/bright_stars-license.txt.
 - **data/exoplanets.csv**: confirmed planets around other stars, from the
   Open Exoplanet Catalogue by Hanno Rein and contributors <!-- standards: proper name -->
   (github.com/OpenExoplanetCatalogue), under the MIT license. Copyright
@@ -50,5 +49,5 @@ from the Help menu brings back any file you delete.
   Launch Vehicle Database (planet4589.org), as prepared by *The Economist*
   for its article "The space race is dominated by new contenders" (2018).
 
-The bird, launch, and meteorite files were taken from the copies the
+The launch and meteorite files were taken from the copies the
 TidyTuesday project keeps on GitHub, and trimmed to the columns used here.
