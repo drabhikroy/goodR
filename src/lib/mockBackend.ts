@@ -241,6 +241,9 @@ let bibFile = "";
 const MOCK_FUNCTIONS = ["mean", "median", "merge", "message", "summary", "subset", "sum", "lm", "library", "length", "read.csv", "plot", "print", "head", "aggregate", "confint"];
 const MOCK_ARGS: Record<string, string[]> = { mean: ["x", "trim", "na.rm"], lm: ["formula", "data", "subset", "weights"], "read.csv": ["file", "header", "sep", "na.strings"], head: ["x", "n"] };
 
+// Saved versions of each file, newest first, for the history dialog.
+const VERSIONS: Record<string, { id: string; savedAt: number; text: string }[]> = {};
+
 export function createMockBackend(): Backend {
   // Settings start with recent files so the opening screen has something
   // to show.
@@ -287,6 +290,7 @@ export function createMockBackend(): Backend {
     assistantModel: "",
     runDefaults: {},
     undoRuns: true,
+    showPackageLog: false,
     autosave: false,
     renderOnSave: true,
     pdfEngine: "auto",
@@ -400,7 +404,7 @@ export function createMockBackend(): Backend {
           emit(r, { kind: "stream", run, name: "stderr", text: `Warning message:\nIn install.packages("xml2") :\n  installation of package ‘xml2’ had non-zero exit status\n` });
           continue;
         }
-        emit(r, { kind: "stream", run, name: "stderr", text: `Installing package into the user library\ntrying URL for ${name}\n` });
+        emit(r, { kind: "stream", run, name: "stderr", text: `Installing package into the user library\ntrying URL 'https://cloud.r-project.org/src/contrib/${name}_1.0.0.tar.gz'\n* installing *source* package '${name}' ...\n` });
         await delay(300);
         installed.add(name);
         emit(r, { kind: "stream", run, name: "stderr", text: `* DONE (${name})\n` });
@@ -612,10 +616,17 @@ export function createMockBackend(): Backend {
       check(path);
       return FILES[path];
     },
+    // Each save keeps the text before it and after it, as the desktop
+    // app does, with a pretend time an hour apart so they do not fold.
     writeText: async (path, contents) => {
       check(path);
+      const kept = (VERSIONS[path] ??= []);
+      if (!kept.length && FILES[path] !== undefined && FILES[path] !== contents) kept.unshift({ id: String(Date.now() - 7_200_000), savedAt: Date.now() - 7_200_000, text: FILES[path] });
+      if (kept[0]?.text !== contents) kept.unshift({ id: String(Date.now() - 3_600_000 + kept.length), savedAt: Date.now() - 3_600_000 + kept.length, text: contents });
       FILES[path] = contents;
     },
+    fileHistory: async (path) => (VERSIONS[path] ?? []).map(({ id, savedAt }) => ({ id, savedAt })),
+    fileVersion: async (path, id) => VERSIONS[path]?.find((version) => version.id === id)?.text ?? "",
     savePlot: async (_data, suggested) => `/Users/demo/Pictures/${suggested}`,
     // The browser preview has no R to draw with, so it reports the file
     // that the desktop app would have written.

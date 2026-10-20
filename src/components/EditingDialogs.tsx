@@ -13,6 +13,10 @@ import { citeDoi, doiIn, searchWorks, type Work } from "../lib/cite";
 import type { Step } from "../lib/lineage";
 import { currentQuestion, currentTrace, goToStep, rerunAfter, traceInput, traceOf, type TraceTarget } from "../lib/trace";
 import { questionText } from "../lib/question";
+import { applyProblemFixes, currentProblems, type Problem } from "../lib/fixProblems";
+import * as editor from "../lib/editor";
+import { copyLines, currentVersions, putBack, restoreVersion, savedWhen } from "../lib/fileHistory";
+import { changeSummary, lineDiff, type Piece } from "../lib/lineDiff";
 import { Modal } from "./Dialogs";
 
 const close = () => openDialog(null);
@@ -387,6 +391,218 @@ export function AskOnlineDialog() {
         </button>
         <button type="button" className="button primary" onClick={copy}>
           Copy the question
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+const PROBLEM_KINDS: Record<Problem["kind"], string> = { outdated: "Retired code", habit: "Habit", failed: "Did not run" };
+
+/** One problem: where it is, what is wrong, and the line before and after
+ * the fix, so the change can be judged before it is made. */
+function ProblemRow({ path, problem, chosen, onToggle }: { path: string; problem: Problem; chosen: boolean; onToggle: (on: boolean) => void }) {
+  const line = editor.getText(path).split("\n")[problem.line] ?? "";
+  const after = problem.fix === undefined ? null : line.slice(0, problem.from) + problem.fix + line.slice(problem.to);
+  const where = (
+    <button type="button" className="trace-line" onClick={() => goToStep(path, problem.line)}>
+      Line {problem.line + 1}
+    </button>
+  );
+  return (
+    <li className={`problem-row kind-${problem.kind}`}>
+      {after !== null ? <input type="checkbox" checked={chosen} aria-label={`Fix line ${problem.line + 1}: ${problem.title}`} onChange={(event) => onToggle(event.target.checked)} /> : <span aria-hidden="true" />}
+      <div className="problem-body">
+        <p className="problem-title">
+          {where}
+          <span className="problem-kind">{PROBLEM_KINDS[problem.kind]}</span>
+          <strong>{problem.title}</strong>
+        </p>
+        <p className="hint">{problem.detail}</p>
+        {after !== null && (
+          <div className="problem-change">
+            <pre className="problem-before" aria-label="Now">
+              <code>
+                {line.slice(0, problem.from)}
+                <del>{line.slice(problem.from, problem.to)}</del>
+                {line.slice(problem.to)}
+              </code>
+            </pre>
+            <pre className="problem-after" aria-label="After the fix">
+              <code>
+                {line.slice(0, problem.from)}
+                <ins>{problem.fix}</ins>
+                {line.slice(problem.to)}
+              </code>
+            </pre>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** Fix problems: the problems in a script that have a sure fix, ticked to
+ * be made together, and those that need a person, with where they are. */
+export function FixProblemsDialog() {
+  const found = currentProblems();
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set((found?.problems ?? []).filter((problem) => problem.fix !== undefined).map((problem) => problem.id)));
+  if (!found) return null;
+  const fixable = found.problems.filter((problem) => problem.fix !== undefined);
+  const manual = found.problems.filter((problem) => problem.fix === undefined);
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(chosen);
+    if (on) next.add(id);
+    else next.delete(id);
+    setChosen(next);
+  };
+  const picked = fixable.filter((problem) => chosen.has(problem.id));
+  return (
+    <Modal title="Fix problems" onClose={close} wide>
+      <div className="dialog-body fix-problems">
+        {fixable.length > 0 && (
+          <>
+            <h3>{fixable.length === 1 ? "One can be fixed for you" : `${fixable.length} can be fixed for you`}</h3>
+            <p className="hint">Each fix changes only what is marked, and keeps what the code does. Untick any you want to leave as they are.</p>
+            <ul className="problem-list">
+              {fixable.map((problem) => (
+                <ProblemRow key={problem.id} path={found.path} problem={problem} chosen={chosen.has(problem.id)} onToggle={(on) => toggle(problem.id, on)} />
+              ))}
+            </ul>
+          </>
+        )}
+        {manual.length > 0 && (
+          <>
+            <h3>{manual.length === 1 ? "One needs a look from you" : `${manual.length} need a look from you`}</h3>
+            <ul className="problem-list">
+              {manual.map((problem) => (
+                <ProblemRow key={problem.id} path={found.path} problem={problem} chosen={false} onToggle={() => {}} />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="button" onClick={close}>
+          {fixable.length ? "Cancel" : "Close"}
+        </button>
+        {fixable.length > 0 && (
+          <button type="button" className="button primary" disabled={!picked.length} onClick={() => applyProblemFixes(found.path, picked)}>
+            {picked.length === 1 ? "Fix 1 problem" : `Fix ${picked.length} problems`}
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** One changed part: the lines as they were and as they are, marked, with
+ * a way to copy the old lines or put them back. */
+function ChangePiece({ piece, onPutBack }: { piece: Exclude<Piece, { kind: "same" }>; onPutBack: () => void }) {
+  const where = piece.after.length ? `Line ${piece.newFrom + 1}${piece.after.length > 1 ? ` to ${piece.newFrom + piece.after.length}` : ""} now` : `Before line ${piece.newFrom + 1} now`;
+  const label = { added: "Added since", removed: "Taken out since", changed: "Changed since" }[piece.kind];
+  return (
+    <li className={`change-piece is-${piece.kind}`}>
+      <p className="change-head">
+        <strong>{label}</strong>
+        <span className="muted">{where}</span>
+      </p>
+      {piece.before.length > 0 && (
+        <pre className="change-old" aria-label="Then">
+          {piece.before.map((line, index) => (
+            <div key={index}>
+              <span aria-hidden="true">{"\u2212 "}</span>
+              {line || " "}
+            </div>
+          ))}
+        </pre>
+      )}
+      {piece.after.length > 0 && (
+        <pre className="change-new" aria-label="Now">
+          {piece.after.map((line, index) => (
+            <div key={index}>
+              <span aria-hidden="true">{"+ "}</span>
+              {line || " "}
+            </div>
+          ))}
+        </pre>
+      )}
+      <div className="button-row">
+        {piece.before.length > 0 && (
+          <button type="button" className="button small quiet" onClick={() => copyLines(piece.before.join("\n"))}>
+            Copy the old {piece.before.length === 1 ? "line" : "lines"}
+          </button>
+        )}
+        <button type="button" className="button small quiet" onClick={onPutBack}>
+          {piece.kind === "added" ? "Take this out" : piece.kind === "removed" ? "Put this back" : "Put the old lines back"}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** Earlier versions of a file: each save on the left, and on the right what
+ * has changed since the one chosen, part by part. */
+export function FileHistoryDialog() {
+  const found = currentVersions();
+  const [chosen, setChosen] = useState(0);
+  // Bumped after a part is put back, so the comparison is made again.
+  const [, setEdits] = useState(0);
+  if (!found) return null;
+  const now = editor.getText(found.path);
+  const version = found.versions[chosen];
+  const pieces = lineDiff(version.text, now);
+  const changes = pieces.filter((piece): piece is Exclude<Piece, { kind: "same" }> => piece.kind !== "same");
+  const file = found.path.split(/[\\/]/).pop();
+  return (
+    <Modal title={`Earlier versions of ${file}`} onClose={close} wide className="history-dialog">
+      <div className="dialog-body file-history">
+        <div className="version-list" role="listbox" aria-label="Saved versions">
+          {found.versions.map((item, index) => {
+            const summary = changeSummary(lineDiff(item.text, now));
+            return (
+              <button key={item.id} type="button" role="option" aria-selected={index === chosen} className={`version-item${index === chosen ? " is-chosen" : ""}`} onClick={() => setChosen(index)}>
+                <span className="version-when">{savedWhen(item.savedAt)}</span>
+                <span className="version-summary">{summary === "No changes" ? "Same as now" : summary}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="version-changes">
+          <p className="version-lead">
+            {changes.length ? (
+              <>
+                Compared with the version from <strong>{savedWhen(version.savedAt)}</strong>: {changeSummary(pieces).toLowerCase()}.
+              </>
+            ) : (
+              "The script is the same now as in this version."
+            )}
+          </p>
+          {changes.length > 0 && (
+            <ul className="change-list">
+              {changes.map((piece) => (
+                <ChangePiece
+                  key={`${piece.oldFrom}-${piece.newFrom}`}
+                  piece={piece}
+                  onPutBack={() => {
+                    putBack(found.path, piece);
+                    setEdits((count) => count + 1);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="button quiet" onClick={() => copyLines(version.text)}>
+          Copy this version
+        </button>
+        <button type="button" className="button" onClick={close}>
+          Close
+        </button>
+        <button type="button" className="button primary" disabled={!changes.length} onClick={() => restoreVersion(found.path, version.text)}>
+          Use this version
         </button>
       </div>
     </Modal>

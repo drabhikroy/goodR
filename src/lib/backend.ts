@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, Brief, Reprex, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, Brief, FileVersion, Reprex, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -45,6 +45,10 @@ export interface Backend {
   openExamples(): Promise<ProjectInfo>;
   readText(path: string): Promise<string>;
   writeText(path: string, contents: string): Promise<void>;
+  /** The saved versions of a file, newest first. */
+  fileHistory(path: string): Promise<FileVersion[]>;
+  /** The text of one saved version of a file. */
+  fileVersion(path: string, id: string): Promise<string>;
   savePlot(data: string, suggested: string): Promise<string | null>;
   // Every call to R below names the session it goes to, by key.
   exportPlot(session: string, options: PlotExport, suggested: string): Promise<string | null>;
@@ -208,6 +212,8 @@ async function tauriBackend(): Promise<Backend> {
     openExamples: () => invoke("open_examples"),
     readText: (path) => invoke("read_text", { path }),
     writeText: (path, contents) => invoke("write_text", { path, contents }),
+    fileHistory: (path) => invoke("file_history", { path }),
+    fileVersion: (path, id) => invoke("file_version", { path, id }),
     savePlot: (data, suggested) => invoke("save_plot", { data, suggested }),
     exportPlot: (session, options, suggested) => invoke("export_plot", { ...options, session, suggested }),
     startSession: (rHome, session) => invoke("start_session", { rHome, session }),

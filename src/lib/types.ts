@@ -82,6 +82,9 @@ export type Settings = {
   /** Whether R keeps the objects as they were before each run, so the
    * last run can be undone. */
   undoRuns: boolean;
+  /** Whether package installs and updates show R's own log rather than
+   * progress by package. */
+  showPackageLog: boolean;
   /** Whether edited files save by themselves after typing stops. */
   autosave: boolean;
   /** Whether a report rendered once renders again each time it is saved. */
@@ -200,6 +203,9 @@ export type StatsReport = { found: boolean; title?: string; sentence?: string; t
 /** Samples of data frames as dput() writes them, by name, with the R
  * version, the system, and the attached packages, for a forum question. */
 export type Reprex = { data: Record<string, string>; r: string; platform: string; packages: string[] };
+
+/** One saved version of a file, by the time it was saved. */
+export type FileVersion = { id: string; savedAt: number };
 
 export type Brief ={ found: boolean; package?: string; title?: string; usage?: string };
 

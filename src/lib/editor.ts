@@ -945,11 +945,11 @@ export function cursor(path: string): { line: number; column: number; selection:
 /** Puts the cursor at the start of a line and scrolls it into view. With
  * `focus` false, keyboard focus stays where it is, as when moving along
  * the timeline with the arrow keys. */
-export function goToLine(path: string, line: number, focus = true) {
+export function goToLine(path: string, line: number, focus = true, atEnd = false) {
   const state = stateOf(path);
   if (!state) return;
   const target = state.doc.line(Math.min(state.doc.lines, Math.max(1, line + 1)));
-  apply(path, { selection: EditorSelection.cursor(target.from), scrollIntoView: true });
+  apply(path, { selection: EditorSelection.cursor(atEnd ? target.to : target.from), scrollIntoView: true });
   if (focus && path === shown) view?.focus();
 }
 
@@ -1059,6 +1059,20 @@ export function replaceWord(path: string, fromLine: number, toLine: number, from
   const pattern = new RegExp(`(?<![\\w.])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.])`, "g");
   const changes = [...text.matchAll(pattern)].map((match) => ({ from: start + (match.index ?? 0), to: start + (match.index ?? 0) + from.length, insert: to }));
   if (changes.length) apply(path, { changes });
+}
+
+/** Makes several replacements at once, each on one line between two
+ * columns, counted from zero, as a single step that one Undo reverses. */
+export function replaceSpans(path: string, spans: { line: number; from: number; to: number; text: string }[]) {
+  const state = stateOf(path);
+  if (!state) return;
+  const changes = spans
+    .filter((span) => span.line < state.doc.lines)
+    .map((span) => {
+      const row = state.doc.line(span.line + 1);
+      return { from: row.from + Math.min(span.from, row.length), to: row.from + Math.min(span.to, row.length), insert: span.text };
+    });
+  if (changes.length) apply(path, { changes, userEvent: "input.fix" });
 }
 
 /** Replaces whole lines with new text, as one step that Undo reverses. */

@@ -44,7 +44,7 @@ export function EditorPane() {
  * Where the cursor is in a long script, and a way to jump elsewhere. It
  * sits in the document bar after the file's folder, reading as the next
  * step of a path: folder, then section. It appears only when the script
- * has sections, so short scripts stay bare.
+ * has two sections or more, since with one there is nowhere to jump.
  */
 export function SectionBar() {
   const outline = useStore((state) => state.outline);
@@ -63,11 +63,11 @@ export function SectionBar() {
       document.removeEventListener("keydown", close);
     };
   }, [open]);
-  if (!outline.length) return null;
+  if (outline.length < 2) return null;
   const here = [...outline].reverse().find((item) => item.line <= line);
   return (
     <div className="section-bar" ref={box}>
-      <button type="button" className="section-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="section-button" aria-haspopup="menu" aria-expanded={open} title="Jump to another section of this script" aria-label={`${here ? here.label : "Top of the script"}, jump to another section`} onClick={() => setOpen(!open)}>
         <span className="section-step" aria-hidden="true">
           <ChevronIcon size={12} />
         </span>
@@ -90,7 +90,6 @@ export function SectionBar() {
               }}
             >
               <span>{item.label}</span>
-              <span className="menu-hint-inline">line {item.line + 1}</span>
             </button>
           ))}
         </div>

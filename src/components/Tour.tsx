@@ -31,8 +31,8 @@ const Arrow = (props: { x: number; y: number; className?: string }) => <path d={
 
 const STEPS: Step[] = [
   {
-    title: "Code on the left, results on the right",
-    body: () => "You write R on the left. Whatever it makes, whether a plot, a table, or a printed result, shows up on the right, as big as it fits. No hunting through panes or tabs to find it.",
+    title: "Where things go",
+    body: () => "You write R on the left. Whatever it makes, a plot, a table, or a printed result, appears on the right at the largest size that fits.",
     art: (
       <>
         <Card x={14} y={18} w={128} h={134} />
@@ -48,8 +48,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Run a line, see it at once",
-    body: () => `Put the cursor on a line and press ${keyLabel("⌘↩")}, or press Run. The line runs, its result shows up on the right, and the cursor moves to the next line, so you can keep pressing to step through. ${keyLabel("⇧⌘↩")} runs the whole file.`,
+    title: "Running a line",
+    body: () => `Put the cursor on a line and press ${keyLabel("⌘↩")}, or press Run. The result appears on the right and the cursor moves down a line, so you can keep pressing to step through a script. ${keyLabel("⇧⌘↩")} runs the whole file.`,
     target: "run",
     art: (
       <>
@@ -66,8 +66,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Plots fill the stage",
-    body: () => "A new plot fills the space on the right straight away, with text sized to match. Full size shows it over the whole window, and Export saves it for a slide, a paper, or a report.",
+    title: "Plots",
+    body: () => "A new plot takes up the space on the right, with its text sized to match. Full size shows it over the whole window, and Export saves it for a slide, a paper, or a report.",
     target: "stage",
     art: (
       <>
@@ -82,8 +82,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "The stage follows you",
-    body: () => "Click a line you already ran and its result comes back, no searching needed. Run the name of a data frame and you get a table you can sort.",
+    title: "Going back to a result",
+    body: () => "Click a line you have already run and its result comes back on the right. Running the name of a data frame shows it as a table you can sort.",
     target: "stage",
     art: (
       <>
@@ -108,8 +108,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Every output stays in the timeline",
-    body: () => "Below the big result is a strip of small previews, one for everything you have run. Press one to bring it back, and your script jumps to the line that made it. Pin one to keep it in view while you compare.",
+    title: "Earlier results",
+    body: () => "Under the result is a row of small previews, one for each thing you have run. Choose one to see it again, and the script moves to the line that made it. Pin one to keep it in view while you compare.",
     target: "timeline",
     art: (
       <>
@@ -124,8 +124,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Type R under the script",
-    body: () => "For a quick one off, type into the box under your script and press Return. Its result shows up like any other. Press Up to bring back what you typed before, and type ?mean to read the help for mean.",
+    title: "The R prompt",
+    body: () => "For something quick that does not belong in the script, type in the box under it and press Return. Up brings back what you typed before, and ?mean opens the help for mean.",
     target: "prompt",
     art: (
       <>
@@ -142,8 +142,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Your objects, one press away",
-    body: () => "Everything you make shows up as a small card along the top, with a few words about what it is. Press a data frame to look through it. Next to the cards are R help, Packages, History, and the Assistant.",
+    title: "Your objects",
+    body: () => "Each object you make gets a small card along the top, with a few words about what it is. Choose a data frame to look through it. Beside the cards are R help, Packages, History, and the assistant.",
     target: "objects",
     art: (
       <>
@@ -158,8 +158,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Find anything",
-    body: () => `Lost? The search at the top, or ${keyLabel("⌘K")}, finds any command and any R function. Help, right next to it, explains the app and can point things out for you, just like this.`,
+    title: "Searching",
+    body: () => `The search in the title bar, or ${keyLabel("⌘K")}, finds any command and any R function. Help, in the menu bar, explains each part of the app and can point it out for you, as this tour does.`,
     target: "search",
     art: (
       <>
@@ -174,8 +174,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "An R for each project",
-    body: () => "Each project gets its own R, and so does a script on its own, so your work never gets mixed up. The label at the top right tells you which R you are using.",
+    title: "Projects and R",
+    body: () => "Each project has its own copy of R, and so does a script that is not in a project, so work in one never affects another. The name at the top left says which is on show, and its menu switches between everything open.",
     target: "session",
     art: (
       <>
@@ -191,8 +191,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Help as you write",
-    body: () => `Each line is tidied as you finish it, with spaces where R style puts them. Write a comment saying what the next lines should do and press ${keyLabel("⌥⌘G")}, and the assistant drafts the code under it. Nothing goes in until you press Insert.`,
+    title: "Help while writing",
+    body: () => `Each line gets standard spacing when you press Return. If the assistant is set up, write a comment saying what you want and press ${keyLabel("⌥⌘G")}, and it drafts the code under the comment. Nothing is added until you press Insert.`,
     art: (
       <>
         <Card x={14} y={18} w={292} h={134} />
@@ -208,8 +208,8 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "When a line fails",
-    body: () => "You get the reason in plain words, the spot underlined, and often a button that fixes it. If you are still stuck, Ask for help online writes the question forums want: the lines that led there, a sample of your data, and the error.",
+    title: "When something goes wrong",
+    body: () => "The result explains the problem in plain words, underlines where it happened, and often offers a fix. Fix problems, in the Edit menu, finds and fixes them across a whole script, including code that packages have since retired. If you are still stuck, Ask for help online writes a question you can post on a forum.",
     target: "stage",
     art: (
       <>

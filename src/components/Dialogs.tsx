@@ -16,7 +16,7 @@ import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { LatexPanel } from "./LatexPanel";
-import { AskOnlineDialog, CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
+import { AskOnlineDialog, FileHistoryDialog, FixProblemsDialog, CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
 import { AppWindowIcon, ChartIcon, CheckIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, TriangleIcon, WarnIcon } from "./Icons";
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
@@ -96,6 +96,8 @@ export function Dialogs() {
       {dialog === "cite" && <CiteDialog />}
       {dialog === "trace" && <TraceDialog />}
       {dialog === "askOnline" && <AskOnlineDialog />}
+      {dialog === "fixProblems" && <FixProblemsDialog />}
+      {dialog === "fileHistory" && <FileHistoryDialog />}
       {palette && <CommandPalette />}
     </>
   );
@@ -458,7 +460,7 @@ function AccessibilityPane() {
             return (
               <Radio key={item.value} name="palette" value={item.value} current={settings.palette} onChange={(palette) => updateSettings({ palette })}>
                 <span className="swatches" aria-hidden="true">
-                  {[colors.ok, colors.warn, colors.danger].map((color) => (
+                  {[("accent" in colors ? colors.accent : tokens.modes[mode as "light" | "dark"].accent), colors.ok, colors.warn, colors.danger].map((color) => (
                     <span key={color} style={{ background: color }} />
                   ))}
                 </span>
@@ -470,11 +472,13 @@ function AccessibilityPane() {
             );
           })}
         </div>
-        {/* The palette changes the colors of status and of code, not the
-            app's blue, which every kind of color vision tells apart. This
-            shows those colors as they are now, so a change is seen at once. */}
+        {/* The palette changes the app's accent, the colors of status, and
+            the colors of code. This shows them as they are now, so a change
+            is seen at once. */}
         <div className="palette-preview" role="group" aria-label="How the palette looks now">
           <p className="palette-status">
+            <span className="palette-accent">Button</span>
+            <span className="palette-link">A link</span>
             <span className="tone-ok">
               <CheckIcon size={15} label="" /> Ran
             </span>
@@ -528,6 +532,16 @@ function RPane() {
             Install automatically
           </Radio>
         </div>
+      </fieldset>
+      <fieldset>
+        <legend>Installing and updating</legend>
+        <label className="check">
+          <input type="checkbox" checked={settings.showPackageLog} onChange={(event) => updateSettings({ showPackageLog: event.target.checked })} />
+          <span>
+            Show what R prints while it installs
+            <span className="hint">Instead of a list of packages with a progress bar, show R&#8217;s own messages, line by line. Either way, the other is one click away.</span>
+          </span>
+        </label>
       </fieldset>
       <fieldset>
         <legend>Undo for runs</legend>
@@ -1568,6 +1582,18 @@ function AboutDialog() {
   );
 }
 
+/** Matches grouped by their section, each keeping its place in the flat
+ * list that the arrow keys move through. */
+function groupBySection<T extends { section: string }>(results: T[]) {
+  const groups: { section: string; items: { command: T; index: number }[] }[] = [];
+  results.forEach((command, index) => {
+    const group = groups.find((item) => item.section === command.section);
+    if (group) group.items.push({ command, index });
+    else groups.push({ section: command.section, items: [{ command, index }] });
+  });
+  return groups;
+}
+
 function CommandPalette() {
   const layer = useStore((state) => state.settings.layer);
   const initialQuery = useStore((state) => state.ui.paletteQuery);
@@ -1641,23 +1667,34 @@ function CommandPalette() {
           />
         </label>
         <ul id="palette-list" role="listbox" aria-label="Matching commands" ref={list}>
-          {results.map((command, index) => (
-            <li
-              key={command.id}
-              id={`cmd-${command.id}`}
-              role="option"
-              aria-selected={index === selected}
-              data-index={index}
-              className={index === selected ? "is-selected" : ""}
-              onMouseEnter={() => setSelected(index)}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                run(command.id);
-              }}
-            >
-              <span>{command.title}</span>
-              <span className="hint">{command.section}</span>
-              {command.keys && <kbd>{keyLabel(command.keys)}</kbd>}
+          {/* Grouped under their menu's name, in the order matches come,
+              with shortcuts in one column at the right, so the list can be
+              skimmed down either edge. */}
+          {groupBySection(results).map(({ section, items }) => (
+            <li key={section} role="presentation" className="palette-group">
+              <p className="palette-heading" id={`palette-group-${section}`}>
+                {section}
+              </p>
+              <ul role="group" aria-labelledby={`palette-group-${section}`}>
+                {items.map(({ command, index }) => (
+                  <li
+                    key={command.id}
+                    id={`cmd-${command.id}`}
+                    role="option"
+                    aria-selected={index === selected}
+                    data-index={index}
+                    className={`palette-item${index === selected ? " is-selected" : ""}`}
+                    onMouseEnter={() => setSelected(index)}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      run(command.id);
+                    }}
+                  >
+                    <span className="palette-title">{command.title}</span>
+                    <span className="palette-keys">{command.keys && <kbd>{keyLabel(command.keys)}</kbd>}</span>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
           {results.length === 0 && <li className="muted palette-empty">No command matches. Try a shorter word.</li>}

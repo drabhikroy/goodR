@@ -6,7 +6,7 @@
 
 import { getState, setState } from "./store";
 
-export type GuideTarget = "run" | "results" | "stage" | "timeline" | "prompt" | "objects" | "sheets" | "search" | "session" | "home" | "sidebar" | "canvasToggle" | "help";
+export type GuideTarget = "run" | "results" | "stage" | "timeline" | "prompt" | "objects" | "sheets" | "search" | "session" | "home" | "sidebar" | "canvasToggle";
 
 /** Each part: what to call it, and how to find it on screen. */
 export const TARGETS: Record<GuideTarget, { label: string; selector: string }> = {
@@ -18,11 +18,10 @@ export const TARGETS: Record<GuideTarget, { label: string; selector: string }> =
   objects: { label: "Objects in R", selector: "#object-cards" },
   sheets: { label: "Help, Packages, History, Assistant", selector: ".canvas-tools" },
   search: { label: "Search", selector: ".search-field" },
-  session: { label: "This script's R", selector: ".r-status" },
+  session: { label: "What is open", selector: ".project-switch" },
   home: { label: "Home", selector: ".home-button" },
   sidebar: { label: "Project sidebar", selector: ".sidebar" },
   canvasToggle: { label: "Show or hide the canvas", selector: ".panel-toggle" },
-  help: { label: "Help", selector: ".help-button" },
 };
 
 // How long the rings play before they clear by themselves.

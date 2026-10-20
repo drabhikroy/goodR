@@ -44,6 +44,7 @@ import { getState, isQuiet, useStore, type Block, type ConsoleEntry, type Panel 
 import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
 import { firstWarningTitle } from "../lib/warnings";
+import { packageProgress } from "../lib/packages";
 import { AppWindowIcon, ArrowIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, StopIcon, TableIcon, UndoIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
@@ -523,7 +524,7 @@ function StageBlock({ blockId }: { blockId: string }) {
 function OutputLabel({ group }: { group: Group }) {
   const block = useStore((state) => (group.type === "block" ? state.blocks[group.blockId] : undefined));
   if (group.type === "note") return <>Note</>;
-  if (group.type === "typed") return <>Typed at the prompt</>;
+  if (group.type === "typed") return <>{group.input?.task === "update" ? "Updating packages" : group.input?.task === "install" ? "Installing packages" : "Typed at the prompt"}</>;
   if (!block) return <>Result</>;
   const to = editor.blockLines(block.file).get(group.blockId) ?? block.toLine;
   const span = block.toLine - block.fromLine;
@@ -677,6 +678,7 @@ function Thumb({ group }: { group: Group }) {
   const plots = useStore((state) => state.plots);
   if (group.type === "note") return <span className="thumb thumb-text muted">{group.entry.text.split("\n")[0]}</span>;
   if (group.type === "typed") {
+    if (group.input?.task) return <span className="thumb thumb-text">{group.input.task === "update" ? "Updating packages" : "Installing packages"}</span>;
     const plot = group.out.find((entry) => entry.kind === "plot" && entry.plot !== undefined && plots[entry.plot]);
     if (plot) return <img className="thumb thumb-plot" src={`data:image/png;base64,${plots[plot.plot!].png}`} alt="" />;
     const error = group.out.find((entry) => entry.kind === "error");
@@ -701,9 +703,62 @@ function Thumb({ group }: { group: Group }) {
   return <code className="thumb thumb-text">{text && (text.type === "value" || text.type === "stream") ? text.text.trim().split("\n")[0] : block.code.split("\n")[0]}</code>;
 }
 
+/** A package install or update: the packages by name, how far along it
+ * is, and any that failed, with R's own log one press away. */
+function PackageCard({ input, out }: { input: ConsoleEntry; out: ConsoleEntry[] }) {
+  const showLog = useStore((state) => state.settings.showPackageLog);
+  // Still going while R is busy and nothing has been typed since.
+  const running = useStore((state) => state.r.status === "busy" && [...state.console].reverse().find((entry) => entry.kind === "input")?.id === input.id);
+  const text = out.map((entry) => entry.text).join("");
+  const progress = packageProgress(text);
+  const settled = progress.done.length + progress.failed.length;
+  const total = progress.names.length;
+  const verb = input.task === "update" ? "Updating" : "Installing";
+  const summary = progress.upToDate
+    ? "Every installed package is up to date."
+    : running
+      ? total
+        ? `${verb} ${settled + 1 > total ? total : settled + 1} of ${total}${progress.current ? `: ${progress.current}` : ""}`
+        : "Checking which packages need it"
+      : progress.failed.length
+        ? `${progress.done.length} of ${total} installed. ${progress.failed.length === 1 ? "One" : progress.failed.length} did not install.`
+        : total
+          ? `Done. ${total === 1 ? "One package" : `${total} packages`} ${input.task === "update" ? "updated" : "installed"}.${input.task === "update" ? " Restart R to start using the new versions." : ""}`
+          : "Finished.";
+  return (
+    <section className="package-card" aria-label={`${verb} packages`}>
+      <p className="package-summary" role="status">
+        {summary}
+      </p>
+      {running && <progress max={Math.max(1, total)} value={total ? settled : undefined} aria-label={`${verb} packages`} />}
+      {!showLog && total > 0 && (
+        <ul className="package-list">
+          {progress.names.map((name) => {
+            const state = progress.done.includes(name) ? "done" : progress.failed.includes(name) ? "failed" : name === progress.current && running ? "now" : "waiting";
+            return (
+              <li key={name} className={`package-item is-${state}`}>
+                <span className="package-mark" aria-hidden="true">
+                  {state === "done" ? "✓" : state === "failed" ? "!" : state === "now" ? "•" : ""}
+                </span>
+                <span className="package-name">{name}</span>
+                <span className="package-state">{state === "done" ? "Installed" : state === "failed" ? "Did not install" : state === "now" ? "Working" : "Waiting"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button type="button" className="button small quiet" onClick={() => updateSettings({ showPackageLog: !showLog })}>
+        {showLog ? "Show the list of packages" : "Show what R printed"}
+      </button>
+      {showLog && <TypedCard input={input} out={out} plain />}
+    </section>
+  );
+}
+
 /** A command typed at the prompt, and what it printed. */
-function TypedCard({ input, out }: { input: ConsoleEntry | null; out: ConsoleEntry[] }) {
+function TypedCard({ input, out, plain = false }: { input: ConsoleEntry | null; out: ConsoleEntry[]; plain?: boolean }) {
   const plots = useStore((state) => state.plots);
+  if (input?.task && !plain) return <PackageCard input={input} out={out} />;
   return (
     <section className="typed-card" aria-label={input ? `Typed: ${input.text.split("\n")[0]}` : "Output"}>
       {input?.undone && <p className="typed-undone">Undone. The objects this command changed are back as they were.</p>}

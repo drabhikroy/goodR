@@ -83,9 +83,10 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   across several lines and results copies the code and each result in
   order, as it would read in a console. Plain text in Settings drops the
   tint for a more traditional page
-- **Actions beside the document.** The title bar holds the open tabs, a
-  search for commands and R help, Help for the app, and the R session the
-  tabs run in. A bar across the top of the document holds
+- **Actions beside the document.** The title bar holds Home, the project
+  or script on show with a menu to switch, the open tabs, and at the
+  right, a search for commands and R help and R's status. A bar across the
+  top of the document holds
   what acts on it: where it is, the section the cursor is in, where
   results go, Render for reports, Run app for Shiny apps, and Run. Every
   edge can be dragged, and RStudio's shortcuts work, from Control and a
@@ -115,8 +116,8 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   them, adjust how it is read, and see the exact code before it runs. The
   separator and decimal mark of a text file are guessed for you, and the
   code can go straight into your script
-- **Help that answers what you are wondering.** Help, in the title bar
-  or the Help menu, opens over your work without closing anything. Topics
+- **Help that answers what you are wondering.** Help, in the Help menu,
+  opens over your work without closing anything. Topics
   are listed down the left, grouped by what you are trying to do, with a
   search box above them, and the one you pick fills the right. It opens
   on Start here: the tour, the examples, common questions, and a small
@@ -219,6 +220,20 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   a crash or a quit, with a note saying so. Saving automatically is a
   choice in Settings. If R stops, one press restarts it and runs the script
   again up to where you were
+- **Earlier versions of every script.** Each save keeps a version, at most
+  one every five minutes, and the last hundred, in the app's own folder.
+  The clock beside the file's folder lists them by when they were saved,
+  each with what has changed since in a few words, such as "3 lines added
+  and 1 changed". Choose one to see each change, the old lines in red and
+  the lines now in green, then copy the old lines, put one part back, or
+  use the whole version, as an edit that Undo takes back
+- **Fix problems in a script.** In the Edit menu. It gathers code that
+  packages have retired, such as size for lines in ggplot2 or gather() in
+  tidyr, the deprecations R warned about when the script last ran, the
+  habits the editor underlines, and failed lines with a clear fix. Each
+  shows the line before and after. Untick any, and fix the rest in one
+  step that one Undo takes back. Changes that need judgment are listed
+  with what to use instead
 - **Quick help and ready made code.** Rest the pointer on a function to see
   what it does and how it is called, or on an object to see what it holds.
   In the search, type insert for common tasks, such as reading a CSV file
@@ -292,8 +307,9 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   beside it. Several projects can be open at once, and the canvas,
   objects, plots, history, and project sidebar follow the tab in front, so
   nobody has to keep track of which session a file landed in. The name of
-  the session on show sits beside R's status, and its menu lists the other
-  sessions to switch to
+  the project or script on show sits at the top left, with a count when
+  several are open, and its menu switches between them and opens recent
+  projects
 - **Projects.** Start a project from a template, an analysis, a Quarto
   report, or a Shiny app, or turn a folder you already have into one. Git
   history and renv package records are a checkbox each. Projects use the
@@ -308,8 +324,10 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   time, so large data stays quick
 - **Packages and history.** The Packages sheet lists what is installed and
   attaches a package with a checkbox. Check for updates lists the
-  packages with newer versions on CRAN, and Update all updates them, with
-  the progress on the stage. The History sheet lists what was
+  packages with newer versions on CRAN, and Update all updates them. While
+  packages install or update, the result lists each by name with a
+  progress bar and says which did not install, with R's own log one press
+  away or, by a setting, always on show. The History sheet lists what was
   typed at the prompt and sends any of it back to the prompt or into the
   script
 - **Plots exported properly.** Export a plot for a slide, a document, or a
@@ -525,10 +543,11 @@ script runs in the session of the tab in front, or, with nothing open, in
 an R kept for untitled work. Drag the left edge of the canvas, or focus it
 and press the left and right arrow keys, to change its width.
 
-The R button in the title bar names the session of the tab in front and
-shows its working folder. It holds Restart R, which restarts that session
-only, Choose R Version, which restarts every session with the new R, and
-the other open sessions to switch to. Settings is grouped into Appearance, Code text,
+The R button in the title bar says whether R is ready or busy and shows
+its working folder. It holds Restart R, which restarts that session only.
+The menu at the top left switches between open projects and scripts.
+Choose R Version, in Settings under R and packages or the Run menu,
+restarts every session with the new R. Settings is grouped into Appearance, Code text,
 Editor, Results, Accessibility, R and packages, and Menus. Every change
 applies at once, so there is nothing to save. Typing three characters of a name, or pressing
 Tab, shows completions from R; Tab or Return takes the highlighted one.
@@ -624,9 +643,10 @@ and does not belong in the script.
 
 - Five color vision palettes, standard, deuteranopia, protanopia,
   tritanopia, and monochrome, each in Light, Dark, and Paper. An automated
-  audit runs over 1,000 checks of WCAG 2.2 AA contrast, and confirms that
+  audit runs over 2,000 checks of WCAG 2.2 AA contrast, and confirms that
   states such as warning and error stay distinguishable under simulated
-  color vision deficiency. Plots follow the chosen palette
+  color vision deficiency. A palette recolors the whole window, buttons,
+  links, focus rings, and selection, along with status, code, and plots
 - Meaning never depends on color alone. Each state also carries its own
   icon shape and words, such as a triangle and "did not run"
 - Appearance follows the system or can be set to light or dark

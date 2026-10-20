@@ -179,6 +179,12 @@ test("missing packages are offered for install before anyone hits the error", as
   const banner = page.getByRole("status").filter({ hasText: "Line 19 uses gt, which is not installed yet." });
   await expect(banner).toBeVisible();
   await banner.getByRole("button", { name: "Install gt" }).click();
+  // The install shows as a list of packages with where each stands, and
+  // R's own log is one press away.
+  const card = page.getByRole("region", { name: "Installing packages" });
+  await expect(card).toContainText("Done. One package installed.");
+  await expect(card.locator(".package-item.is-done")).toContainText("gt");
+  await card.getByRole("button", { name: "Show what R printed" }).click();
   await expect(feed(page)).toContainText('install.packages(c("gt"))');
   await expect(banner).toHaveCount(0);
 });
@@ -759,7 +765,10 @@ test("a syntax error is placed by asking R's parser, since the console message h
 
 test("Help opens over the workspace without closing anything, one topic at a time", async ({ page }) => {
   await openExample(page);
-  await page.getByRole("button", { name: "Help", exact: true }).click();
+  // Help lives in the menu bar and the search, not as a button.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.insertText("Help for this app");
+  await page.keyboard.press("Enter");
   const article = page.getByRole("article");
   await expect(page.getByRole("heading", { name: "Start here" })).toBeVisible();
   const topics = page.getByRole("navigation", { name: "Help topics" });
@@ -817,11 +826,11 @@ test("the tour steps through the workspace, and Show me points at each part in p
   await page.goto("/");
   await page.getByRole("button", { name: "Use this R" }).click();
   await page.getByRole("button", { name: "Take the tour" }).click();
-  const tour = page.getByRole("dialog", { name: "Code on the left, results on the right" });
+  const tour = page.getByRole("dialog", { name: "Where things go" });
   await expect(tour).toBeVisible();
   await expect(page.getByRole("tab", { name: /01-first-steps\.R/ })).toBeVisible();
   await tour.getByRole("button", { name: "Next" }).click();
-  const run = page.getByRole("dialog", { name: "Run a line, see it at once" });
+  const run = page.getByRole("dialog", { name: "Running a line" });
   await expect(run).toBeVisible();
   // Show me sets the card aside, rings the Run button, then brings it back.
   await run.getByRole("button", { name: "Show me" }).click();
@@ -834,7 +843,7 @@ test("the tour steps through the workspace, and Show me points at each part in p
   await page.keyboard.press("ArrowLeft");
   await expect(tour).toBeVisible();
   for (let step = 0; step < 10; step += 1) await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("dialog", { name: "When a line fails" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "When something goes wrong" })).toBeVisible();
   await page.getByRole("button", { name: "Start working" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await appState<boolean>(page, "state.settings.tourSeen")).toBe(true);

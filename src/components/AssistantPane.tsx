@@ -5,12 +5,17 @@
 // into the script with one press. Nothing the model writes runs by itself.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { assistOnCode, askAssistant, checkCode, chooseModel, clearConversation, codeBlocks, codeToConsole, insertAssistantCode, isOneOffStep, likeness, openAssistantSetup, replaceWithAssistantCode, stopAnswer } from "../lib/assistant";
+import { assistOnCode, askAssistant, checkCode, chooseModel, clearConversation, codeBlocks, codeToConsole, insertAssistantCode, isOneOffStep, likeness, openAssistantSetup, refreshAssistant, replaceWithAssistantCode, stopAnswer } from "../lib/assistant";
 import { useStore, type AssistantTurn } from "../lib/store";
 import { CheckIcon, CopyIcon, SparkIcon, StopIcon, TriangleIcon } from "./Icons";
 
 export function AssistantPane() {
   const assistant = useStore((state) => state.assistant);
+  // Checked again each time the pane opens, so a model whose Ollama has
+  // since stopped is not offered as if it could answer.
+  useEffect(() => {
+    refreshAssistant().catch(() => {});
+  }, []);
   if (!assistant.model) return <AssistantIntro connecting={assistant.connecting} connected={Boolean(assistant.status?.connected)} />;
   return <AssistantChat />;
 }

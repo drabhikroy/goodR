@@ -90,3 +90,49 @@ test("Find in all files lists matches by file and opens the one chosen at its li
   await dialog.getByRole("region", { name: "cleaning.R" }).getByRole("button").first().click();
   await expect(page.getByRole("tab", { name: /cleaning\.R/ })).toHaveAttribute("aria-selected", "true");
 });
+
+test("Fix problems lists retired code and habits, fixes the chosen ones in one step, and Undo takes them back", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "ggplot(df, aes(x, y)) + geom_line(size = 2)\nok <- T\nlong <- gather(df, key, value)\n");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.insertText("Fix problems");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Fix problems" });
+  await expect(dialog.getByRole("heading", { name: "2 can be fixed for you" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "One needs a look from you" })).toBeVisible();
+  await expect(dialog).toContainText("pivot_longer() replaced gather()");
+  await dialog.getByRole("button", { name: "Fix 2 problems" }).click();
+  const content = page.locator(".editor-host .cm-content");
+  await expect(content).toContainText("geom_line(linewidth = 2)");
+  await expect(content).toContainText("ok <- TRUE");
+  await content.click();
+  await page.keyboard.press("Control+z");
+  await expect(content).toContainText("geom_line(size = 2)");
+  await expect(content).toContainText("ok <- T");
+});
+
+test("each save keeps a version, and an earlier one can be compared, taken back in part, or used whole", async ({ page }) => {
+  await openExample(page);
+  const content = page.locator(".editor-host .cm-content");
+  await content.click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.insertText("brightest <- head(mass_by_species, 1)\n");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByRole("tab", { name: /analysis\.R/ })).not.toContainText("edited");
+  await page.getByRole("button", { name: "Earlier versions of this file" }).click();
+  const dialog = page.getByRole("dialog", { name: "Earlier versions of analysis.R" });
+  const versions = dialog.getByRole("listbox", { name: "Saved versions" }).getByRole("option");
+  await expect(versions).toHaveCount(2);
+  await expect(versions.first()).toContainText("Same as now");
+  await versions.nth(1).click();
+  await expect(versions.nth(1)).toContainText("1 line added");
+  await expect(dialog.locator(".change-piece.is-added")).toContainText("brightest <- head(mass_by_species, 1)");
+  // Taking the added part out changes the script, not the saved file.
+  await dialog.getByRole("button", { name: "Take this out" }).click();
+  await expect(dialog).toContainText("The script is the same now as in this version.");
+  await expect(content).not.toContainText("brightest");
+  await page.keyboard.press("Escape");
+  await content.click();
+  await page.keyboard.press("Control+z");
+  await expect(content).toContainText("brightest <- head(mass_by_species, 1)");
+});

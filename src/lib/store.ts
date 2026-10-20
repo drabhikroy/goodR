@@ -119,6 +119,9 @@ export type ConsoleEntry = {
   batch?: string;
   /** Set once Undo has put back what this command changed. */
   undone?: boolean;
+  /** For a package install or update the app started, which one, so its
+   * result shows as progress by package rather than R's own log. */
+  task?: "install" | "update";
 };
 
 /** An open tab: a script, or a data frame in the data viewer. Untitled
@@ -138,7 +141,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace" | "askOnline";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace" | "askOnline" | "fixProblems" | "fileHistory";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** What the canvas on the right shows: its own feed of results, or one of
@@ -364,6 +367,7 @@ export const defaultSettings: Settings = {
   assistantModel: "",
   runDefaults: {},
   undoRuns: true,
+  showPackageLog: false,
   autosave: false,
   renderOnSave: true,
   pdfEngine: "auto",

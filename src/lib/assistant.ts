@@ -138,8 +138,11 @@ export function chooseModel(id: string) {
   patch({ model: id });
 }
 
-/** Opens the setup steps. */
-export function openAssistantSetup() {
+/** Opens the setup steps, after checking Ollama afresh, so a person
+ * without it running starts at the first step rather than at a list of
+ * models that cannot be reached. */
+export async function openAssistantSetup() {
+  await refreshAssistant().catch(() => patch({ status: null, model: "" }));
   openDialog("assistantSetup");
 }
 

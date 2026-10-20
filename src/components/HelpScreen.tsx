@@ -172,7 +172,7 @@ const TOPICS: Topic[] = [
     id: "start",
     group: "Get started",
     label: "Start here",
-    summary: "Write R on the left and see what it makes on the right. Here is how to find your feet.",
+    summary: "Where to begin: the tour, the examples, and a first project.",
     words: "tour examples map welcome first project guide steps",
     body: () => null,
   },
@@ -190,10 +190,11 @@ const TOPICS: Topic[] = [
           script. To run just part of a line, select it first.
         </p>
         <p>
-          <kbd>{keyLabel("⇧⌘↩")}</kbd> runs the whole file. If a line fails, it stops there, so nothing after it runs on bad data. <kbd>{keyLabel("⌘.")}</kbd> stops whatever is running.
+          <kbd>{keyLabel("⇧⌘↩")}</kbd> runs the whole file and moves the cursor to its end, as running a section or chunk moves it to the end of that part. If a line fails, it stops there, so nothing after it runs on bad data. <kbd>{keyLabel("⌘.")}</kbd> stops whatever is running.
         </p>
         <p>
-          The Run button above the script does the same. Its arrow lets you pick a line, the chunk or section you are in, or the whole file, and it can remember your choice for each file.
+          The Run button above the script does the same. Its arrow lets you pick a line, the chunk or section you are in, or the whole file, and it can remember your choice for each file. In a script with
+          sections, the name at the top left of the script says which section the cursor is in, and its menu jumps to another.
         </p>
         <p>A line that runs but prints nothing, like an assignment, gets a small check mark in the margin.</p>
         <p>
@@ -347,7 +348,7 @@ const TOPICS: Topic[] = [
     group: "Writing and running",
     show: ["session", "home", "sidebar"],
     label: "Projects and sessions",
-    summary: "Each project gets its own R, so work never mixes.",
+    summary: "Why each project has its own copy of R, and how to switch between them.",
     words: "project rproj restart version working directory folder",
     body: () => (
       <>
@@ -356,8 +357,9 @@ const TOPICS: Topic[] = [
           too, starting in the script&#8217;s folder. So nothing ever runs in the wrong place by accident.
         </p>
         <p>
-          The pill at the top right says which R the script in front of you uses. Its menu restarts R, switches R versions, and lists the other sessions. Switching tabs brings that session&#8217;s objects and
-          results along with it.
+          The name beside Home, at the top left, is the project or script on show. Its menu lists everything open, with a number when there is more than one, and switches between them, bringing each
+          one&#8217;s objects and results along. It also opens recent projects. The R label at the top right says whether R is ready or busy, and its menu restarts R. The version of R is chosen in Settings,
+          under R and packages.
         </p>
         <p>Home, at the left of the title bar, takes you back to the opening screen without closing anything. Continue working, or Escape, brings you right back.</p>
       </>
@@ -400,7 +402,7 @@ const TOPICS: Topic[] = [
     id: "keeping",
     group: "Making things",
     label: "Keeping and sharing results",
-    summary: "Results that last, a report from them, and a check that the script runs anywhere.",
+    summary: "Keeping results, making a report from them, and checking a script runs on its own.",
     words: "keep restore last time save report quarto reproducible fresh scratch clean plot theme style match",
     body: () => (
       <>
@@ -465,7 +467,7 @@ const TOPICS: Topic[] = [
     id: "shiny",
     group: "Making things",
     label: "Shiny apps",
-    summary: "Run an app beside your code, and find its mistakes fast.",
+    summary: "Running a Shiny app beside its code, and checking it for mistakes.",
     words: "shiny app reactive input output server ui share error trace map connects",
     body: () => (
       <>
@@ -498,8 +500,8 @@ const TOPICS: Topic[] = [
     group: "When things go wrong",
     show: ["stage"],
     label: "Errors and fixes",
-    summary: "What happened, in plain words, and how to fix it.",
-    words: "error warning fail problem fix crash restart forum stack overflow posit community question reprex",
+    summary: "Understanding errors and warnings, and fixing them.",
+    words: "error warning fail problem fix crash restart forum stack overflow posit community question reprex deprecated retired outdated old",
     body: () => (
       <>
         <p>
@@ -513,6 +515,12 @@ const TOPICS: Topic[] = [
         <p>If R itself stops, your files stay open and safe. Restart and run brings R back and runs your script again up to where you were, so your objects return.</p>
         <p>If you have the assistant set up, Ask the assistant on a failed result explains the error and suggests a fix.</p>
         <p>
+          Fix problems in this script, in the Edit menu, looks through the whole script at once. It finds code that packages have retired, such as <code>size</code> for lines in ggplot2, now{" "}
+          <code>linewidth</code>, and anything R warned was deprecated when the script last ran. It also finds the habits the editor underlines, and lines that failed with a clear fix. Each shows the
+          line as it is and as it will be. Untick any you want to leave, then fix the rest in one step, which one Undo takes back. Changes that need a person, such as moving from <code>gather()</code>{" "}
+          to <code>pivot_longer()</code>, are listed with what to use instead. A deprecation warning on a result has the same button.
+        </p>
+        <p>
           Still stuck? Ask for help online, on a failed result, writes the question the way forums such as Posit Community and Stack Overflow ask for it: only the lines that led to the error, worked out
           the same way as Where did this come from, the error itself, and your R and package versions. Data read from a file on your computer is replaced by a small sample, the first few rows, so
           anyone can run the code. Read it, untick the sample if the data is private, add what you expected, then copy it. Nothing is sent until you paste it yourself.
@@ -525,8 +533,8 @@ const TOPICS: Topic[] = [
     group: "When things go wrong",
     show: ["run"],
     label: "Undo and unsaved work",
-    summary: "Take back a run, and never lose what you typed.",
-    words: "undo revert back restore recover crash autosave save lost",
+    summary: "Undoing a run, earlier versions of a file, and getting back unsaved work.",
+    words: "undo revert back restore recover crash autosave save lost history version earlier compare",
     body: () => (
       <>
         <p>
@@ -534,6 +542,11 @@ const TOPICS: Topic[] = [
           whole Run file at once. It tells you what it put back. Files the run saved, and packages it loaded, stay as they are.
         </p>
         <p><kbd>{keyLabel("⌘Z")}</kbd> on its own undoes typing in the script, as anywhere else.</p>
+        <p>
+          Each save keeps a version of the script, at most one every five minutes, and the last hundred are kept. The clock button beside the file&#8217;s folder, or Earlier versions of this file in the
+          File menu, lists them by when they were saved, with what has changed since each in a few words. Choose one to see each change: the old lines in red with a minus, the lines now in green with a
+          plus. Copy the old lines, put one part back, or use the whole version. Nothing is saved until you save, and Undo takes it back.
+        </p>
         <p>
           Whatever you type is kept safe as you go, even before you save. If the app closes unexpectedly, your changes come back the next time it opens, with a note saying so. To save files by themselves
           as well, turn on Save files automatically in Settings, under Editor.
@@ -557,6 +570,10 @@ const TOPICS: Topic[] = [
           If a package will not install because it needs other software on your computer, the message says which, and gives the command that installs it, ready to copy.
         </p>
         <p>
+          While packages install or update, the result shows each one by name, with a bar for how far along it is, and says which ones did not install. Show what R printed, on the same result, gives R&#8217;s own
+          messages instead, and Settings, under R and packages, can show those every time.
+        </p>
+        <p>
           Packages, on the canvas or in the Packages menu, lists what is installed. Check for updates tells you which packages have newer versions, and Update all brings them up to date, with the progress on the
           stage. Restart R afterward so the new versions are the ones in use.
         </p>
@@ -568,7 +585,7 @@ const TOPICS: Topic[] = [
     group: "When things go wrong",
     show: ["sheets"],
     label: "The assistant",
-    summary: "Optional help with R that stays on your computer.",
+    summary: "An optional AI helper that runs on your own computer.",
     words: "ai ollama model chat explain suggest write generate comment draft code",
     body: () => (
       <>
@@ -595,12 +612,12 @@ const TOPICS: Topic[] = [
     group: "Reference",
     show: ["search"],
     label: "Keyboard shortcuts",
-    summary: "Every shortcut in one place.",
+    summary: "All the keyboard shortcuts.",
     words: "keys keyboard shortcut hotkey palette",
     body: () => (
       <>
         <p>
-          <kbd>{keyLabel("⌘K")}</kbd> opens the search in the title bar. It finds any command by name and looks up any function in R help. These commands have shortcuts of their own:
+          <kbd>{keyLabel("⌘K")}</kbd> opens the search at the right of the title bar. With nothing typed, it lists commands under their menu&#8217;s name. It finds any command by name and looks up any function in R help. These commands have shortcuts of their own:
         </p>
         <Shortcuts />
       </>
@@ -610,7 +627,7 @@ const TOPICS: Topic[] = [
     id: "settings",
     group: "Reference",
     label: "Settings and accessibility",
-    summary: "Make it look and behave the way you like.",
+    summary: "Changing how the app looks and works.",
     words: "theme dark light paper font size color blind contrast motion menus preferences autosave focus reset defaults typeface ligatures italic script comments essentials everything",
     body: () => (
       <>
@@ -623,8 +640,8 @@ const TOPICS: Topic[] = [
           Victor Mono&#8217;s flowing italic beside any of them, the look Fira Code iScript is known for.
         </p>
         <p>
-          Accessibility has color palettes for each kind of color vision, and one in grays. A palette changes the colors that carry meaning: ran, warning, and did not run, the colors of code, and the
-          colors of plots. The preview under the choices shows them. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
+          Accessibility has color palettes for each kind of color vision, and one in grays. A palette changes the colors of the whole window: buttons, links, and the
+          selection, along with ran, warning, and did not run, the colors of code, and the colors of plots. The preview under the choices shows them. All of them are easy to read, and nothing relies on color alone. Reduce motion turns off animation.
         </p>
         <p>
           Compact, under Appearance, tightens the space around panes for a small screen, and keeps every button just as easy to hit. Documents wrap at a comfortable line length unless you turn that off

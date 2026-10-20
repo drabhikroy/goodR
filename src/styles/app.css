@@ -735,9 +735,12 @@ kbd.on-accent {
 }
 
 /* Room for the macOS window buttons, which sit over the title bar. */
+/* The window buttons take the first 70 or so pixels. The bar's own
+   controls start a clear step after them, so Home is never mistaken for
+   one of them or hit by a miss. */
 .title-bar.has-traffic-lights,
 .opening-bar.has-traffic-lights {
-  padding-left: 5.4rem;
+  padding-left: 6.4rem;
 }
 
 .tab-strip {
@@ -2607,8 +2610,8 @@ body.is-resizing-columns * {
 
 /* The search field in the title bar, which opens the command palette. */
 .search-field {
-  flex: 0 1 22rem;
-  min-width: 10rem;
+  flex: none;
+  width: 11rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -4179,14 +4182,35 @@ legend {
 
 .palette ul {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0;
+  padding: 0;
+}
+
+#palette-list {
+  margin: 0.6rem 0 0;
   padding: 0 0.6rem;
-  max-height: 22rem;
+  max-height: min(26rem, 55vh);
   overflow-y: auto;
 }
 
-.palette li {
-  display: flex;
+.palette-heading {
+  margin: 0.7rem 0.8rem 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.palette-group:first-child .palette-heading {
+  margin-top: 0.2rem;
+}
+
+/* The title takes the room it needs, and the shortcut sits in a column of
+   one width at the right, so the keys line up row after row. */
+.palette-item {
+  display: grid;
+  grid-template-columns: 1fr 5.5rem;
   align-items: center;
   gap: 0.8rem;
   min-height: var(--target);
@@ -4195,19 +4219,16 @@ legend {
   cursor: pointer;
 }
 
-.palette li span:first-child {
-  flex: 1;
+.palette-keys {
+  justify-self: end;
 }
 
-.palette li .hint {
-  display: inline;
-}
-
-.palette li.is-selected {
+.palette-item.is-selected {
   background: var(--accent-soft);
 }
 
 .palette-empty {
+  padding: 0.8rem;
   cursor: default !important;
 }
 
@@ -4959,12 +4980,52 @@ legend {
   border-radius: 999px;
 }
 
-.session-name {
-  max-width: 11rem;
-  margin-left: -0.35rem;
-  padding-right: 0.5rem;
-  font-size: 0.86rem;
-  color: var(--text-muted);
+.r-status-group {
+  padding-right: 0;
+}
+
+/* The project menu: the name of what is on show, how many are open when
+   there are several, and a chevron, read as one control. */
+.project-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 14rem;
+  min-height: var(--target);
+  padding: 0 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: transparent;
+  font-weight: 600;
+}
+
+.project-switch:hover,
+.project-switch[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.project-count {
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.project-popover {
+  left: 0;
+  right: auto;
+}
+
+.project-popover button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.project-popover .menu-hint {
+  margin-left: auto;
 }
 
 .popover-heading {
@@ -5492,7 +5553,12 @@ legend {
   position: relative;
   width: min(30rem, 100%);
   padding: 1.4rem 1.5rem 1.2rem;
-  text-align: center;
+}
+
+/* The words sit left aligned, set in from the card's edge, which reads more
+   easily than centered lines of uneven length. */
+.tour-text {
+  padding: 0 0.75rem;
 }
 
 .tour-overlay {
@@ -5525,7 +5591,7 @@ legend {
 }
 
 .tour p {
-  margin: 0 auto 0.9rem;
+  margin: 0 0 0.9rem;
   max-width: 26rem;
   line-height: 1.55;
   color: var(--text-muted);
@@ -5947,7 +6013,7 @@ legend {
 .workspace.is-focus .timeline,
 .workspace.is-focus .stage-note,
 .workspace.is-focus .search-field,
-.workspace.is-focus .help-button {
+.workspace.is-focus .project-switcher {
   display: none;
 }
 
@@ -6815,6 +6881,19 @@ legend {
   font-weight: 600;
 }
 
+.palette-status .palette-accent {
+  padding: 0.15rem 0.7rem;
+  border-radius: 0.45rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.palette-status .palette-link {
+  color: var(--link);
+  text-decoration: underline;
+  font-weight: 500;
+}
+
 .palette-status .tone-ok {
   color: var(--ok);
 }
@@ -6915,4 +6994,245 @@ legend {
   font-family: var(--code-font);
   font-size: calc(var(--code-size) * 0.9);
   line-height: 1.5;
+}
+
+/* A package install or update, by package: a line that says where it
+   stands, a bar while it runs, and one row per package. */
+.package-card {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.package-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.package-card progress {
+  width: 100%;
+}
+
+.package-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  columns: 2 14rem;
+  column-gap: 1.5rem;
+}
+
+.package-item {
+  display: grid;
+  grid-template-columns: 1.2rem 1fr auto;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+  break-inside: avoid;
+}
+
+.package-name {
+  font-family: var(--code-font);
+}
+
+.package-state {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.package-item.is-done .package-mark {
+  color: var(--ok);
+}
+
+.package-item.is-failed .package-mark,
+.package-item.is-failed .package-state {
+  color: var(--danger);
+}
+
+.package-item.is-now .package-mark {
+  color: var(--accent);
+}
+
+/* Fix problems: one row per problem, with the line as it is and as it
+   will be, the changed part marked. */
+.problem-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.problem-row {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  gap: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.problem-row input {
+  margin-top: 0.35rem;
+}
+
+.problem-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.problem-kind {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.problem-body .hint {
+  margin: 0.25rem 0 0;
+}
+
+.problem-change {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.problem-change pre {
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--code-bg);
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+}
+
+.problem-change del {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.problem-change ins {
+  background: var(--ok-soft);
+  color: var(--ok);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Earlier versions: the saves down the left, what changed since the one
+   chosen on the right, each change with the old lines in red marked with
+   a minus and the lines now in green marked with a plus. */
+.history-dialog {
+  width: min(64rem, 100%);
+}
+
+.file-history {
+  display: grid;
+  grid-template-columns: 15rem 1fr;
+  gap: 1rem;
+  min-height: 24rem;
+}
+
+.version-list {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+  border-right: 1px solid var(--border);
+}
+
+.version-item {
+  display: grid;
+  gap: 0.1rem;
+  border: 1px solid transparent;
+  background: transparent;
+  min-height: var(--target);
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.5rem;
+  text-align: left;
+}
+
+.version-item:hover {
+  background: var(--hover);
+}
+
+.version-item.is-chosen {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.version-when {
+  font-weight: 600;
+}
+
+.version-summary {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.version-changes {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.version-lead {
+  margin: 0 0 0.75rem;
+}
+
+.change-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.change-piece {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.change-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.4rem;
+}
+
+.change-old,
+.change-new {
+  margin: 0 0 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.4rem;
+  font-family: var(--code-font);
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+}
+
+.change-old {
+  background: var(--danger-soft);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.change-new {
+  background: var(--ok-soft);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+@media (max-width: 720px) {
+  .file-history {
+    grid-template-columns: 1fr;
+  }
+
+  .version-list {
+    max-height: 12rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
 }

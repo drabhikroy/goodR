@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { notify } from "../lib/app";
+import { openFixProblems } from "../lib/fixProblems";
 import { useStore } from "../lib/store";
 import { explainWarning, splitWarnings, type RWarning } from "../lib/warnings";
 import { AlertIcon, CopyIcon } from "./Icons";
@@ -90,9 +91,16 @@ function WarningNote({ warning, count, log, platform }: { warning: RWarning; cou
           <strong>Try this:</strong> {explained.hint}
         </p>
       )}
-      <button type="button" className="button small quiet" aria-expanded={showOriginal} onClick={() => setShowOriginal(!showOriginal)}>
-        {showOriginal ? "Hide the R message" : "Show the R message"}
-      </button>
+      <div className="button-row">
+        {/deprecated|superseded|retired/i.test(warning.message) && (
+          <button type="button" className="button small" onClick={openFixProblems}>
+            Fix retired code in this script
+          </button>
+        )}
+        <button type="button" className="button small quiet" aria-expanded={showOriginal} onClick={() => setShowOriginal(!showOriginal)}>
+          {showOriginal ? "Hide the R message" : "Show the R message"}
+        </button>
+      </div>
       {showOriginal && <pre className="output-text error-original">{explained.original}</pre>}
     </div>
   );

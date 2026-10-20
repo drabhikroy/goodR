@@ -12,6 +12,8 @@ import { checkFromScratch, initResultsTools, saveResultsAsReport } from "./resul
 import { initCite, openCitation } from "./cite";
 import { startGuide } from "./firstProject";
 import { openTrace } from "./trace";
+import { openFixProblems } from "./fixProblems";
+import { openFileHistory } from "./fileHistory";
 import { writeCodeHere } from "./draftCode";
 import { scriptSteps } from "./lineage";
 import { compareResults } from "./resultDiff";
@@ -89,6 +91,12 @@ function activeKey() {
  * file runs in, for a forum question. Null when R cannot answer. */
 export function reprexFor(path: string, names: string[]) {
   return api.reprex(sessionOfFile(path), names).catch(() => null);
+}
+
+/** A file's saved versions, newest first, each with its text. */
+export async function loadFileVersions(path: string) {
+  const list = await api.fileHistory(path).catch(() => []);
+  return Promise.all(list.map(async (version) => ({ ...version, text: await api.fileVersion(path, version.id).catch(() => "") })));
 }
 
 /** The session a tab's code runs in. */
@@ -417,7 +425,7 @@ export const SETTINGS_SECTIONS: Record<string, (keyof Settings)[]> = {
   results: ["outputLayout", "resultStyle", "copyResults", "keepResults", "plotStyle"],
   reports: ["pdfEngine", "latexDir", "renderOnSave"],
   accessibility: ["palette", "reduceMotion"],
-  r: ["missingPackages", "undoRuns"],
+  r: ["missingPackages", "undoRuns", "showPackageLog"],
   menus: ["layer"],
 };
 
@@ -1026,10 +1034,10 @@ export async function clearWorkspace() {
 }
 
 /** Runs code as if typed in the console, with the record open to show it. */
-export function runInConsole(code: string) {
+export function runInConsole(code: string, task?: ConsoleEntry["task"]) {
   const session = activeKey();
   if (!requireR(session)) return;
-  echo(session, code);
+  echo(session, code, undefined, task);
   enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
 }
 
@@ -2125,8 +2133,8 @@ function revealFeed() {
 
 /** Records code typed in the console, and in the history the up arrow
  * walks there. */
-function echo(session: string, code: string, batch?: string) {
-  appendConsole(session, { kind: "input", text: code, batch });
+function echo(session: string, code: string, batch?: string, task?: ConsoleEntry["task"]) {
+  appendConsole(session, { kind: "input", text: code, batch, task });
   // What was typed is followed on the stage as its output arrives.
   if (session === activeKey()) showOnStage(null);
   patchSession(session, (state) => ({ history: [...state.history.filter((item) => item !== code), code].slice(-200) }));
@@ -2239,7 +2247,9 @@ export function runRanges(path: string, ranges: { from: number; to: number }[]) 
 export function runFile(upToCursor = false) {
   const { active } = getState();
   if (!active || active.startsWith("data:")) return;
-  runSpan(active, 0, upToCursor ? editor.cursor(active).line : Infinity);
+  if (!runSpan(active, 0, upToCursor ? editor.cursor(active).line : Infinity) || upToCursor) return;
+  // The cursor follows the run to the end, where the next line would go.
+  editor.goToLine(active, editor.getText(active).split("\n").length - 1, true, true);
 }
 
 /**
@@ -2260,11 +2270,13 @@ export function runChunkAt(path: string, line: number) {
     const chunk = chunkAt(chunksOf(editor.getText(path)), line);
     if (!chunk) return notify("The cursor is in text, not a chunk. Put it inside a chunk to run that chunk.");
     if (chunk.engine !== "r") return notify(`This chunk is ${chunk.engine}, not R, so it runs only when the document renders.`);
-    if (!runSpan(path, chunk.from, chunk.to)) notify("This chunk is empty.");
+    if (!runSpan(path, chunk.from, chunk.to)) return notify("This chunk is empty.");
+    // The cursor moves to the end of the chunk's code, past what just ran.
+    if (path === getState().active) editor.goToLine(path, chunk.to, true, true);
     return;
   }
   const span = sectionAt(editor.getText(path), line);
-  runSpan(path, span.from, span.to);
+  if (runSpan(path, span.from, span.to) && path === getState().active) editor.goToLine(path, span.to, true, true);
 }
 
 /** What the Run button runs for a file: the person's choice for it, or a
@@ -2569,8 +2581,9 @@ export function installPackages(names: string[]) {
   if (!clean.length || !requireR(session)) return;
   installing = [...installing, ...clean];
   const code = `install.packages(c(${clean.map((name) => `"${name}"`).join(", ")}))`;
-  echo(session, code);
-  notify(`Installing ${clean.join(", ")}. Progress is in the console.`);
+  echo(session, code, undefined, "install");
+  showPanel("canvas");
+  notify(`Installing ${clean.join(", ")}. Progress is on the stage.`);
   enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
 }
 
@@ -2598,7 +2611,10 @@ export async function updateAllPackages() {
   if (!sure) return;
   showPanel("canvas");
   notify("Updating packages. Progress is on the stage.");
-  runInConsole(`${CRAN_SETUP}\nupdate.packages(ask = FALSE, checkBuilt = TRUE)`);
+  runInConsole(
+    `${CRAN_SETUP}\nlocal({\n  old <- old.packages()\n  if (is.null(old)) cat("Every installed package is up to date.\\n") else update.packages(oldPkgs = rownames(old), ask = FALSE, checkBuilt = TRUE)\n})`,
+    "update",
+  );
 }
 
 /** Forgets cached answers for what was just installed and checks again. */
@@ -2658,6 +2674,7 @@ export function runCommand(id: string) {
     "file.open": chooseAndOpen,
     "file.save": () => saveFile(),
     "file.saveAs": () => saveFile(getState().active, true),
+    "file.history": openFileHistory,
     "file.saveAll": saveAll,
     "file.close": () => closeTab(),
     "file.exportPlot": openExportPlot,
@@ -2726,6 +2743,7 @@ export function runCommand(id: string) {
     "edit.cite": openCitation,
     "results.report": saveResultsAsReport,
     "edit.tidy": tidyCode,
+    "edit.fixProblems": openFixProblems,
     "edit.rename": openRename,
     "edit.findInFiles": () => openDialog("findInFiles"),
     "assistant.comment": () => assistOnCode("comment"),

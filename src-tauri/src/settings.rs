@@ -82,6 +82,9 @@ pub struct Settings {
     /// Whether R keeps the objects as they were before each run, so the
     /// last run can be undone. On by default.
     pub undo_runs: bool,
+    /// Whether package installs and updates show R's own log rather than
+    /// progress by package. Off by default.
+    pub show_package_log: bool,
     /// Whether edited files are saved by themselves shortly after typing
     /// stops. Off by default, since it changes what Save means.
     pub autosave: bool,
@@ -178,6 +181,7 @@ impl Default for Settings {
             assistant_model: String::new(),
             run_defaults: BTreeMap::new(),
             undo_runs: true,
+            show_package_log: false,
             autosave: false,
             render_on_save: true,
             pdf_engine: "auto".into(),

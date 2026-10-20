@@ -15,6 +15,7 @@ mod bib;
 mod examples;
 mod files;
 mod fresh;
+mod history;
 mod menu;
 mod latex;
 mod render;
@@ -470,7 +471,32 @@ async fn r_cite(state: State<'_, AppState>, session: String, kind: String, query
 #[tauri::command]
 fn write_text(state: State<'_, AppState>, path: String, contents: String) -> CommandResult<()> {
     let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
+    // A script keeps its earlier versions. A failure to keep one never
+    // stops the save itself.
+    if files::is_script(&path) {
+        let _ = history::keep(&history_root(&state), &path, &contents);
+    }
     files::write_bytes(&path, contents.as_bytes()).map_err(text_error)
+}
+
+/// Where earlier versions of files are kept: beside the settings, in the
+/// app's own folder.
+fn history_root(state: &AppState) -> PathBuf {
+    state.settings_path.parent().map(|dir| dir.join("history")).unwrap_or_else(|| PathBuf::from("history"))
+}
+
+/// The saved versions of a file, newest first.
+#[tauri::command]
+fn file_history(state: State<'_, AppState>, path: String) -> CommandResult<Vec<history::Version>> {
+    let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
+    Ok(history::list(&history_root(&state), &path))
+}
+
+/// The text of one saved version of a file.
+#[tauri::command]
+fn file_version(state: State<'_, AppState>, path: String, id: String) -> CommandResult<String> {
+    let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
+    history::read(&history_root(&state), &path, &id).map_err(text_error)
 }
 
 /// Saves a plot image wherever the person chooses in the Save dialog. The
@@ -1024,6 +1050,8 @@ pub fn run() {
             r_undo,
             r_brief,
             r_reprex,
+            file_history,
+            file_version,
             r_style,
             r_set_plot_size,
             r_set_palette,

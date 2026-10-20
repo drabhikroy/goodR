@@ -10,7 +10,7 @@
 // and the command palette, so the window shows the work, not the tools.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { activateTab, baseName, chunkWord, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showHelpScreen, showStartScreen, stop, toggleFocus, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
+import { activateTab, baseName, chooseAndOpenProject, chunkWord, openRecentProject, closeTab, folderOf, newFile, openDialog, restartR, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, sessionName, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleFocus, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { isReport, renderReport, stopRender } from "../lib/report";
@@ -21,8 +21,9 @@ import { Canvas, elapsedWords, PlotViewer, useElapsed } from "./Canvas";
 import { Composer } from "./Composer";
 import { DataViewer } from "./DataViewer";
 import { EditorPane, SectionBar } from "./EditorPane";
-import { AppWindowIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon, UndoIcon } from "./Icons";
+import { AppWindowIcon, HistoryIcon, CheckIcon, ChevronIcon, CloseIcon, HomeIcon, PanelIcon, PlayIcon, SearchIcon, PlusIcon, ReportIcon, StopIcon, TableIcon, UndoIcon } from "./Icons";
 import { Sidebar } from "./Sidebar";
+import { openFileHistory } from "../lib/fileHistory";
 
 export function Workspace() {
   const focus = useStore((state) => state.ui.focus);
@@ -73,6 +74,11 @@ function DocumentBar() {
           {active && !untitled ? shortPath(folderOf(active)) : "Not saved yet"}
         </span>
         <SectionBar />
+        {active && !untitled && (
+          <button type="button" className="icon-button doc-history" aria-label="Earlier versions of this file" title="Earlier versions of this file" onClick={openFileHistory}>
+            <HistoryIcon size={15} />
+          </button>
+        )}
       </div>
       <div className="doc-actions">
         <ResultsMenu />
@@ -94,15 +100,12 @@ function TitleBar({ besideSidebar }: { besideSidebar: boolean }) {
       <button type="button" className="icon-button home-button" aria-label="Show the start screen" title={`Show the start screen, ${keyLabel("⇧⌘H")}`} onClick={showStartScreen}>
         <HomeIcon size={16} />
       </button>
+      <ProjectSwitcher />
       <Tabs />
-      <div className="title-bar-spacer" data-tauri-drag-region />
-      <SearchField />
-      <button type="button" className="button quiet help-button" onClick={showHelpScreen} title={`Help for this app, ${keyLabel("⇧⌘/")}`}>
-        Help
-      </button>
       <div className="title-bar-spacer" data-tauri-drag-region />
       <div className="title-bar-end">
         <LeaveFocus />
+        <SearchField />
         <RStatus />
         <PanelToggle />
       </div>
@@ -117,7 +120,7 @@ function SearchField() {
   return (
     <button type="button" className="search-field" onClick={() => togglePalette()} aria-label="Search help and commands" aria-keyshortcuts="Meta+K">
       <SearchIcon size={14} />
-      <span>Search help and commands</span>
+      <span>Search</span>
       <kbd>{keyLabel("⌘K")}</kbd>
     </button>
   );
@@ -233,19 +236,73 @@ function Popover({ label, children, className = "" }: { label: string; children:
 }
 
 /**
- * R's state in a few words, as a button that opens the working folder,
- * Restart R, and the version in use. Each project and each script on its
- * own has its own R, so the name of the one on show sits beside its
- * status, and the menu lists the others to switch to.
+ * What is open, by project, as a menu to switch between them: each
+ * project, script on its own, or untitled work with a tab open, whether
+ * its R is busy, and the projects opened recently. The name of the one on
+ * show is the button's label, so it also says where the tabs belong.
+ */
+function ProjectSwitcher() {
+  const active = useStore((state) => state.activeSession);
+  const sessions = useStore((state) => state.sessions);
+  const tabs = useStore((state) => state.tabs);
+  const recent = useStore((state) => state.settings.recentProjects);
+  const { open, setOpen, box } = usePopover();
+  const openKeys = Object.keys(sessions).filter((key) => key === active || tabs.some((tab) => tab.session === key));
+  const openRoots = openKeys.map((key) => sessions[key].project?.root).filter(Boolean);
+  const closed = recent.filter((item) => !openRoots.some((root) => item.path.startsWith(`${root}/`))).slice(0, 5);
+  const pick = (action: () => void) => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <div className="popover-anchor project-switcher" ref={box}>
+      <button type="button" className="project-switch" aria-haspopup="menu" aria-expanded={open} title="Switch to another open project or script" onClick={() => setOpen(!open)}>
+        <span className="truncate">{sessionLabel(active)}</span>
+        {openKeys.length > 1 && <span className="project-count">{openKeys.length}</span>}
+        <ChevronIcon size={12} open />
+      </button>
+      {open && (
+        <Popover label="Projects" className="project-popover">
+          <p className="popover-heading">Open now</p>
+          {openKeys.map((key) => (
+            <button key={key} type="button" role="menuitemradio" aria-checked={key === active} autoFocus={key === active} onClick={() => pick(() => showSessionTab(key))}>
+              <span className="menu-check" aria-hidden="true">
+                {key === active && <CheckIcon size={13} />}
+              </span>
+              <span className="truncate">{sessionLabel(key)}</span>
+              <span className="menu-hint">{sessions[key].r.status === "busy" ? "Running" : `${tabs.filter((tab) => tab.session === key).length} open`}</span>
+            </button>
+          ))}
+          {closed.length > 0 && <p className="popover-heading">Recent projects</p>}
+          {closed.map((item) => (
+            <button key={item.path} type="button" role="menuitem" title={shortPath(item.path)} onClick={() => pick(() => openRecentProject(item.path))}>
+              <span className="menu-check" aria-hidden="true" />
+              <span className="truncate">{baseName(folderOf(item.path))}</span>
+            </button>
+          ))}
+          <hr />
+          <button type="button" role="menuitem" onClick={() => pick(chooseAndOpenProject)}>
+            <span className="menu-check" aria-hidden="true" />
+            Open a project
+          </button>
+          <button type="button" role="menuitem" onClick={() => pick(() => openDialog("newProject"))}>
+            <span className="menu-check" aria-hidden="true" />
+            New project
+          </button>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+/**
+ * R's state in a few words, as a button that opens the working folder and
+ * Restart R. Which R this is shows in the project menu beside it.
  */
 function RStatus() {
   const r = useStore((state) => state.r);
   const active = useStore((state) => state.activeSession);
-  const sessions = useStore((state) => state.sessions);
-  const tabs = useStore((state) => state.tabs);
   const { open, setOpen, box } = usePopover();
-  // Sessions with a tab open, other than the one on show, to switch to.
-  const others = Object.keys(sessions).filter((key) => key !== active && tabs.some((tab) => tab.session === key));
   const words: Record<string, string> = {
     none: "R not started",
     starting: "Starting R",
@@ -262,8 +319,8 @@ function RStatus() {
         <span className="r-dot" aria-hidden="true" />
         {words[r.status]}
       </button>
-      <span className="session-name truncate" id="session-name" title={`This tab runs in the R for ${sessionName(active)}`}>
-        {sessionLabel(active)}
+      <span className="visually-hidden" id="session-name">
+        for {sessionName(active)}
       </span>
       {/* Changes in R's state are announced from outside the button, since
           a live region inside it would hide the button's own name. */}
@@ -285,19 +342,7 @@ function RStatus() {
           <button type="button" role="menuitem" autoFocus onClick={() => (setOpen(false), restartR())}>
             Restart R
           </button>
-          <button type="button" role="menuitem" onClick={() => (setOpen(false), openDialog("chooseR"))}>
-            Choose R version
-          </button>
-          {others.length > 0 && <p className="popover-heading">Other sessions</p>}
-          {others.map((key) => (
-            <button key={key} type="button" role="menuitem" onClick={() => (setOpen(false), showSessionTab(key))}>
-              <span className={`tone-${sessions[key].r.status === "busy" ? "busy" : "ok"}`} aria-hidden="true">
-                <span className="r-dot" />
-              </span>
-              {sessionLabel(key)}
-              <span className="menu-hint">{sessions[key].r.status === "busy" ? "Running" : `${sessions[key].objects.length} ${sessions[key].objects.length === 1 ? "object" : "objects"}`}</span>
-            </button>
-          ))}
+          <p className="popover-note muted">The version of R is chosen in Settings, under R and packages.</p>
         </Popover>
       )}
     </div>

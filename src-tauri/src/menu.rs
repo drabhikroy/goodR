@@ -83,6 +83,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .separator()
         .item(&MenuItemBuilder::with_id("file.save", "Save").accelerator("CmdOrCtrl+S").build(app)?)
         .item(&MenuItemBuilder::with_id("file.saveAs", "Save As...").accelerator("CmdOrCtrl+Shift+S").build(app)?)
+        .item(&MenuItemBuilder::with_id("file.history", "Earlier Versions of This File...").build(app)?)
         .item(&MenuItemBuilder::with_id("file.saveAll", "Save All").accelerator("CmdOrCtrl+Alt+S").build(app)?)
         .item(&MenuItemBuilder::with_id("file.exportPlot", "Export Plot...").accelerator("CmdOrCtrl+Shift+E").build(app)?)
         .item(&MenuItemBuilder::with_id("results.report", "Save Results as a Report").build(app)?)
@@ -113,6 +114,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("edit.makeExercise", "Make This Line an Exercise").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.rename", "Rename Everywhere in This File...").accelerator("F2").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.tidy", "Tidy Up My Code").accelerator("CmdOrCtrl+Shift+A").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.fixProblems", "Fix Problems in This Script").build(app)?)
         .separator()
         // RStudio's own shortcuts for the three things R code types most.
         .item(&MenuItemBuilder::with_id("edit.pipe", "Insert Pipe").accelerator("CmdOrCtrl+Shift+M").build(app)?)
