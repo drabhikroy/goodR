@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { openExamples, setTour, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import { findTarget, pointAt, stopPointing, TARGETS, type GuideTarget } from "../lib/guide";
-import { useStore } from "../lib/store";
+import { getState, useStore } from "../lib/store";
 import { ArrowIcon, CloseIcon } from "./Icons";
 import { trapTab } from "./focus";
 
@@ -253,6 +253,9 @@ export function Tour() {
   useEffect(() => {
     if (step === null || beacon) return;
     const onKey = (event: KeyboardEvent) => {
+      // A dialog or the search opened over the tour has the keys.
+      const { ui } = getState();
+      if (ui.dialog || ui.palette) return;
       if (card.current) trapTab(card.current, event);
       if (event.key === "Escape") finish();
       else if (event.key === "ArrowRight" && step < STEPS.length - 1) setTour(step + 1);

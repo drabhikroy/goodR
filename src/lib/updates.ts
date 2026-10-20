@@ -17,6 +17,9 @@ import { getState, sessionOf, setState, type UpdateState } from "./store";
 
 const DAY = 24 * 60 * 60 * 1000;
 
+// What the last quiet check told the user about, so it is not repeated.
+let lastNotified = "";
+
 function patch(next: Partial<UpdateState>) {
   setState((state) => ({ updates: { ...state.updates, ...next } }));
 }
@@ -61,12 +64,12 @@ export async function checkForUpdates(quiet = false) {
     sessionOf(session).r.status === "ready" ? Promise.race([api.outdated(session).catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 60_000))]) : Promise.resolve(null),
   ]);
   patch({ checking: false, latest, packages });
-  // The day counts as checked only when packages were looked at too, so a
-  // check made while R was still starting is tried again within the hour.
-  if (packages) updateSettings({ lastUpdateCheck: Date.now() });
+  if (latest) updateSettings({ lastUpdateCheck: Date.now() });
   const found = availableUpdates();
   const unreachable = !latest?.app && !latest?.r && !packages?.reached;
-  if (quiet && !found.length) return;
+  // A quiet check says nothing it has already said this session.
+  if (quiet && (!found.length || found.join() === lastNotified)) return;
+  if (quiet) lastNotified = found.join();
   if (unreachable && !found.length) return notify("Could not look for updates. Check the internet connection and try again.", "error");
   if (!found.length) return announce("Everything is up to date.");
   const list = found.length === 1 ? found[0] : `${found.slice(0, -1).join(", ")} and ${found[found.length - 1]}`;
@@ -78,8 +81,13 @@ export async function checkForUpdates(quiet = false) {
  * is called a little after opening and then every hour, so an app left
  * open for days still looks. */
 export function checkForUpdatesNow() {
-  const { updateChecks, lastUpdateCheck } = getState().settings;
-  if (updateChecks === "auto" && Date.now() - lastUpdateCheck > DAY) void checkForUpdates(true);
+  const state = getState();
+  const { updateChecks, lastUpdateCheck } = state.settings;
+  if (updateChecks !== "auto") return;
+  // Packages need an idle R. When it was not ready at the day's check,
+  // they are looked at on a later hour, once it is.
+  const packagesMissed = !state.updates.packages && sessionOf(state.activeSession).r.status === "ready";
+  if (Date.now() - lastUpdateCheck > DAY || packagesMissed) void checkForUpdates(true);
 }
 
 /** Opens Settings at the Updates page. */

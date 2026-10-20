@@ -859,9 +859,9 @@ let draftId = 0;
 /** Puts code in the console input and moves focus there. */
 export function setConsoleDraft(text: string) {
   draftId += 1;
+  if (!getState().settings.showCanvas) updateSettings({ showCanvas: true });
   // The assistant's sheet has its own box in the prompt's place, so the
   // prompt comes back to take the code.
-  if (!getState().settings.showCanvas) updateSettings({ showCanvas: true });
   setState((state) => ({ consoleDraft: { id: draftId, text }, ui: { ...state.ui, inspector: true, panel: state.ui.panel === "assistant" ? "canvas" : state.ui.panel } }));
   setTimeout(() => document.querySelector<HTMLElement>("#console-input")?.focus(), 30);
 }

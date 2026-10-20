@@ -378,6 +378,9 @@ function RenderButton() {
   const engine = useStore((state) => state.settings.pdfEngine);
   const pdfHint = engine === "latex" ? "Made with LaTeX" : engine === "typst" ? "Made with Typst, so no LaTeX is needed" : "Made with LaTeX when you have it, otherwise Typst";
   const { open, setOpen, box } = usePopover();
+  useEffect(() => {
+    if (rendering) setOpen(false);
+  }, [rendering, setOpen]);
   if (!isReport(active)) return null;
   if (rendering) {
     return (
@@ -423,6 +426,9 @@ function RunAppButton() {
   // shows the button soon after a script gains a shinyApp() call.
   useStore((state) => state.outline);
   const { open, setOpen, box } = usePopover();
+  useEffect(() => {
+    if (running && running === active) setOpen(false);
+  }, [running, active, setOpen]);
   if (!active || !isShinyApp(active, editor.getText(active))) return null;
   if (running === active) {
     return (
@@ -486,7 +492,7 @@ function RunButton() {
   // by itself, and take focus, when the run ends.
   useEffect(() => {
     if (busy) setOpen(false);
-  }, [busy]);
+  }, [busy, setOpen]);
   if (busy) {
     return (
       <button type="button" className="button run-button is-stop" onClick={stop} title={`Stop, ${keyLabel("⌘.")}`}>
