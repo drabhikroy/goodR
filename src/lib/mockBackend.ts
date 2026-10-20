@@ -280,6 +280,8 @@ export function createMockBackend(): Backend {
     undoRuns: true,
     autosave: false,
     renderOnSave: true,
+    pdfEngine: "auto",
+    latexDir: "",
   };
     // Listeners for R events and menu clicks, as the real backend has.
   const listeners = new Set<(session: string, generation: number, event: REvent) => void>();
@@ -909,7 +911,7 @@ export function createMockBackend(): Backend {
     },
     renderStart: async (id, file, target) => {
       check(file);
-      return mockRender(id, file, FILES[file] ?? "", target);
+      return mockRender(id, file, FILES[file] ?? "", target, settings.pdfEngine);
     },
     renderStop: async () => {
       rendering.stop = true;
@@ -922,6 +924,36 @@ export function createMockBackend(): Backend {
     onRender: async (listener) => {
       renderListeners.add(listener);
       return () => renderListeners.delete(listener);
+    },
+    // LaTeX: none on this pretend computer unless a test sets
+    // window.goodforLatex = "system" before the page loads, and the app's
+    // own TinyTeX once installed.
+    latexStatus: async () => ({ found: mockLatexFound(), installing: tex.busy }),
+    latexInstall: async () => {
+      if (tex.busy) throw new Error("LaTeX is already being installed.");
+      tex.busy = true;
+      tex.cancel = false;
+      try {
+        const steps = ["trying URL 'https://github.com/rstudio/tinytex-releases/releases/download/v2025.10/TinyTeX-1.tar.gz'", "downloaded 112 MB", "Unpacking TinyTeX", "tlmgr: package repository https://mirror.ctan.org/systems/texlive/tlnet", "TinyTeX installed"];
+        for (const text of steps) {
+          await delay(120);
+          if (tex.cancel) throw new Error("The install was canceled.");
+          latexListeners.forEach((listener) => listener(text));
+        }
+        tex.builtin = true;
+      } finally {
+        tex.busy = false;
+      }
+    },
+    latexCancel: async () => {
+      tex.cancel = true;
+    },
+    latexRemove: async () => {
+      tex.builtin = false;
+    },
+    onLatex: async (listener) => {
+      latexListeners.add(listener);
+      return () => latexListeners.delete(listener);
     },
     // Starting resolves at once, as the real command does, and the rest
     // arrives as events.
@@ -1061,7 +1093,24 @@ const renderListeners = new Set<(event: RenderEvent) => void>();
  * knitr would report it, and a chunk with Sys.sleep runs slowly enough to
  * be stopped.
  */
-async function mockRender(id: string, file: string, text: string, target: RenderTarget): Promise<RenderResult> {
+// The stand-in LaTeX: one the person installed, when a test says so, and
+// the app's own once installed.
+const tex = { builtin: false, busy: false, cancel: false };
+const latexListeners = new Set<(text: string) => void>();
+const BUILTIN_TEX = "/Users/demo/Library/Application Support/app.goodfor.ide/TinyTeX/bin/universal-darwin";
+function mockLatexFound() {
+  const found = [];
+  if (tex.builtin) found.push({ dir: BUILTIN_TEX, name: "TinyTeX, from TeX Live 2025", builtin: true });
+  if ((window as unknown as { goodforLatex?: string }).goodforLatex === "system") found.push({ dir: "/Library/TeX/texbin", name: "TeX Live 2025", builtin: false });
+  return found;
+}
+
+async function mockRender(id: string, file: string, text: string, target: RenderTarget, pdfEngine = "auto"): Promise<RenderResult> {
+  // A PDF made with LaTeX, asked for by the header or by the choice in
+  // Settings, fails as the real one does when there is no LaTeX.
+  const haveLatex = mockLatexFound().length > 0;
+  const wantsLatex = (target === "pdf" && (pdfEngine === "latex" || (pdfEngine === "auto" && haveLatex))) || (target === "asWritten" && /^output:\s*pdf_document/m.test(text));
+  if (wantsLatex && !haveLatex) return { status: "failed", outputs: [], failure: { kind: "latex" } };
   if (rendering.busy) throw new Error("A report is already rendering. Stop it first, or wait for it to finish.");
   rendering.busy = true;
   rendering.stop = false;

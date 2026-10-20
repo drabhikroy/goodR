@@ -192,7 +192,7 @@ for (const appearance of ["Light", "Dark"]) {
     await page.keyboard.press("Control+,");
     const dialog = page.getByRole("dialog", { name: "Settings" });
     await dialog.getByRole("radio", { name: appearance, exact: true }).check();
-    for (const section of ["Appearance", "Code text", "Editor", "Results", "Accessibility", "R and packages", "Menus"]) {
+    for (const section of ["Appearance", "Code text", "Editor", "Results", "Reports", "Accessibility", "R and packages", "Menus"]) {
       await dialog.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: section }).click();
       await audit(page);
       expect(await smallTargets(page)).toEqual([]);

@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, Brief, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, Brief, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -121,6 +121,16 @@ export interface Backend {
   /** The address the preview loads a rendered file from. */
   previewUrl(path: string): string;
   onRender(listener: (event: RenderEvent) => void): Promise<() => void>;
+  // LaTeX for PDFs, in src-tauri/src/latex.rs.
+  /** Every LaTeX on this computer, named, and whether one is installing. */
+  latexStatus(): Promise<LatexStatus>;
+  /** Installs TinyTeX into the app's own folder, and resolves when done. */
+  latexInstall(): Promise<void>;
+  latexCancel(): Promise<void>;
+  /** Removes the app's own TinyTeX, never a LaTeX the person installed. */
+  latexRemove(): Promise<void>;
+  /** Each line the install prints. */
+  onLatex(listener: (text: string) => void): Promise<() => void>;
   // Shiny apps, in src-tauri/src/shiny.rs.
   /** Runs a Shiny app the person opened, in a separate R, and resolves as
    * soon as it starts. What follows arrives through onApp. */
@@ -230,6 +240,11 @@ async function tauriBackend(): Promise<Backend> {
     // The asset protocol serves only folders a render was granted.
     previewUrl: (path) => convertFileSrc(path),
     onRender: (listener) => listen<RenderEvent>("render-event", (message) => listener(message.payload)),
+    latexStatus: () => invoke("latex_status"),
+    latexInstall: () => invoke("latex_install"),
+    latexCancel: () => invoke("latex_cancel"),
+    latexRemove: () => invoke("latex_remove"),
+    onLatex: (listener) => listen<{ text: string }>("latex-event", (message) => listener(message.payload.text)),
     appStart: (id, file) => invoke("app_start", { id, file }),
     appStop: () => invoke("app_stop"),
     appOpen: () => invoke("app_open"),

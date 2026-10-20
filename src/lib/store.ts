@@ -10,7 +10,7 @@ import type { GuideTarget } from "./guide";
 import type { ShinyFinding } from "./shinyCheck";
 import type { ShinyGraph } from "./shinyGraph";
 import type { Frame } from "./shinyTrace";
-import type { RunProfile } from "./types";
+import type { LatexStatus, RunProfile } from "./types";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
@@ -288,6 +288,9 @@ export type State = {
   activeSession: string;
   /** The last run in each session that Undo can put back, by session. */
   undo: Record<string, string>;
+  /** LaTeX for PDFs: what is on this computer, read when Settings or a
+   * failed PDF asks, and the app's own TinyTeX while it installs. */
+  latex: { status: LatexStatus | null; installing: boolean; lines: string[]; error: string };
 };
 
 /** The parts of the state that belong to one R session. */
@@ -337,6 +340,8 @@ export const defaultSettings: Settings = {
   undoRuns: true,
   autosave: false,
   renderOnSave: true,
+  pdfEngine: "auto",
+  latexDir: "",
 };
 
 const initial: State = {
@@ -376,6 +381,7 @@ const initial: State = {
   sessions: {},
   activeSession: SCRATCH,
   undo: {},
+  latex: { status: null, installing: false, lines: [], error: "" },
 };
 
 // The single copy of state, and the components listening to it.

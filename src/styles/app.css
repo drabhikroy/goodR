@@ -6004,3 +6004,40 @@ legend {
   margin: 0 0.9rem 0.4rem;
   font-size: 0.88rem;
 }
+
+/* LaTeX: the ones found, and the app's own TinyTeX with its progress. */
+.latex-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.4rem 0;
+}
+
+.latex-panel p {
+  margin: 0;
+}
+
+.latex-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.latex-progress progress {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.latex-line {
+  max-width: 100%;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: 0.82rem;
+}
+
+.latex-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}

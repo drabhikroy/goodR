@@ -14,7 +14,7 @@
 import type { Backend } from "./backend";
 import * as editor from "./editor";
 import { explainRender as explainWith, type RenderAction, type RenderExplained } from "./renderErrors";
-import { announce, baseName, installPackages, notify, openDialog, saveFile, showPanel, togglePane } from "./app";
+import { announce, baseName, installPackages, notify, openDialog, saveFile, showPanel, togglePane, updateSettings } from "./app";
 import { getState, setState, type ReportState } from "./store";
 import type { RenderEvent, RenderFailure, RenderTarget } from "./types";
 
@@ -141,7 +141,12 @@ export function runRenderAction(action: RenderAction) {
   if (action.kind === "install") installPackages([action.name]);
   else if (action.kind === "quarto") getQuarto();
   else if (action.kind === "chooseR") openDialog("chooseR");
-  else if (action.kind === "pdf") renderReport("pdf", getState().report?.file);
+  else if (action.kind === "pdf") {
+    // Typst this time and from now on, unless LaTeX is set up later: the
+    // automatic choice uses LaTeX only when there is one.
+    if (getState().settings.pdfEngine === "latex") updateSettings({ pdfEngine: "auto" });
+    renderReport("pdf", getState().report?.file);
+  }
   else renderReport(getState().report?.target ?? "asWritten", getState().report?.file);
 }
 

@@ -306,7 +306,7 @@ const TOPICS: Topic[] = [
     group: "Making things",
     label: "Reports",
     summary: "Quarto and R Markdown documents, a chunk at a time.",
-    words: "quarto rmarkdown rmd qmd render knit chunk html pdf word preview save",
+    words: "quarto rmarkdown rmd qmd render knit chunk html pdf word preview save latex tinytex typst",
     body: () => (
       <>
         <p>
@@ -314,6 +314,10 @@ const TOPICS: Topic[] = [
         </p>
         <p>
           Render makes the finished report, as a web page, a Word document, or a PDF, and shows it on the canvas next to your code. You can open it in your browser from there.
+        </p>
+        <p>
+          A PDF is made with the LaTeX on your computer when you have one, and otherwise with Typst, which needs nothing more. If a document needs LaTeX and you have none, one press
+          installs TinyTeX, a small LaTeX the app looks after, and the report renders again when it is ready. Settings, under Reports, lets you choose.
         </p>
         <p>
           Once a report has been rendered, it renders again each time you save, so the preview keeps up with your writing, and it opens at the section you are working on. The switch on the Report sheet

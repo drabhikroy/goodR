@@ -388,7 +388,7 @@ function ResultsMenu() {
 const RENDER_AS: { target: "html" | "word" | "pdf"; label: string; hint: string }[] = [
   { target: "html", label: "Render as HTML", hint: "A web page, previewed beside the code" },
   { target: "word", label: "Render as Word", hint: "A .docx file to edit or send" },
-  { target: "pdf", label: "Render as PDF", hint: "Made with Typst, so no LaTeX is needed" },
+  { target: "pdf", label: "Render as PDF", hint: "" },
 ];
 
 /**
@@ -399,6 +399,9 @@ const RENDER_AS: { target: "html" | "word" | "pdf"; label: string; hint: string 
 function RenderButton() {
   const active = useStore((state) => state.active);
   const rendering = useStore((state) => state.report?.status === "running");
+  // How a PDF is made follows the choice in Settings, under Reports.
+  const engine = useStore((state) => state.settings.pdfEngine);
+  const pdfHint = engine === "latex" ? "Made with LaTeX" : engine === "typst" ? "Made with Typst, so no LaTeX is needed" : "Made with LaTeX when you have it, otherwise Typst";
   const { open, setOpen, box } = usePopover();
   if (!isReport(active)) return null;
   if (rendering) {
@@ -423,7 +426,7 @@ function RenderButton() {
               <span className="menu-check" aria-hidden="true" />
               <span>
                 {item.label}
-                <span className="menu-hint">{item.hint}</span>
+                <span className="menu-hint">{item.target === "pdf" ? pdfHint : item.hint}</span>
               </span>
             </button>
           ))}

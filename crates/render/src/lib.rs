@@ -17,12 +17,15 @@
 //!   ready, errors inside the running app, and why it ended. It also
 //!   plans exporting an app as a web page that runs without R.
 //! - `serve` previews an exported web page on a loopback port.
+//! - `latex` finds a LaTeX on the computer for PDFs, or installs TinyTeX
+//!   into a folder of the app's own.
 //!
 //! Rendering runs in a separate R from the console's, as RStudio does when
 //! it knits. A report then shows exactly what its own code makes from a
 //! clean start, and nothing in the person's workspace is changed by it.
 
 pub mod find;
+pub mod latex;
 pub mod parse;
 pub mod plan;
 pub mod run;

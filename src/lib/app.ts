@@ -6,6 +6,7 @@
 // sourcing a script does, and lets Stop cancel everything still waiting.
 
 import { assistOnCode, initAssistant, openAssistantSetup } from "./assistant";
+import { initLatex } from "./latex";
 import { initReports, renderReport, stopRender } from "./report";
 import { checkShinyFile, initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
 import { backend, type Backend } from "./backend";
@@ -155,6 +156,7 @@ export async function init() {
   await initAssistant(api);
   await initReports(api);
   await initApps(api);
+  await initLatex(api);
   // When only the window reloaded, each R is still running with the
   // person's objects in it, so the interface reconnects rather than
   // restarting them. This comes first, before reopening files can start

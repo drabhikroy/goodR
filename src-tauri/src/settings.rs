@@ -87,6 +87,11 @@ pub struct Settings {
     pub autosave: bool,
     /// Whether a report rendered once renders again each time it is saved.
     pub render_on_save: bool,
+    /// How Render as PDF makes a PDF: "auto", LaTeX when there is one and
+    /// Typst otherwise, or "typst", or "latex".
+    pub pdf_engine: String,
+    /// The folder of the LaTeX to use, or empty to use the first found.
+    pub latex_dir: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
@@ -161,6 +166,8 @@ impl Default for Settings {
             undo_runs: true,
             autosave: false,
             render_on_save: true,
+            pdf_engine: "auto".into(),
+            latex_dir: String::new(),
         }
     }
 }

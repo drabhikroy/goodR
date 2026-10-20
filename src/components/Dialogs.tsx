@@ -11,10 +11,11 @@ import { SNIPPETS } from "../lib/snippets";
 import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, useStore } from "../lib/store";
 import { FORMAT_NAMES, FORMAT_PACKAGE, firstLinesCode, formatOf, guessLayout, importCode, isValidName, objectName, pathForCode, previewCode, sheetsCode, type ImportOptions } from "../lib/importData";
-import type { Appearance, CodeFont, DataPreview, LineSpacing, OutputLayout, PaletteName, PlotFormat, ProjectTemplate } from "../lib/types";
+import type { Appearance, PdfEngine, CodeFont, DataPreview, LineSpacing, OutputLayout, PaletteName, PlotFormat, ProjectTemplate } from "../lib/types";
 import { CODE_FONTS } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
+import { LatexPanel } from "./LatexPanel";
 import { AppWindowIcon, ChartIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, WarnIcon } from "./Icons";
 
 export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
@@ -111,13 +112,14 @@ const PALETTES: { value: PaletteName; label: string; note: string }[] = [
   { value: "monochrome", label: "Monochrome", note: "Shapes and lightness only" },
 ];
 
-type Pane = "appearance" | "code" | "editor" | "results" | "accessibility" | "r" | "menus";
+type Pane = "appearance" | "code" | "editor" | "results" | "reports" | "accessibility" | "r" | "menus";
 
 const PANES: { id: Pane; label: string }[] = [
   { id: "appearance", label: "Appearance" },
   { id: "code", label: "Code text" },
   { id: "editor", label: "Editor" },
   { id: "results", label: "Results" },
+  { id: "reports", label: "Reports" },
   { id: "accessibility", label: "Accessibility" },
   { id: "r", label: "R and packages" },
   { id: "menus", label: "Menus" },
@@ -145,6 +147,7 @@ function SettingsDialog() {
           {pane === "code" && <CodePane />}
           {pane === "editor" && <EditorPrefsPane />}
           {pane === "results" && <ResultsPane />}
+          {pane === "reports" && <ReportsPane />}
           {pane === "accessibility" && <AccessibilityPane />}
           {pane === "r" && <RPane />}
           {pane === "menus" && <MenusPane />}
@@ -430,6 +433,50 @@ function RPane() {
               R keeps the objects as they were before each run. That costs almost nothing, except while a run changes a very large table, which is then held twice until the next
               run.
             </span>
+          </span>
+        </label>
+      </fieldset>
+    </>
+  );
+}
+
+const PDF_ENGINES: { value: PdfEngine; label: string; hint: string }[] = [
+  { value: "auto", label: "Choose for me", hint: "LaTeX when there is one on this computer, and Typst when there is not" },
+  { value: "latex", label: "LaTeX", hint: "What journals and many templates expect, and the only one that reads LaTeX commands in a document" },
+  { value: "typst", label: "Typst", hint: "Fast, and nothing more to install, since it comes with Quarto" },
+];
+
+/** How reports are made: which program makes a PDF, the LaTeX to use,
+ * and whether a report renders again when saved. */
+function ReportsPane() {
+  const settings = useStore((state) => state.settings);
+  return (
+    <>
+      <fieldset>
+        <legend>Making a PDF</legend>
+        <div className="choices palettes">
+          {PDF_ENGINES.map((item) => (
+            <Radio key={item.value} name="pdf-engine" value={item.value} current={settings.pdfEngine} onChange={(pdfEngine) => updateSettings({ pdfEngine })}>
+              <span>
+                {item.label}
+                <span className="hint">{item.hint}</span>
+              </span>
+            </Radio>
+          ))}
+        </div>
+        <p className="hint">This is for Render as PDF. A document whose own header asks for a LaTeX PDF always uses LaTeX.</p>
+      </fieldset>
+      <fieldset>
+        <legend>LaTeX</legend>
+        <LatexPanel />
+      </fieldset>
+      <fieldset>
+        <legend>After saving</legend>
+        <label className="check">
+          <input type="checkbox" checked={settings.renderOnSave} onChange={(event) => updateSettings({ renderOnSave: event.target.checked })} />
+          <span>
+            Render a report again each time it is saved
+            <span className="hint">Once it has been rendered, so the preview keeps up with your writing</span>
           </span>
         </label>
       </fieldset>

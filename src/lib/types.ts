@@ -72,7 +72,19 @@ export type Settings = {
   autosave: boolean;
   /** Whether a report rendered once renders again each time it is saved. */
   renderOnSave: boolean;
+  /** How Render as PDF makes a PDF: with LaTeX when there is one, which
+   * is "auto", or always with Typst, or always with LaTeX. */
+  pdfEngine: PdfEngine;
+  /** The folder of the LaTeX to use, or empty for the first one found. */
+  latexDir: string;
 };
+
+export type PdfEngine = "auto" | "typst" | "latex";
+
+/** A LaTeX on this computer: the folder of its programs, its name, such as
+ * TeX Live 2025, and whether it is the app's own TinyTeX. */
+export type LatexInfo = { dir: string; name: string; builtin: boolean };
+export type LatexStatus = { found: LatexInfo[]; installing: boolean };
 
 export type AppInfo = { name: string; version: string; arkVersion: string; platform: string; git: boolean };
 

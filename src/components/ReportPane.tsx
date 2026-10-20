@@ -15,6 +15,7 @@ import * as editor from "../lib/editor";
 import { explainRender, openOutput, previewUrl, renderReport, runRenderAction, stopRender } from "../lib/report";
 import { useStore, type ReportState } from "../lib/store";
 import { FolderIcon, ReportIcon, StopIcon, TriangleIcon } from "./Icons";
+import { LatexPanel } from "./LatexPanel";
 
 const FORMAT_NAMES: Record<string, string> = { html: "HTML", docx: "Word", pdf: "PDF" };
 
@@ -197,9 +198,12 @@ function Problem({ report }: { report: ReportState }) {
           <strong>Try this:</strong> {explained.hint}
         </p>
       )}
+      {/* LaTeX can be installed right here, and the report renders again
+          as soon as it is ready. */}
+      {report.failure.kind === "latex" && <LatexPanel compact onInstalled={() => renderReport(report.target, report.file)} />}
       <div className="button-row">
         {explained.action && (
-          <button type="button" className="button primary" onClick={() => explained.action && runRenderAction(explained.action)}>
+          <button type="button" className={`button ${report.failure.kind === "latex" ? "" : "primary"}`} onClick={() => explained.action && runRenderAction(explained.action)}>
             {explained.action.label}
           </button>
         )}

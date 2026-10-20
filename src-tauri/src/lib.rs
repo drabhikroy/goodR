@@ -14,6 +14,7 @@ mod assistant;
 mod examples;
 mod files;
 mod menu;
+mod latex;
 mod render;
 mod settings;
 mod shiny;
@@ -838,6 +839,7 @@ pub fn run() {
         })
         .manage(assistant::AssistantState::new())
         .manage(render::RenderState::default())
+        .manage(latex::LatexState::new())
         .manage(shiny::ShinyState::default())
         .setup(move |app| {
             let state = menu::MenuState {
@@ -894,6 +896,7 @@ pub fn run() {
                 window.app_handle().state::<assistant::AssistantState>().shutdown();
                 // So does a report still rendering, with every R it started.
                 render::shutdown(window.app_handle());
+                window.app_handle().state::<latex::LatexState>().shutdown();
                 // And a Shiny app still running.
                 shiny::shutdown(window.app_handle());
             }
@@ -959,6 +962,10 @@ pub fn run() {
             assistant::assistant_ask,
             assistant::assistant_stop,
             render::render_start,
+            latex::latex_status,
+            latex::latex_install,
+            latex::latex_cancel,
+            latex::latex_remove,
             render::render_stop,
             render::render_open,
             shiny::app_start,

@@ -149,8 +149,12 @@ to download Ollama and the models you choose.
   prompt stays free. Progress shows chunk by chunk, and the finished HTML
   or PDF appears on the canvas beside the code, ready to read while
   you edit. Render as HTML, Word, or PDF from the arrow beside the button.
-  PDF is made with Typst, which comes with Quarto, so no LaTeX install is
-  needed. When a chunk fails, the report says why in the same plain words
+  A PDF is made with the LaTeX already on your computer when there is one,
+  such as MacTeX or TinyTeX, and otherwise with Typst, which comes with
+  Quarto and needs nothing more. When a document needs LaTeX and you have
+  none, one press installs TinyTeX, a small LaTeX the app keeps in its own
+  folder, and the report renders again once it is ready. Settings, under
+  Reports, chooses between them. When a chunk fails, the report says why in the same plain words
   as everywhere else and underlines the failing line in your script. Once
   rendered, a report renders again each time you save it, and the preview
   opens at the section you are working on
@@ -379,6 +383,11 @@ when you first render:
 - [Quarto](https://quarto.org/docs/get-started/), for Quarto documents and
   for PDFs. R Markdown documents render to HTML and Word without it, as
   long as Pandoc is installed, and Quarto brings its own Pandoc
+
+For PDFs, any one of these is enough: the LaTeX already on your computer,
+such as MacTeX, TeX Live, MiKTeX, or TinyTeX; the app's own TinyTeX,
+installed with one press from Settings, under Reports, or from a PDF that
+needed it; or Quarto alone, whose Typst makes PDFs without LaTeX.
 
 Running Shiny apps needs the shiny package in your R. The App sheet offers
 to install it the first time an app runs without it. Sharing an app as a

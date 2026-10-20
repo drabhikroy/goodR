@@ -759,12 +759,26 @@ counted as knitr counts them, and the toolbar's Render becomes Stop. A
 system that shows what it is doing, and lets a person leave, is one of the
 oldest usability principles (Nielsen 1994).
 
-PDF is made with Typst, a typesetting program that comes inside Quarto,
-rather than LaTeX. LaTeX is a separate install, several gigabytes in its
-full form, and a common place for newcomers to give up before their first
-PDF. A document whose
-header asks for LaTeX still gets it when rendered as written, and if
-LaTeX is missing the message offers the Typst PDF instead of an install.
+PDF was first made only with Typst, a typesetting program that comes
+inside Quarto, since LaTeX is a separate install, several gigabytes in
+its full form, and a common place for newcomers to give up before their
+first PDF. That left out everyone whose journal, template, or document
+needs LaTeX itself. Now the app looks for a LaTeX already on the computer,
+in the places MacTeX, TeX Live, MiKTeX, and TinyTeX install to, since
+apps opened from the Dock do not see the PATH a terminal has. Left to the
+app, a PDF uses that LaTeX when there is one and Typst when there is not,
+so nobody is asked to install anything to get a first PDF. When a PDF
+needs LaTeX and there is none, the explanation offers TinyTeX in place: a
+small LaTeX kept up by Posit, about 120 MB, that adds the pieces a
+document needs as it needs them. The app installs it with the tinytex R
+package, which already knows where TinyTeX is published for each system,
+into a folder of its own, so it never mixes with a LaTeX the person
+installed and removing it is one press. The report renders again as soon
+as it is ready, so the person never has to remember what they were doing.
+Settings, under Reports, chooses Typst, LaTeX, or the automatic choice,
+and which LaTeX to use when there are several. The chosen LaTeX goes first
+on the PATH of every render, so a document whose header asks for LaTeX
+finds it too.
 
 A chunk that fails is explained by the same rules as an error in the
 console, so the wording, the plain headline, and the one thing to try are
