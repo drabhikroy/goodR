@@ -61,11 +61,11 @@ to download Ollama and the models you choose.
   It colors R as the script does, completes names with Tab, continues
   unfinished statements, walks back through what you typed with Up, and
   answers `readline()` prompts
-- **Objects as chips, everything else as sheets.** The objects in R sit
-  as chips along the canvas's top; a data frame opens in the data viewer,
+- **Objects as cards, everything else as sheets.** The objects in R sit
+  as small cards along the canvas's top; a data frame opens in the data viewer,
   and anything else says what it is. R help, Packages, History, the
   assistant, and a rendered report or a running app slide over the canvas
-  as sheets from the buttons beside the chips, and close back to it.
+  as sheets from the buttons beside the cards, and close back to it.
   Running code brings the stage back from under a sheet, so results are
   always seen
 - **Run what you mean.** Run is a split button. It runs a line in a
@@ -274,7 +274,7 @@ to download Ollama and the models you choose.
   history and renv package records are a checkbox each. Projects use the
   standard `.Rproj` file, so they also open in RStudio. A sidebar lists the
   project's scripts and its data files
-- **Data you can see.** Press a data frame's chip and it opens
+- **Data you can see.** Press a data frame's card and it opens
   in a tab. Every column header shows its type, a small chart of its
   values, its range or most common value, and how many values are missing.
   Choose a column for its details, sort by it, or plot it in one click.
@@ -295,7 +295,7 @@ to download Ollama and the models you choose.
   opened, and if the window reloads, the app reconnects to the R already
   running, so your objects and unsaved edits are kept
 - **Plots and objects at a glance.** Plots are rendered at the canvas's
-  width, so text in them is readable without zooming. Each object's chip
+  width, so text in them is readable without zooming. Each object's card
   describes it in words, such as "data frame, 344 rows, 8 columns" or
   "linear model, R squared 0.76"
 - **Packages found as you type.** The app reads `library()`, `require()`,
@@ -313,7 +313,7 @@ commands, a Help button, the R session's name, penguins, in a pill, and a
 button to hide the canvas. The project's scripts and data are listed in
 the sidebar on the left. The script sits on one raised panel under a bar
 holding its folder, the section menu, Results, and a Run line split
-button. On the right, the canvas shows the objects in R as chips along its
+button. On the right, the canvas shows the objects in R as small cards along its
 top, beside buttons for R help, Packages, History, and the Assistant.
 Below them, the stage shows the bar chart from lines 15 to 16 filling the
 space, with Pin, Full size, and Export. Under the stage, the timeline

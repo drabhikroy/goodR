@@ -142,22 +142,22 @@ export function OpeningScreen() {
           <RLine />
         </section>
         <section className="opening-recents" aria-label="Recent work">
-          {/* New to the app, or to R: a ready made project to try things in,
-              and a short tour of the workspace over it. */}
+          {/* Three ways in for someone new to the app or to R, each with a
+              line saying what it is, as Start here in Help shows them. */}
           <div className="examples-card">
-            <div>
-              <h2>Try it with examples</h2>
-              <p className="muted">Seven short scripts and documents that work with a fresh install of R: plots, data, a model, errors explained, a report, and an app.</p>
-            </div>
+            <h2>New here?</h2>
             <div className="examples-actions">
-              <button type="button" className="button" onClick={openExamples}>
-                Open the examples
+              <button type="button" className="examples-action" aria-labelledby="way-examples" aria-describedby="way-examples-hint" onClick={openExamples}>
+                <span id="way-examples" className="examples-action-title">Open the examples</span>
+                <span id="way-examples-hint" className="examples-action-hint">Seven scripts and documents to try things on</span>
               </button>
-              <button type="button" className="button quiet" onClick={startTour}>
-                Take the tour
+              <button type="button" className="examples-action" aria-labelledby="way-tour" aria-describedby="way-tour-hint" onClick={startTour}>
+                <span id="way-tour" className="examples-action-title">Take the tour</span>
+                <span id="way-tour-hint" className="examples-action-hint">Nine short steps around the workspace</span>
               </button>
-              <button type="button" className="button quiet" onClick={startGuide}>
-                Do a first project
+              <button type="button" className="examples-action" aria-labelledby="way-first" aria-describedby="way-first-hint" onClick={startGuide}>
+                <span id="way-first" className="examples-action-title">Do a first project</span>
+                <span id="way-first-hint" className="examples-action-hint">Five steps with your own data, from a file to a report</span>
               </button>
             </div>
           </div>
@@ -173,7 +173,7 @@ export function OpeningScreen() {
                       </span>
                       <span className="recent-text">
                         <strong>{baseName(recent.path).replace(/\.Rproj$/, "")}</strong>
-                        <span className="muted truncate">{shortPath(folderOf(recent.path))}</span>
+                        <span className="muted recent-path" title={folderOf(recent.path)}>{shortPath(folderOf(recent.path))}</span>
                       </span>
                       <span className="muted recent-when">{when(recent.openedAt)}</span>
                     </button>
@@ -198,7 +198,7 @@ export function OpeningScreen() {
                         <FileIcon size={16} />
                         <span className="recent-text">
                           <strong>{baseName(recent.path)}</strong>
-                          <span className="muted truncate">{shortPath(folderOf(recent.path))}</span>
+                          <span className="muted recent-path" title={folderOf(recent.path)}>{shortPath(folderOf(recent.path))}</span>
                         </span>
                         <span className="muted recent-when">{when(recent.openedAt)}</span>
                       </button>
@@ -224,7 +224,7 @@ export function OpeningScreen() {
 }
 
 /** One line about R: which version is in use, or what to do when there
- * is none. A whole card for this was more weight than it deserved. */
+ * is none. */
 function RLine() {
   const installs = useStore((state) => state.installs);
   const status = useStore((state) => state.r.status);

@@ -439,10 +439,10 @@ matter of memory.
 
 The R prompt is a box under the script, and what it runs takes the stage
 and joins the same timeline as results from the script, rather than
-printing in a separate drawer. The objects in R sit as chips along the canvas's top,
+printing in a separate drawer. The objects in R sit as small cards along the canvas's top,
 always in view without a pane of their own. R help, Packages, History,
 the assistant, and a rendered report or a running app are sheets that
-slide over the canvas from buttons beside the chips and close back to
+slide over the canvas from buttons beside the cards and close back to
 it. Running code brings the stage back from under a sheet, so a result is
 never hidden behind one, except a report or an app, which people watch
 while they work. A search field in the title bar opens the command

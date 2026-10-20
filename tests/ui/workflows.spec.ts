@@ -419,7 +419,7 @@ test("a plot fills the stage and opens full size, with every plot a press away i
   await items.first().focus();
   await page.keyboard.press("ArrowRight");
   await expect(feed(page)).toContainText("Line 3");
-  // The objects sit as chips along the canvas's top.
+  // The objects sit as cards along the canvas's top.
   await expect(page.getByRole("region", { name: "Objects in R" }).getByRole("button", { name: /^x / })).toBeVisible();
   // Full size, with the arrows moving between plots.
   await figure.getByRole("button", { name: "Full size", exact: true }).click();

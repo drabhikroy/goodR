@@ -342,7 +342,7 @@ for (const appearance of ["Light", "Dark", "Paper"]) {
     await page.locator(".editor-host .cm-line", { hasText: "slow_fit" }).getByText("slow_fit").hover();
     await page.mouse.move(0, 0);
     // Changing the data, with a form open.
-    await page.locator("#object-chips").getByRole("button", { name: /^penguins / }).click();
+    await page.locator("#object-cards").getByRole("button", { name: /^penguins / }).click();
     const viewer = page.getByRole("region", { name: "Data viewer, penguins" }).first();
     await viewer.getByRole("button", { name: /^bill_len/ }).click();
     await viewer.getByRole("button", { name: "Keep only some rows" }).click();

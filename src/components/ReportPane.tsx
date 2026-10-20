@@ -115,7 +115,7 @@ function Finished({ report, platform }: { report: ReportState; platform?: string
         {outputs.length > 1 && (
           <div className="report-formats" role="group" aria-label="Rendered files">
             {outputs.map((path) => (
-              <button key={path} type="button" className={`chip ${path === shown ? "is-on" : ""}`} aria-pressed={path === shown} onClick={() => setChosen(path)}>
+              <button key={path} type="button" className={`quick-button ${path === shown ? "is-on" : ""}`} aria-pressed={path === shown} onClick={() => setChosen(path)}>
                 {FORMAT_NAMES[formatOf(path)] ?? formatOf(path).toUpperCase()}
               </button>
             ))}

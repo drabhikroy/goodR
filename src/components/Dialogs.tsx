@@ -351,7 +351,7 @@ function ResultsPane() {
     <>
       <fieldset>
         <legend>Where results appear</legend>
-        <div className="choices palettes">
+        <div className="choices stack">
           {RESULT_PLACES.map((item) => (
             <Radio key={item.value} name="result-place" value={item.value} current={settings.outputLayout} onChange={(outputLayout) => setOutputLayout(outputLayout)}>
               <span>
@@ -420,7 +420,7 @@ function AccessibilityPane() {
       <fieldset>
         <legend>Color vision palette</legend>
         <p className="hint">Changes the colors of the app, your code, and new plots. Every palette meets the WCAG 2.2 AA standard for easy reading, and shapes tell things apart as well as color.</p>
-        <div className="choices palettes">
+        <div className="choices stack">
           {PALETTES.map((item) => {
             const colors = tokens.palettes[item.value][mode as "light" | "dark"];
             return (
@@ -506,7 +506,7 @@ function ReportsPane() {
     <>
       <fieldset>
         <legend>Making a PDF</legend>
-        <div className="choices palettes">
+        <div className="choices stack">
           {PDF_ENGINES.map((item) => (
             <Radio key={item.value} name="pdf-engine" value={item.value} current={settings.pdfEngine} onChange={(pdfEngine) => updateSettings({ pdfEngine })}>
               <span>
@@ -740,7 +740,9 @@ function NewDocumentDialog() {
               <input type="text" value={title} data-autofocus onChange={(event) => setTitle(event.target.value)} placeholder="Penguin measurements" />
             </label>
             <label className="field">
-              Author <span className="hint">optional</span>
+              <span>
+                Author <span className="muted field-optional">(optional)</span>
+              </span>
               <input type="text" value={author} onChange={(event) => setAuthor(event.target.value)} />
             </label>
           </div>
@@ -1464,18 +1466,34 @@ function InstallDialog() {
 
 function AboutDialog() {
   const info = useStore((state) => state.info);
+  // The facts are a list of label and value pairs, so a screen reader
+  // reads each as a pair and the eye finds a label down one column.
+  const facts: [string, string][] = [
+    ["Version", info?.version ?? ""],
+    ["Runs R with", `ark ${info?.arkVersion ?? ""}, by Posit Software, PBC, under the MIT License`],
+    ["License", "PolyForm Noncommercial 1.0.0"],
+    ["Copyright", "2026 Abhik Roy"],
+    ["Your data", "Stays on your computer. There is no account to make."],
+  ];
   return (
-    <Modal title="R: What Is It Good For?" onClose={close}>
+    <Modal title="About" onClose={close}>
       <div className="dialog-body about">
-        <img src="/icon.svg" alt="" width="72" height="72" />
-        <p>
-          Version {info?.version}. Runs R through the ark kernel, version {info?.arkVersion}.
-        </p>
-        <p>
-          Released under the PolyForm Noncommercial License 1.0.0. Copyright 2026 Abhik Roy.
-        </p>
-        <p className="hint">Includes ark by Posit Software, PBC, under the MIT License. Its license and notice are bundled with the app.</p>
-        <p className="hint">Your work stays on your computer, and you do not need an account.</p>
+        <div className="about-head">
+          <img src="/icon.svg" alt="" width="64" height="64" />
+          <div>
+            <p className="about-name">R: What Is It Good For?</p>
+            <p className="muted">A workspace for writing R and seeing what it makes.</p>
+          </div>
+        </div>
+        <dl className="about-facts">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="hint">The licenses of everything included come with the app.</p>
       </div>
       <div className="dialog-foot">
         <button type="button" className="button" onClick={() => openUrl("issues")}>

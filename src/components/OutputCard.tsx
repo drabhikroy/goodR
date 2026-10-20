@@ -1,12 +1,10 @@
 // One run's result. Under each line it is a recessed well that sits right
 // below the statement's code, joined to it by a shared rule down the left
 // edge, so input and output read as one unit (Palmer 1992, common region)
-// while the change of surface keeps them apart. Earlier versions framed each
-// result as a card with a title bar, labels, and three text buttons. That
-// put five rows of controls around a one line answer, and visual complexity
-// of that kind lowers both first impressions and measured usability (Tuch
-// et al. 2009; Reinecke et al. 2013). The controls now appear on pointer hover
-// or keyboard focus, and the status line appears only when there is
+// while the change of surface keeps them apart. Rows of controls around a
+// one line answer add visual complexity, which lowers both first
+// impressions and measured usability (Tuch et al. 2009; Reinecke et al.
+// 2013), so the controls appear on pointer hover or keyboard focus, and the status line appears only when there is
 // something to say: running, stopped, failed, or slow. In the results
 // canvas, the card carries a short copy of its code and a link back to
 // the line, and a plot shows at the canvas's full width.

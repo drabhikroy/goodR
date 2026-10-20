@@ -85,13 +85,13 @@ function AssistantChat() {
         )}
       </div>
       <div className="assistant-quick" role="group" aria-label="Ask about the code at the cursor">
-        <button type="button" className="chip" disabled={answering} onClick={() => assistOnCode("explainCode")}>
+        <button type="button" className="quick-button" disabled={answering} onClick={() => assistOnCode("explainCode")}>
           Explain code
         </button>
-        <button type="button" className="chip" disabled={answering} onClick={() => assistOnCode("comment")}>
+        <button type="button" className="quick-button" disabled={answering} onClick={() => assistOnCode("comment")}>
           Add comments
         </button>
-        <button type="button" className="chip" disabled={answering} onClick={() => assistOnCode("improve")}>
+        <button type="button" className="quick-button" disabled={answering} onClick={() => assistOnCode("improve")}>
           Make clearer
         </button>
       </div>

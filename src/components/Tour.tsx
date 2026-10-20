@@ -143,13 +143,13 @@ const STEPS: Step[] = [
   },
   {
     title: "Your objects, one press away",
-    body: () => "Everything you make shows up as a chip along the top, with a few words about what it is. Press a data frame to look through it. Next to the chips are R help, Packages, History, and the Assistant.",
+    body: () => "Everything you make shows up as a small card along the top, with a few words about what it is. Press a data frame to look through it. Next to the cards are R help, Packages, History, and the Assistant.",
     target: "objects",
     art: (
       <>
-        <rect x={24} y={30} width="74" height="24" rx="12" className="v-chip rise d1" />
-        <rect x={106} y={30} width="96" height="24" rx="12" className="v-chip rise d2" />
-        <rect x={210} y={30} width="62" height="24" rx="12" className="v-chip rise d3" />
+        <rect x={24} y={30} width="74" height="24" rx="12" className="v-card rise d1" />
+        <rect x={106} y={30} width="96" height="24" rx="12" className="v-card rise d2" />
+        <rect x={210} y={30} width="62" height="24" rx="12" className="v-card rise d3" />
         <Card x={24} y={70} w={272} h={84} className="fade d4" />
         <Line x={40} y={88} w={240} className="fade d5" />
         <Line x={40} y={106} w={240} className="fade d5" />

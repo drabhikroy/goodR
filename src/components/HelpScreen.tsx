@@ -37,7 +37,7 @@ function ShowMe({ targets }: { targets: GuideTarget[] }) {
     <div className="show-me" role="group" aria-label="Show me in the app">
       <span className="show-me-label">Show me</span>
       {targets.map((target) => (
-        <button key={target} type="button" className="show-me-chip" onClick={() => showMe(target)}>
+        <button key={target} type="button" className="show-me-link" onClick={() => showMe(target)}>
           <span className="show-me-dot" aria-hidden="true" />
           {TARGETS[target].label}
         </button>
@@ -282,7 +282,7 @@ const TOPICS: Topic[] = [
         </p>
         <p>To see only your script and the result, press <kbd>{keyLabel("⌥⌘F")}</kbd> for focus mode. Leave focus, at the top right, brings everything back.</p>
         <p>
-          The chips along the top are the objects you have made. Press a data frame to look through it. The buttons at the top right open R help, Packages, History, and the Assistant. The arrow at the top left
+          The small cards along the top are the objects you have made. Press a data frame to look through it. The buttons at the top right open R help, Packages, History, and the Assistant. The arrow at the top left
           takes you back.
         </p>
         <p>
@@ -305,7 +305,7 @@ const TOPICS: Topic[] = [
           the file to your script, so it runs again next time.
         </p>
         <p>
-          Press a data frame&#8217;s chip to open it. Each column shows its type, a small chart of its values, and how many are missing. You can sort by a column or plot it from its header. Big data stays quick,
+          Press a data frame&#8217;s card to open it. Each column shows its type, a small chart of its values, and how many are missing. You can sort by a column or plot it from its header. Big data stays quick,
           because rows load a hundred at a time.
         </p>
         <p>

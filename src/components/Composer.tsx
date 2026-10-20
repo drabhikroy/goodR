@@ -2,8 +2,7 @@
 // same side as the script, where the eye already is while writing R. What
 // it runs takes the stage on the right and joins its timeline, beside the
 // results from the script, so there is one place to look for everything R
-// has said. It replaces the console drawer of earlier versions, whose
-// record sat apart from the plots and results it belonged with.
+// has said, and what was typed sits with the plots and results it made.
 //
 // The box is a small code editor, so typed R is colored as in the script,
 // brackets match, and Tab completes names. Return runs the input when it

@@ -3,16 +3,13 @@
 // newest at the bottom, each with the line or command it came from. A plot
 // is a card at the canvas's full width, so it is seen the moment it is made
 // rather than waiting behind a tab, and every earlier plot is a scroll
-// away. The objects in R sit as a row of chips along the top.
+// away. The objects in R sit as a row of small cards along the top.
 //
-// This replaces the four panes RStudio uses and earlier versions of this
-// app copied: a console drawer, and a column of tabs for the environment,
-// plots, help, history, and packages. Those split what R said across five
-// places. Help, packages, past commands, the assistant, and a rendered
-// report or a running app now slide over the canvas as sheets, opened from
-// the buttons on its top bar, and close back to it.
+// Help, packages, past commands, the assistant, and a rendered report or a
+// running app slide over the canvas as sheets, opened from the buttons on
+// its top bar, and close back to it, so what R says stays in one place
+// rather than spread across a console and a column of tabs.
 
-import { saveResultsAsReport } from "../lib/resultsTools";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   activateTab,
@@ -38,6 +35,7 @@ import {
   viewData,
   viewPlot,
 } from "../lib/app";
+import { saveResultsAsReport } from "../lib/resultsTools";
 import { keyLabel } from "../lib/commands";
 import * as editor from "../lib/editor";
 import { cleanHelp } from "../lib/helpHtml";
@@ -97,7 +95,7 @@ export function Canvas() {
             <h2>{sheet.name}</h2>
           </div>
         ) : (
-          <ObjectChips />
+          <ObjectCards />
         )}
         <div className="canvas-tools" role="toolbar" aria-label="Sheets">
           {sheets.map((item) => (
@@ -157,10 +155,10 @@ const KIND_ICON: Record<RObject["kind"], typeof TableIcon> = {
   value: ValueIcon,
 };
 
-/** The objects in R as a row of chips. A data frame opens in the data
+/** The objects in R as a row of small cards. A data frame opens in the data
  * viewer; anything else shows what it is in a small card under the row.
  * A long list shows its first few and a count of the rest. */
-function ObjectChips() {
+function ObjectCards() {
   const objects = useStore((state) => state.objects);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -168,9 +166,9 @@ function ObjectChips() {
   const shown = all ? objects : objects.slice(0, LIMIT);
   const chosen = objects.find((object) => object.name === open);
   return (
-    <section className="object-chips" aria-label="Objects in R">
-      <div className="chip-row" id="object-chips">
-        {objects.length === 0 && <span className="muted chip-empty">No objects yet</span>}
+    <section className="object-cards" aria-label="Objects in R">
+      <div className="object-row" id="object-cards">
+        {objects.length === 0 && <span className="muted object-empty">No objects yet</span>}
         {shown.map((object) => {
           const Icon = KIND_ICON[object.kind];
           const viewable = object.kind === "data" && object.class !== "matrix";
@@ -178,13 +176,13 @@ function ObjectChips() {
             <button
               key={object.name}
               type="button"
-              className={`object-chip kind-${object.kind} ${open === object.name ? "is-on" : ""}`}
+              className={`object-card kind-${object.kind} ${open === object.name ? "is-on" : ""}`}
               aria-label={`${object.name} ${object.summary}`}
               aria-expanded={viewable ? undefined : open === object.name}
               title={`${object.summary}${viewable ? ". Open in the data viewer" : ""}`}
               onClick={() => (viewable ? viewData(object.name) : setOpen(open === object.name ? null : object.name))}
             >
-              <span className="chip-face">
+              <span className="object-card-face">
                 <Icon size={14} />
                 <code>{object.name}</code>
               </span>
@@ -192,17 +190,17 @@ function ObjectChips() {
           );
         })}
         {objects.length > LIMIT && (
-          <button type="button" className="object-chip is-more" onClick={() => setAll(!all)}>
-            <span className="chip-face">{all ? "Fewer" : `${objects.length - LIMIT} more`}</span>
+          <button type="button" className="object-card is-more" onClick={() => setAll(!all)}>
+            <span className="object-card-face">{all ? "Fewer" : `${objects.length - LIMIT} more`}</span>
           </button>
         )}
-        <button type="button" className="object-chip is-action" onClick={() => openDialog("importData")}>
-          <span className="chip-face">
+        <button type="button" className="object-card is-action" onClick={() => openDialog("importData")}>
+          <span className="object-card-face">
             <ImportIcon size={14} /> Import data
           </span>
         </button>
         {objects.length > 0 && (
-          <button type="button" className="icon-button chip-clear" aria-label="Clear all objects" title="Clear all objects" onClick={clearWorkspace}>
+          <button type="button" className="icon-button object-clear" aria-label="Clear all objects" title="Clear all objects" onClick={clearWorkspace}>
             <BroomIcon size={15} />
           </button>
         )}
