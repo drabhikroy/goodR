@@ -20,6 +20,11 @@ local({
     x <- gsub("\n", "\\n", x, fixed = TRUE)
     x <- gsub("\r", "\\r", x, fixed = TRUE)
     x <- gsub("\t", "\\t", x, fixed = TRUE)
+    # Other control characters, such as the color codes some packages
+    # print, are not allowed raw in JSON, so they are written as escapes.
+    if (any(grepl("[\\x01-\\x1f]", x, perl = TRUE))) {
+      for (code in c(1:8, 11:12, 14:31)) x <- gsub(intToUtf8(code), sprintf("\\u%04x", code), x, fixed = TRUE)
+    }
     paste0("\"", x, "\"")
   }
 
@@ -67,7 +72,9 @@ local({
   gf$.gf_objects <- function() {
     names <- ls(globalenv(), sorted = TRUE)
     rows <- vapply(names, function(name) {
-      obj <- get(name, envir = globalenv())
+      # An object whose value fails to load, such as a promise that errors,
+      # is listed as NULL rather than hiding every other object.
+      obj <- tryCatch(get(name, envir = globalenv()), error = function(e) NULL)
       cols <- if (is.data.frame(obj)) .gf_array(.gf_str(utils::head(names(obj), 200))) else "[]"
       paste0("{\"name\":", .gf_str(name), ",\"kind\":", .gf_str(.gf_kind(obj)),
              ",\"class\":", .gf_str(class(obj)[1]), ",\"summary\":", .gf_str(.gf_describe(obj)),
@@ -234,7 +241,7 @@ local({
     index <- index[seq_len(nrow(df)) > offset & seq_len(nrow(df)) <= offset + count]
     page <- df[index, , drop = FALSE]
     cells <- lapply(page, function(col) {
-      text <- if (is.list(col)) vapply(col, function(v) paste(format(v), collapse = ", "), character(1)) else format(col, trim = TRUE, big.mark = "")
+      text <- if (is.list(col)) vapply(col, function(v) paste(format(v), collapse = ", "), character(1)) else format(col, trim = TRUE, big.mark = "", justify = "none")
       text[is.na(col)] <- ""
       text
     })
@@ -532,9 +539,10 @@ invisible(NULL)
 "#;
 
 /// Quotes a string as an R literal, so names typed by the person cannot
-/// break out of the call we build around them.
+/// break out of the call we build around them. A NUL cannot appear in an R
+/// string at all, so it is dropped rather than left to fail the whole call.
 pub fn r_string(value: &str) -> String {
-    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r").replace('\0', "");
     format!("\"{escaped}\"")
 }
 
@@ -591,7 +599,6 @@ pub fn step_call(summarize: bool, fresh: bool, keep: bool, profile: bool) -> Str
     format!(".gf_step({}, {}, {}, {})", flag(summarize), flag(fresh), flag(keep), flag(profile))
 }
 
-/// Asks R to restyle code with styler, for Tidy code.
 /// The call that turns the app's plot style on or off. Colors are checked
 /// as hex values such as #1F5F8B before they are written into it.
 pub fn plot_style_call(on: bool, colors: &[String]) -> Option<String> {
@@ -608,6 +615,7 @@ pub fn cite_call(kind: &str, query: &str) -> Option<String> {
     matches!(kind, "doi" | "search").then(|| format!(".gf_cite({}, {})", r_string(kind), r_string(query)))
 }
 
+/// Asks R to restyle code with styler, for Tidy code.
 pub fn style_call(code: &str) -> String {
     format!(".gf_style({})", r_string(code))
 }
@@ -628,6 +636,11 @@ mod tests {
     #[test]
     fn quotes_cannot_escape_the_literal() {
         assert_eq!(r_string("a\"); system(\"x"), "\"a\\\"); system(\\\"x\"");
+    }
+
+    #[test]
+    fn carriage_returns_and_nuls_stay_inside_the_literal() {
+        assert_eq!(r_string("a\r\0b"), "\"a\\rb\"");
     }
 
     #[test]

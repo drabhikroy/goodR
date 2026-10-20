@@ -200,8 +200,11 @@ pub fn classify(line: &str) -> AppLine {
     if let Some(url) = trimmed.strip_prefix("Listening on ") {
         // Shiny prints the address it bound, which is always loopback here.
         // Anything else is not the app's own line.
+        // Only a bare port may follow the address, so a line such as
+        // http://127.0.0.1:80@example.com cannot pass for it.
         let url = url.trim();
-        if url.starts_with("http://127.0.0.1:") {
+        let port = url.strip_prefix("http://127.0.0.1:").map(|rest| rest.trim_end_matches('/'));
+        if port.is_some_and(|port| port.parse::<u16>().is_ok()) {
             return AppLine::Listening(url.to_string());
         }
     }
@@ -311,6 +314,7 @@ mod tests {
         // Only a loopback address counts, so a line printed by the app's own
         // code cannot point the pane somewhere else.
         assert_eq!(classify("Listening on http://example.com:80"), AppLine::Text);
+        assert_eq!(classify("Listening on http://127.0.0.1:80@example.com/"), AppLine::Text);
         assert_eq!(classify("Warning: Error in renderPlot: object 'bins' not found"), AppLine::Problem("object 'bins' not found".into()));
         assert_eq!(classify("Warning: Error in : boom"), AppLine::Problem("boom".into()));
         assert_eq!(classify("Loading required package: shiny"), AppLine::Text);

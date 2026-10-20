@@ -600,7 +600,10 @@ async fn start_session(app: AppHandle, state: State<'_, AppState>, r_home: Strin
         old.session.shutdown().await;
     }
     let generation = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    let runtime_dir = std::env::temp_dir().join("goodfor").join(format!("session-{}-{generation}", std::process::id()));
+    // The folder holds the connection file with the session's signing key,
+    // so it is made fresh and private rather than at a name another user
+    // could guess and prepare.
+    let runtime_dir = files::private_dir(&format!("goodfor-session-{generation}")).map_err(text_error)?;
     let config = SessionConfig {
         ark_path: ark_path()?,
         r_home: PathBuf::from(&r_home),
@@ -618,8 +621,20 @@ async fn start_session(app: AppHandle, state: State<'_, AppState>, r_home: Strin
     });
 
     let started = Session::start(config, tx).await.map_err(text_error)?;
-    let result = describe(&session, generation, &started).await?;
-    state.sessions.lock().await.insert(session, Slot { session: started, generation });
+    let result = match describe(&session, generation, &started).await {
+        Ok(result) => result,
+        Err(error) => {
+            started.shutdown().await;
+            return Err(error);
+        }
+    };
+    // Two starts for one key can overlap, since the lock is not held while R
+    // starts. The R this one replaces is ended rather than left running
+    // with nothing pointing at it.
+    let replaced = state.sessions.lock().await.insert(session, Slot { session: started, generation });
+    if let Some(replaced) = replaced {
+        replaced.session.shutdown().await;
+    }
     Ok(result)
 }
 
@@ -811,11 +826,6 @@ async fn r_missing_packages(state: State<'_, AppState>, session: String, names: 
     serde_json::from_value(parse_helper_json(&text).map_err(text_error)?).map_err(text_error)
 }
 
-/// Matches new plots to the inspector's size and the display's pixel
-/// density, so plots arrive sharp instead of being scaled after the fact.
-/// Sets the default plot colors to the chosen color vision palette, for
-/// base graphics and for ggplot2 discrete scales. Only hex colors pass, so
-/// nothing but colors can reach R through this call.
 /// Turns the app's plot style on or off in one session. The four colors
 /// are the background, text, quieter text, and grid, checked as hex values.
 #[tauri::command]
@@ -824,6 +834,9 @@ async fn r_plot_style(state: State<'_, AppState>, session: String, on: bool, col
     current(&state, &session).await?.query(&call).await.map(|_| ()).map_err(text_error)
 }
 
+/// Sets the default plot colors to the chosen color vision palette, for
+/// base graphics and for ggplot2 discrete scales. Only hex colors pass, so
+/// nothing but colors can reach R through this call.
 #[tauri::command]
 async fn r_set_palette(state: State<'_, AppState>, session: String, colors: Vec<String>) -> CommandResult<()> {
     let valid = colors.iter().all(|color| color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit()));
@@ -835,6 +848,8 @@ async fn r_set_palette(state: State<'_, AppState>, session: String, colors: Vec<
     current(&state, &session).await?.query(&call).await.map(|_| ()).map_err(text_error)
 }
 
+/// Matches new plots to the inspector's size and the display's pixel
+/// density, so plots arrive sharp instead of being scaled after the fact.
 #[tauri::command]
 async fn r_set_plot_size(state: State<'_, AppState>, session: String, width: f64, height: f64, ratio: f64) -> CommandResult<()> {
     // Rounded and bounded so a pane being dragged to nothing cannot ask R

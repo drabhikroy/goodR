@@ -254,7 +254,11 @@ impl Session {
             run_id.clone(),
             Run { visible, stopped: false, idle: false, ok: None, stdout: String::new(), error: None, waiter },
         );
-        self.send(&self.shell, &msg).await?;
+        // A run whose request never left is forgotten, so nothing waits on it.
+        if let Err(error) = self.send(&self.shell, &msg).await {
+            self.shared.runs.lock().unwrap().remove(&run_id);
+            return Err(error);
+        }
         Ok(run_id)
     }
 
@@ -312,7 +316,10 @@ impl Session {
         let (tx, rx) = oneshot::channel();
         let id = msg.msg_id().to_string();
         self.shared.replies.lock().unwrap().insert(id.clone(), tx);
-        self.send(socket, &msg).await?;
+        if let Err(error) = self.send(socket, &msg).await {
+            self.shared.replies.lock().unwrap().remove(&id);
+            return Err(error);
+        }
         let outcome = tokio::time::timeout(timeout, rx).await;
         self.shared.replies.lock().unwrap().remove(&id);
         match outcome {

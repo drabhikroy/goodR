@@ -4,8 +4,8 @@
 //! an Open or Save dialog, drops it on the window, opens it from Finder, or
 //! reopens it from the recent list the app itself recorded. Opening a
 //! project, or a script inside one, adds the scripts inside that project's
-//! folder, and nothing else there: the app lists data files by name so they can be loaded into R,
-//! but never reads them itself. The interface cannot grant access on its
+//! folder, and nothing else there: the app lists data files by name so
+//! they can be loaded into R, but never reads them itself. The interface cannot grant access on its
 //! own, so a bug or a hostile file name in the interface cannot reach any
 //! other file on the disk.
 
@@ -129,12 +129,49 @@ pub fn read_text(path: &Path) -> Result<String> {
 }
 
 /// Writes through a temporary file and a rename, so a crash during a save
-/// never leaves a half written script behind.
+/// never leaves a half written script behind. The temporary file is named
+/// after the whole file name, so a.R and a.Rmd never share one, and it is
+/// hidden, so a project listing never shows it. It is created fresh and
+/// never opened through an existing link, so a link planted under that name,
+/// as in a downloaded project, cannot redirect the save to another file.
 pub fn write_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
-    let temp = path.with_extension("goodfor-saving");
-    std::fs::write(&temp, bytes)?;
-    std::fs::rename(&temp, path)?;
-    Ok(())
+    use std::io::Write;
+    let name = path.file_name().ok_or_else(|| anyhow!("{} has no file name", path.display()))?;
+    let temp = path.with_file_name(format!(".{}.goodfor-saving", name.to_string_lossy()));
+    // A leftover from a crash, or a link, is removed rather than followed.
+    let _ = std::fs::remove_file(&temp);
+    let written = (|| -> Result<()> {
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        // A save keeps the permissions the file already had.
+        if let Ok(meta) = std::fs::metadata(path) {
+            std::fs::set_permissions(&temp, meta.permissions())?;
+        }
+        std::fs::rename(&temp, path)?;
+        Ok(())
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    written
+}
+
+/// Makes a new folder of the app's own under the system's temporary folder,
+/// readable only by this user where the system supports that. The name is
+/// unique, and the folder must not exist yet, so another user on a shared
+/// computer cannot prepare it in advance and read or replace what goes in.
+pub fn private_dir(prefix: &str) -> Result<PathBuf> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|time| time.as_nanos()).unwrap_or_default();
+    let dir = std::env::temp_dir().join(format!("{prefix}-{}-{stamp}", std::process::id()));
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&dir).with_context(|| format!("could not make a private folder at {}", dir.display()))?;
+    Ok(dir)
 }
 
 /// What the project sidebar shows: the scripts and the data files, by path
@@ -225,10 +262,11 @@ const SHINY: &str = "library(shiny)\n\nui <- fluidPage(\n  titlePanel(\"Earthqua
 /// folder the person already has into a project by adding the project file
 /// and nothing else.
 pub fn create_project(parent: &Path, name: &str, template: &str, git: bool) -> Result<PathBuf> {
-    if template != "existing" && (name.trim().is_empty() || name.contains(['/', '\\', ':']) || name.starts_with('.')) {
+    let name = name.trim();
+    if template != "existing" && (name.is_empty() || name.contains(['/', '\\', ':']) || name.starts_with('.')) {
         return Err(anyhow!("A project name cannot be empty, start with a period, or contain / \\ or :"));
     }
-    let folder = if template == "existing" { parent.to_path_buf() } else { parent.join(name.trim()) };
+    let folder = if template == "existing" { parent.to_path_buf() } else { parent.join(name) };
     if template != "existing" {
         if folder.exists() {
             return Err(anyhow!("{} already exists. Choose another name.", folder.display()));
@@ -296,7 +334,21 @@ mod tests {
         write_bytes(&target, b"x <- 1\n").unwrap();
         assert!(allowed.check(&target).is_ok());
         assert_eq!(read_text(&target).unwrap(), "x <- 1\n");
-        assert!(!dir.path().join("new.goodfor-saving").exists());
+        assert!(!dir.path().join(".new.R.goodfor-saving").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_planted_link_cannot_redirect_a_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let victim = dir.path().join("victim.txt");
+        std::fs::write(&victim, "keep").unwrap();
+        let target = dir.path().join("analysis.R");
+        std::os::unix::fs::symlink(&victim, dir.path().join(".analysis.R.goodfor-saving")).unwrap();
+        write_bytes(&target, b"x <- 1\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
+        assert!(!std::fs::symlink_metadata(&target).unwrap().file_type().is_symlink());
+        assert_eq!(read_text(&target).unwrap(), "x <- 1\n");
     }
 
     #[test]

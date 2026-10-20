@@ -32,25 +32,29 @@ pub struct Checked {
 pub const MARKER: &str = "@@goodr-fresh@@";
 
 /// The R that runs the code. Each statement is evaluated in the global
-/// environment, as Run file does, and the first error ends the check.
-const CHECK_CALL: &str = r#"args <- commandArgs(TRUE)
-options(device = function(...) grDevices::pdf(NULL), warn = 1)
-esc <- function(x) gsub("[\r\n\t]", " ", gsub("\"", "\\\"", gsub("\\", "\\\\", x, fixed = TRUE), fixed = TRUE))
-done <- function(ok, line, message, ran) {
-  cat("\n", "@@goodr-fresh@@", "{\"ok\":", tolower(ok), ",\"line\":", if (is.na(line)) "null" else line, ",\"ran\":", ran, ",\"message\":\"", esc(message), "\"}\n", sep = "")
-  quit(save = "no", status = 0)
-}
-exprs <- tryCatch(parse(args[1], keep.source = TRUE), error = function(e) e)
-if (inherits(exprs, "error")) {
-  line <- suppressWarnings(as.integer(sub("^[^:]*:([0-9]+):.*$", "\\1", conditionMessage(exprs)[1])))
-  done(FALSE, if (is.na(line)) NA else line - 1L, paste("R could not read the script:", sub("^[^:]*:[0-9]+:[0-9]+: ", "", conditionMessage(exprs)[1])), 0L)
-}
-refs <- attr(exprs, "srcref")
-for (i in seq_along(exprs)) {
-  failed <- tryCatch({ eval(exprs[[i]], globalenv()); NULL }, error = function(e) conditionMessage(e))
-  if (!is.null(failed)) done(FALSE, refs[[i]][1] - 1L, failed, i - 1L)
-}
-done(TRUE, NA, "", length(exprs))"#;
+/// environment, as Run file does, and the first error ends the check. The
+/// check's own names live in a local environment, so a script that clears
+/// the workspace, as many begin by doing, cannot remove them.
+const CHECK_CALL: &str = r#"local({
+  args <- commandArgs(TRUE)
+  options(device = function(...) grDevices::pdf(NULL), warn = 1)
+  esc <- function(x) gsub("[\r\n\t]", " ", gsub("\"", "\\\"", gsub("\\", "\\\\", x, fixed = TRUE), fixed = TRUE))
+  done <- function(ok, line, message, ran) {
+    cat("\n", "@@goodr-fresh@@", "{\"ok\":", tolower(ok), ",\"line\":", if (is.na(line)) "null" else line, ",\"ran\":", ran, ",\"message\":\"", esc(message), "\"}\n", sep = "")
+    quit(save = "no", status = 0)
+  }
+  exprs <- tryCatch(parse(args[1], keep.source = TRUE), error = function(e) e)
+  if (inherits(exprs, "error")) {
+    line <- suppressWarnings(as.integer(sub("^[^:]*:([0-9]+):.*$", "\\1", conditionMessage(exprs)[1])))
+    done(FALSE, if (is.na(line)) NA else line - 1L, paste("R could not read the script:", sub("^[^:]*:[0-9]+:[0-9]+: ", "", conditionMessage(exprs)[1])), 0L)
+  }
+  refs <- attr(exprs, "srcref")
+  for (i in seq_along(exprs)) {
+    failed <- tryCatch({ eval(exprs[[i]], globalenv()); NULL }, error = function(e) conditionMessage(e))
+    if (!is.null(failed)) done(FALSE, refs[[i]][1] - 1L, failed, i - 1L)
+  }
+  done(TRUE, NA, "", length(exprs))
+})"#;
 
 /// How to run the check of the code in `code_file` with the R at
 /// `rscript`, in `dir`, the folder the script's paths are relative to.

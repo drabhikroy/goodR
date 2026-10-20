@@ -171,8 +171,8 @@ mod tests {
         let without = tools(dir.path(), false);
         assert_eq!(plan(&dir.path().join("report.qmd"), Target::Html, &without).unwrap_err(), Failure::NoQuarto);
         assert_eq!(plan(&dir.path().join("analysis.R"), Target::Html, &without).unwrap_err(), Failure::NotReport);
-        // PDF is always made with Typst, so it asks for Quarto rather than
-        // falling back to LaTeX.
+        // Unless LaTeX was chosen, a PDF is made with Typst, so it asks for
+        // Quarto rather than falling back to LaTeX.
         assert_eq!(plan(&dir.path().join("notes.Rmd"), Target::Pdf, &without).unwrap_err(), Failure::NoQuarto);
         let no_r = Tools { quarto: None, rscript: dir.path().join("missing"), pandoc_dir: None, latex: None, pdf_with_latex: false };
         assert_eq!(plan(&dir.path().join("notes.Rmd"), Target::Html, &no_r).unwrap_err(), Failure::NoR);
