@@ -105,3 +105,52 @@ test("running a line again says what changed since last time", async ({ page }) 
   await changed.getByRole("button", { name: /Since last time: 1 number moved/ }).click();
   await expect(changed).toContainText("1 to 2");
 });
+
+test("a teacher turns a line into an exercise, and a student's attempts are checked", async ({ page }) => {
+  await openExample(page);
+  await newFileWith(page, "data(penguins)\nheavy <- subset(penguins, body_mass > 4000)\n");
+  const editor = page.locator(".editor-host .cm-content");
+  await page.keyboard.press("ArrowDown");
+  const command = async (words: string) => {
+    await page.keyboard.press("Control+k");
+    await page.keyboard.insertText(words);
+    await page.keyboard.press("Enter");
+  };
+  await command("make this line an exercise");
+  // The task's placeholder is selected, so typing replaces it.
+  await page.waitForTimeout(150);
+  await page.keyboard.insertText("Keep the penguins heavier than 4 kg.");
+  await expect(editor).toContainText("# exercise: Keep the penguins heavier than 4 kg.");
+  await command("save as exercises");
+  await expect(page.getByRole("tab", { name: /exercises\.R/ })).toBeVisible();
+  await expect(editor).toContainText("heavy <- ___");
+  await expect(editor).not.toContainText("body_mass > 4000");
+  const bar = page.locator(".exercises-bar");
+  await expect(bar).toContainText("0 of 1 exercises done.");
+
+  // The student runs the data line, then tries the blank as it is.
+  await editor.click();
+  await page.keyboard.press("Control+Home");
+  await runLine(page);
+  await bar.getByRole("button", { name: "Go to exercise 1" }).click();
+  await runLine(page);
+  const stage = page.getByRole("region", { name: "Stage" });
+  await expect(stage.getByRole("status", { name: "Exercise 1" })).toContainText("Replace ___ with your code");
+  // A wrong attempt says what differs, and after two the answer is offered.
+  await bar.getByRole("button", { name: "Go to exercise 1" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.insertText("subset(penguins, body_mass > 3000)");
+  await runLine(page);
+  const verdict = stage.getByRole("status", { name: "Exercise 1" });
+  await expect(verdict).toContainText("not yet");
+  await expect(verdict).toContainText("It has 344 rows");
+  await verdict.getByRole("button", { name: "Show the answer" }).click();
+  await expect(editor).toContainText("heavy <- subset(penguins, body_mass > 4000)");
+  await bar.getByRole("button", { name: "Go to exercise 1" }).click();
+  await runLine(page);
+  await expect(stage.getByRole("status", { name: "Exercise 1" })).toContainText("right");
+  await expect(bar).toContainText("1 of 1 exercises done.");
+});

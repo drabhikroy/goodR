@@ -18,6 +18,7 @@ import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
 import { isQuiet, SLOW_MS, useStore, type Block, type OutputItem } from "../lib/store";
+import { ExerciseResult } from "./ExerciseResult";
 import { StatsWriteUp } from "./StatsWriteUp";
 import { StreamText } from "./StreamText";
 import { WhatChanged } from "./WhatChanged";
@@ -133,6 +134,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
             ))}
           </div>
         )}
+        {block.exercise && !collapsed && <ExerciseResult block={block} />}
         {block.compared && !collapsed && (showLine || !block.compared.same) && <WhatChanged diff={block.compared} />}
         {block.stats && !collapsed && <StatsWriteUp report={block.stats} />}
       </div>

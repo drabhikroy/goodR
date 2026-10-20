@@ -215,6 +215,20 @@ day. Help and Settings sit at the top right](docs/images/opening-dark.png)
   or a t-test, with the parts to fill in selected in turn by Tab
 - **Focus mode.** Option Command F leaves only the script and the result on
   the stage, with Leave focus always in view
+- **Statistics written up for you.** A t-test, Wilcoxon test, chi-squared
+  test, correlation, ANOVA, or linear model gets the APA sentence a paper
+  would use, ready to copy, with its assumptions checked in plain words
+  and what to do when one fails. It is read from R's own result
+- **Where did this come from?** Trace an object back through every line
+  that made and changed it, and forward to every line that depends on it,
+  with one button to run those lines again after a fix
+- **What changed.** Run a line again and its result says what moved since
+  last time: numbers, printed lines, objects, and a before and after slider
+  for plots
+- **Exercises for teaching.** Mark lines of a script as exercises and save
+  a copy for students with those lines blank. Each attempt is checked by
+  comparing what it makes with the answer, so any correct way counts, with
+  a hint after the first try and the answer after two
 - **Find, rename, and tidy.** Shift Command F finds text in every open
   file and every script in the project. F2 renames an object everywhere in
   the file, and only where it is that object, after showing each line it

@@ -82,6 +82,9 @@ export interface Backend {
   /** The APA sentence and assumption checks for a test or model, when the
    * statement runs one. */
   stats(session: string, code: string): Promise<StatsReport>;
+  /** Whether a student's statement gives what an exercise's answer gives,
+   * with what differs when it does not. `ok` is null when it cannot say. */
+  exercise(session: string, student: string, answer: string): Promise<{ ok: boolean | null; message: string }>;
   /** Runs code in a new R, with no saved objects or startup files, in the
    * folder of `file` or its project, and says where it first failed. */
   freshCheck(file: string | null, code: string): Promise<{ ok: boolean; line: number | null; message: string; ran: number }>;
@@ -225,6 +228,7 @@ async function tauriBackend(): Promise<Backend> {
     brief: (session, name) => invoke("r_brief", { session, name }),
     style: (session, code) => invoke("r_style", { session, code }),
     stats: (session, code) => invoke("r_stats", { session, code }),
+    exercise: (session, student, answer) => invoke("r_exercise", { session, student, answer }),
     freshCheck: (file, code) => invoke("fresh_check", { file, code }),
     freshStop: () => invoke("fresh_stop"),
     cite: (session, kind, query) => invoke("r_cite", { session, kind, query }),

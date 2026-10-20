@@ -238,6 +238,29 @@ const TOPICS: Topic[] = [
     ),
   },
   {
+    id: "trace",
+    group: "Writing and running",
+    label: "Where things came from, and what changed",
+    summary: "Trace an object back through the script, and compare a rerun with the last one.",
+    words: "lineage trace depend dependency rerun downstream upstream compare difference changed before after",
+    body: () => (
+      <>
+        <p>
+          Choose an object on the canvas, or put the cursor on its name, and choose Where did this come from? in the Edit menu. It lists the line that made it and every line that changed it since,
+          with the columns each one added. The names it was made from can be traced the same way.
+        </p>
+        <p>
+          It also lists the lines after it that use it, directly or through something made from it. After you fix something early in a script, those are the lines to run again, and one button runs
+          them.
+        </p>
+        <p>
+          When you run a line again, its result says what changed since last time: numbers that moved, printed lines that came or went, objects that grew or shrank, and, for a plot, a slider to wipe
+          between the old one and the new.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "prompt",
     group: "Writing and running",
     show: ["prompt"],
@@ -390,6 +413,47 @@ const TOPICS: Topic[] = [
           made at the prompt or a package loaded and never written in. If so, the check says which line fails, and why.
         </p>
         <p>Plots match the app, in Settings under Results, gives new plots the app&#8217;s page, text, and grid colors, light or dark, for base R plots and ggplot2 alike.</p>
+      </>
+    ),
+  },
+  {
+    id: "stats",
+    group: "Making things",
+    label: "Writing up a test or model",
+    summary: "An APA sentence for each result, and its assumptions checked.",
+    words: "apa statistics t-test anova regression lm chi-squared correlation assumption normal spread write up report paper",
+    body: () => (
+      <>
+        <p>
+          Run a <code>t.test()</code>, <code>wilcox.test()</code>, <code>chisq.test()</code>, <code>cor.test()</code>, <code>aov()</code>, or <code>lm()</code>, and its result gets a write-up: the
+          sentence a paper would use, in APA style, such as t(55.31) = 1.92, p = .061, 95% CI [-0.17, 7.57], d = 0.49. Copy write-up puts it on the clipboard.
+        </p>
+        <p>
+          Under it, the test&#8217;s assumptions are checked for you: whether the data are shaped as the test expects, whether groups spread equally, whether a few cases pull a model on their own. A
+          line says how many hold. When one does not, it opens by itself and says what to do, such as using a rank based test instead.
+        </p>
+        <p>Everything comes from R&#8217;s own result. Nothing is guessed, and nothing leaves R.</p>
+      </>
+    ),
+  },
+  {
+    id: "teaching",
+    group: "Making things",
+    label: "Teaching with exercises",
+    summary: "Turn a script into exercises that check themselves.",
+    words: "teach class student exercise homework assignment blank check hint answer course",
+    body: () => (
+      <>
+        <p>
+          Write the script as you would anyway. On each line students should write themselves, choose Make this line an exercise, in the Edit menu, and say what to do, with a hint if you like.
+        </p>
+        <p>
+          Save as exercises for students, in the File menu, makes a copy where each of those lines is a blank, such as <code>heavy &lt;- ___</code>. Share that file. Students open it in this app.
+        </p>
+        <p>
+          When a student runs an exercise&#8217;s line, R compares what it makes with what your line makes, so any correct way of writing it counts. If it is not right yet, they are told how it differs, such
+          as how many rows it has against how many it should. The hint comes after a first try, and the answer after two. A bar above the script counts the exercises done.
+        </p>
       </>
     ),
   },

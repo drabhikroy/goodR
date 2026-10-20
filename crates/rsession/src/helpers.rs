@@ -763,6 +763,67 @@ local({
     cat(.gf_to_json(out), "\n")
   }
 
+  # Whether a student's result matches the answer's, and when it does not,
+  # how it differs, in words a learner can act on: the kind of object, its
+  # size, or its values.
+  gf$.gf_same <- function(mine, expected) {
+    if (isTRUE(all.equal(mine, expected, check.attributes = FALSE))) return(TRUE)
+    # Whole and decimal numbers count as the same kind here.
+    if (!identical(class(mine)[1], class(expected)[1]) && !(is.numeric(mine) && is.numeric(expected))) {
+      return(paste0("Yours is ", .gf_describe(mine), ". The exercise expects ", .gf_describe(expected), "."))
+    }
+    if (is.data.frame(expected) || is.matrix(expected)) {
+      if (nrow(mine) != nrow(expected)) return(paste0("It has ", .gf_plural(nrow(mine), "row"), ", and the exercise expects ", .gf_plural(nrow(expected), "row"), "."))
+      if (ncol(mine) != ncol(expected)) return(paste0("It has ", .gf_plural(ncol(mine), "column"), ", and the exercise expects ", .gf_plural(ncol(expected), "column"), "."))
+      return("It has the right size, but some of its values differ.")
+    }
+    if (length(mine) != length(expected)) return(paste0("It has ", .gf_plural(length(mine), "value"), ", and the exercise expects ", .gf_plural(length(expected), "value"), "."))
+    if (is.atomic(mine) && length(mine) == 1) return(paste0("It is ", format(mine, digits = 4), ", and the exercise expects ", format(expected, digits = 4), "."))
+    "It has the right size, but some of its values differ."
+  }
+
+  # Checks an exercise: runs the answer in an environment of its own, on
+  # top of the student's objects, and compares. An answer that makes an
+  # object is checked by that object in the student's workspace, so any
+  # correct way of making it counts. Otherwise the two values are compared.
+  # Plots go to a device that draws nothing, and the student's own device
+  # is put back after.
+  gf$.gf_exercise <- function(student, answer) {
+    device <- grDevices::dev.cur()
+    grDevices::pdf(NULL)
+    on.exit({
+      grDevices::dev.off()
+      if (device > 1) grDevices::dev.set(device)
+    })
+    out <- tryCatch({
+      env <- new.env(parent = globalenv())
+      expected <- withVisible(eval(parse(text = answer), env))
+      made <- ls(env, all.names = TRUE)
+      if (length(made)) {
+        verdict <- list(ok = TRUE, message = "")
+        for (name in made) {
+          if (!exists(name, envir = globalenv(), inherits = FALSE)) {
+            verdict <- list(ok = FALSE, message = paste0("The exercise makes an object called ", name, ". Assign your result to that name."))
+            break
+          }
+          same <- .gf_same(get(name, envir = globalenv()), get(name, envir = env))
+          if (!isTRUE(same)) {
+            verdict <- list(ok = FALSE, message = paste(name, "is not what the exercise asks for yet.", same))
+            break
+          }
+        }
+        verdict
+      } else if (is.null(expected$value) && !expected$visible) {
+        list(ok = NA, message = "This exercise draws something rather than making a value, so it cannot be checked. Compare yours with what the exercise describes.")
+      } else {
+        mine <- eval(parse(text = student), new.env(parent = globalenv()))
+        same <- .gf_same(mine, expected$value)
+        if (isTRUE(same)) list(ok = TRUE, message = "") else list(ok = FALSE, message = paste("The result is not what the exercise asks for yet.", same))
+      }
+    }, error = function(e) list(ok = NA, message = paste("The answer could not be checked here:", conditionMessage(e))))
+    cat(.gf_to_json(out), "\n")
+  }
+
   # Each helper looks up its siblings in this environment first, so a person
   # who happens to define a function with the same name cannot break them.
   for (name in ls(gf, all.names = TRUE)) environment(gf[[name]]) <- gf
@@ -854,6 +915,12 @@ pub fn style_call(code: &str) -> String {
 }
 
 /// Asks for the quick help shown when the pointer rests on a function.
+/// Asks R whether a student's statement gives what an exercise's answer
+/// gives.
+pub fn exercise_call(student: &str, answer: &str) -> String {
+    format!(".gf_exercise({}, {})", r_string(student), r_string(answer))
+}
+
 /// Asks for the write-up of the test or model a statement runs, if any.
 pub fn stats_call(code: &str) -> String {
     format!(".gf_stats({})", r_string(code))

@@ -88,6 +88,9 @@ export type Block = {
   before?: { items: OutputItem[]; objects: Record<string, string> };
   /** What changed since that run, once this one has finished. */
   compared?: Difference;
+  /** The check of an exercise in a student's copy: right, not yet, or
+   * null when it cannot be checked, with what differs. */
+  exercise?: { number: number; ok: boolean | null; message: string };
 };
 
 /** A run this long is worth a note on its result. Shorter ones would only
@@ -99,7 +102,7 @@ export const SLOW_MS = 1000;
  * since how long it took, and why, is worth seeing. */
 export function isQuiet(block: Block) {
   const changed = Boolean(block.compared && !block.compared.same);
-  return block.status === "ok" && block.items.length === 0 && !block.stats && !changed && !block.paused && block.duration < SLOW_MS;
+  return block.status === "ok" && block.items.length === 0 && !block.stats && !changed && !block.exercise && !block.paused && block.duration < SLOW_MS;
 }
 
 /** One line or block in the console record. */
@@ -290,6 +293,8 @@ export type State = {
   notice: { text: string; tone: "info" | "error" } | null;
   /** Check it runs from scratch, for one file: under way, or what it found. */
   freshCheck: FreshCheck | null;
+  /** Exercises done and attempts made, by student's copy. */
+  exerciseProgress: Record<string, { done: number[]; attempts: Record<number, number> }>;
   announce: string;
   assistant: AssistantState;
   /** The latest render, or null before the first one. */
@@ -399,6 +404,7 @@ const initial: State = {
   importFile: null,
   notice: null,
   freshCheck: null,
+  exerciseProgress: {},
   announce: "",
   assistant: { status: null, model: "", connecting: false, turns: [], answering: null, setup: null },
   report: null,

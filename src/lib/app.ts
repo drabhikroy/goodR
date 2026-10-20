@@ -14,6 +14,7 @@ import { startGuide } from "./firstProject";
 import { openTrace } from "./trace";
 import { scriptSteps } from "./lineage";
 import { compareResults } from "./resultDiff";
+import { checkExercise, initTeaching, makeExercise, saveExercises } from "./teaching";
 import { explainAtCursor, initEditing, openRename, refreshAllHints, tidyCode, updateHints } from "./editing";
 import { initReports, renderReport, stopRender } from "./report";
 import { checkShinyFile, initApps, openAppInBrowser, openShare, runApp, stopApp } from "./shiny";
@@ -171,6 +172,7 @@ export async function init() {
   initEditing(api);
   initResultsTools(api);
   initCite(api);
+  initTeaching(api);
   // When only the window reloaded, each R is still running with the
   // person's objects in it, so the interface reconnects rather than
   // restarting them. This comes first, before reopening files can start
@@ -1762,6 +1764,13 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
   if (blockId && ok && !stopped && getState().blocks[blockId]?.before) waitingToCompare.add(blockId);
   refreshObjects(session);
   if (blockId && ok && !stopped) readStats(session, blockId);
+  const finishedBlock = blockId ? getState().blocks[blockId] : undefined;
+  if (finishedBlock && !stopped) {
+    checkExercise(session, finishedBlock);
+    // A checked exercise prints nothing when it assigns, so its verdict is
+    // what there is to see, on the stage.
+    if (sessionOfFile(finishedBlock.file) === activeKey()) setTimeout(() => getState().blocks[finishedBlock.id]?.exercise && showOnStage(`b:${finishedBlock.id}`), 400);
+  }
   recheckAfterInstall();
   pump(session);
 }
@@ -2671,6 +2680,8 @@ export function runCommand(id: string) {
     "assistant.explain": () => assistOnCode("explainCode"),
     "edit.explain": explainAtCursor,
     "edit.trace": () => openTrace(),
+    "edit.makeExercise": makeExercise,
+    "file.saveExercises": saveExercises,
     "run.fresh": checkFromScratch,
     "edit.cite": openCitation,
     "results.report": saveResultsAsReport,

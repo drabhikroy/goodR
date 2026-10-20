@@ -86,6 +86,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("file.saveAll", "Save All").accelerator("CmdOrCtrl+Alt+S").build(app)?)
         .item(&MenuItemBuilder::with_id("file.exportPlot", "Export Plot...").accelerator("CmdOrCtrl+Shift+E").build(app)?)
         .item(&MenuItemBuilder::with_id("results.report", "Save Results as a Report").build(app)?)
+        .item(&MenuItemBuilder::with_id("file.saveExercises", "Save as Exercises for Students...").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("file.close", "Close Tab").accelerator("CmdOrCtrl+W").build(app)?)
         .item(&MenuItemBuilder::with_id("project.close", "Close Project").build(app)?)
@@ -109,6 +110,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         // Changes that reach past one line, each undone by one Undo.
         .item(&MenuItemBuilder::with_id("edit.explain", "What Does This Code Do?").accelerator("CmdOrCtrl+Alt+E").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.trace", "Where Did This Come From?").build(app)?)
+        .item(&MenuItemBuilder::with_id("edit.makeExercise", "Make This Line an Exercise").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.rename", "Rename Everywhere in This File...").accelerator("F2").build(app)?)
         .item(&MenuItemBuilder::with_id("edit.tidy", "Tidy Up My Code").accelerator("CmdOrCtrl+Shift+A").build(app)?)
         .separator()

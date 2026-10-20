@@ -800,6 +800,13 @@ async fn r_undo(state: State<'_, AppState>, session: String) -> CommandResult<Va
     parse_helper_json(&text).map_err(text_error)
 }
 
+/// Checks a student's statement against an exercise's answer, in R.
+#[tauri::command]
+async fn r_exercise(state: State<'_, AppState>, session: String, student: String, answer: String) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(&rsession::helpers::exercise_call(&student, &answer)).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 /// The write-up of a statistical test or model: an APA sentence and its
 /// assumptions checked, or found false for any other statement.
 #[tauri::command]
@@ -1015,6 +1022,7 @@ pub fn run() {
             r_plot_style,
             r_cite,
             r_stats,
+            r_exercise,
             bib_add,
             r_set_working_dir,
             r_data_meta,

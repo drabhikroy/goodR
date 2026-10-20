@@ -7,6 +7,7 @@ import { dismissMissing, goToLine, installPackages, lastRanLine, newFile, restar
 import * as editor from "../lib/editor";
 import { applyShinyFix, goToAppLine } from "../lib/shiny";
 import { checkFromScratch, dismissCheck, goToCheckLine, stopCheck } from "../lib/resultsTools";
+import { isStudentCopy, readExercises } from "../lib/exercises";
 import { getState, useStore } from "../lib/store";
 import { AlertIcon, CheckIcon, ChevronIcon, TriangleIcon, WarnIcon } from "./Icons";
 import { OutputCard } from "./OutputCard";
@@ -28,6 +29,7 @@ export function EditorPane() {
       <PackageBanner />
       <ShinyBanner />
       <FreshBanner />
+      <ExercisesBar />
       <div className={`editor-area layout-${layout}`}>
         <div className="editor-host-wrap">
           <EditorHost />
@@ -264,6 +266,37 @@ function FreshBanner() {
       <button type="button" className="button quiet" onClick={dismissCheck}>
         Close
       </button>
+    </div>
+  );
+}
+
+/**
+ * In a student's copy of exercises: how many are done, and the next one to
+ * do, with a way to go to it. It reads the exercises from the script each
+ * time the file in front or the progress changes.
+ */
+function ExercisesBar() {
+  const active = useStore((state) => state.active);
+  const progress = useStore((state) => (state.active ? state.exerciseProgress[state.active] : undefined));
+  if (!active || active.startsWith("data:")) return null;
+  const text = editor.getText(active);
+  if (!isStudentCopy(text)) return null;
+  const exercises = readExercises(text);
+  const done = progress?.done ?? [];
+  const next = exercises.find((exercise) => !done.includes(exercise.number));
+  return (
+    <div className="banner tone-info exercises-bar" role="status">
+      <span className="banner-text">
+        <strong>
+          {done.length} of {exercises.length} exercises done.
+        </strong>{" "}
+        {next ? `Next, exercise ${next.number}: ${next.task}` : "That is all of them."}
+      </span>
+      {next && (
+        <button type="button" className="button" onClick={() => editor.goToLine(active, next.from)}>
+          Go to exercise {next.number}
+        </button>
+      )}
     </div>
   );
 }

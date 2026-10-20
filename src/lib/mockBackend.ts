@@ -780,6 +780,13 @@ export function createMockBackend(): Backend {
       if ((window as unknown as { goodforNoStyler?: boolean }).goodforNoStyler && !installed.has("styler")) return { missing: true };
       return { missing: false, text: code.replace(/\s*<-\s*/g, " <- ").replace(/,(?=\S)/g, ", ") };
     },
+    // An exercise passes when the student's code matches the answer once
+    // spaces are set aside, which is enough to show both outcomes.
+    exercise: async (_session, student, answer) => {
+      await delay(60);
+      const plain = (code: string) => code.replace(/\s+/g, "");
+      return plain(student) === plain(answer) ? { ok: true, message: "" } : { ok: false, message: "heavy is not what the exercise asks for yet. It has 344 rows, and the exercise expects 172 rows." };
+    },
     // A fixed write-up for any lm() or t.test(), as R's helper gives one.
     // Other statements have none, as in R. The numbers are the penguin
     // model's, so a screen of the example reads true.
