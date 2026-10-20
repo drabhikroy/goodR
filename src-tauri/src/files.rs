@@ -1,6 +1,6 @@
-//! File access, limited to the scripts the person chose.
+//! File access, limited to the scripts the user chose.
 //!
-//! A path becomes readable and writable only when the person picks it in
+//! A path becomes readable and writable only when the user picks it in
 //! an Open or Save dialog, drops it on the window, opens it from Finder, or
 //! reopens it from the recent list the app itself recorded. Opening a
 //! project, or a script inside one, adds the scripts inside that project's
@@ -33,7 +33,7 @@ pub const IMPORT_EXTENSIONS: &[&str] = &[
     "csv", "CSV", "tsv", "txt", "xlsx", "xls", "XLSX", "rds", "RDS", "RData", "rdata", "rda", "sav", "dta", "sas7bdat", "parquet", "feather", "json",
 ];
 
-/// The set of files the person has chosen in this run of the app, plus
+/// The set of files the user has chosen in this run of the app, plus
 /// the scripts of every open project. Several projects can be open at
 /// once, each with its own R.
 #[derive(Default)]
@@ -43,7 +43,7 @@ pub struct Allowed {
 }
 
 impl Allowed {
-    /// Adds a file the person chose. Existing files are stored in their
+    /// Adds a file the user chose. Existing files are stored in their
     /// resolved form, so two spellings of one path count as the same file.
     pub fn grant(&mut self, path: &Path) -> Result<PathBuf> {
         let resolved = resolve(path)?;
@@ -51,7 +51,7 @@ impl Allowed {
         Ok(resolved)
     }
 
-    /// Confirms a path was chosen by the person, or is a script inside an
+    /// Confirms a path was chosen by the user, or is a script inside an
     /// open project, before anything touches it.
     pub fn check(&self, path: &Path) -> Result<PathBuf> {
         let resolved = resolve(path)?;
@@ -72,7 +72,7 @@ impl Allowed {
     }
 
     /// Closes a project. Scripts in it that were opened one by one stay
-    /// available, since the person chose them.
+    /// available, since the user chose them.
     pub fn remove_project(&mut self, root: &Path) {
         let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
         self.projects.remove(&root);
@@ -187,7 +187,7 @@ pub struct ProjectInfo {
 }
 
 /// Folders that hold tool bookkeeping or installed packages rather than
-/// the person's work.
+/// the user's work.
 const SKIP_DIRS: &[&str] = &["renv", "packrat", "node_modules", "rsconnect", "__pycache__"];
 
 /// The deepest folder level searched. Projects are rarely nested deeper,
@@ -259,7 +259,7 @@ const REPORT: &str = "---\ntitle: \"Report\"\nformat: html\n---\n\n## Overview\n
 const SHINY: &str = "library(shiny)\n\nui <- fluidPage(\n  titlePanel(\"Earthquakes near Fiji\"),\n  sliderInput(\"smallest\", \"Smallest magnitude\", min = 4, max = 6.4, value = 4.5, step = 0.1),\n  plotOutput(\"map\")\n)\n\nserver <- function(input, output, session) {\n  output$map <- renderPlot({\n    shown <- subset(quakes, mag >= input$smallest)\n    plot(lat ~ long, data = shown, pch = 19, col = \"#1F5F8B\", cex = shown$mag - 3,\n         main = paste(nrow(shown), \"earthquakes\"), xlab = \"Longitude\", ylab = \"Latitude\")\n  })\n}\n\nshinyApp(ui, server)\n";
 
 /// Creates a project and returns its project file. "existing" turns a
-/// folder the person already has into a project by adding the project file
+/// folder the user already has into a project by adding the project file
 /// and nothing else.
 pub fn create_project(parent: &Path, name: &str, template: &str, git: bool) -> Result<PathBuf> {
     let name = name.trim();

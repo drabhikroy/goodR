@@ -4,7 +4,7 @@
 // script and by reading the deprecation warnings R printed when it ran.
 // Habits that cause trouble later, the same ones the editor underlines.
 // And lines that failed, with the fix the error explanation found, such as
-// a misspelled name. Each comes with what it changes, so the person can
+// a misspelled name. Each comes with what it changes, so the user can
 // untick any of them before one press fixes the rest. The fixes go in as
 // one edit, so one Undo takes them all back.
 

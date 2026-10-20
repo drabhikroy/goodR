@@ -569,12 +569,8 @@ kbd.on-accent {
   flex-direction: column;
 }
 
-/* The workbench. The script, the console, and the two panes on the right
-   are separate panels resting on a tinted backdrop, with a narrow gap
-   between them. Gaps rather than dividing lines: space groups and
-   separates without adding marks to read (Palmer 1992),
-   and each gap is also the handle that resizes the panels beside it. The
-   script is the one raised panel, since it is where the work is. */
+/* Panels sit on a tinted backdrop with small gaps between them instead of
+   divider lines. Each gap is also the drag handle between two panels. */
 .workspace-body {
   flex: 1;
   min-height: 0;
@@ -1335,14 +1331,9 @@ kbd.on-accent {
   background: var(--desk);
 }
 
-/* Results. A statement that printed something has its code lines tinted
-   lightly, and its result sits in a recessed well right below them. One
-   rule runs down the left edge of both, so the code and its result read as
-   a single unit, and the change of surface keeps input and output apart.
-   There are no outlines, shadows, or title bars: spacing and one rule do
-   the grouping (Palmer 1992), which keeps the page calm. The rule carries
-   the state: a running bar, a failed bar, or a stopped bar, each paired
-   with words and an icon so color is never the only cue. */
+/* Results under each line: tinted code, the result in a well below it,
+   one rule down the left of both. The rule's color shows running, failed,
+   or stopped, always alongside words and an icon. */
 
 .editor-host .cm-line.cm-cell {
   background: var(--cell-in);
@@ -1974,7 +1965,7 @@ body.is-resizing-columns * {
   align-self: flex-start;
 }
 
-/* The typing box's editor fills the height the person gives it and
+/* The typing box's editor fills the height the user gives it and
    scrolls inside it once the code is longer. */
 .console-editor {
   flex: 1;
@@ -2624,7 +2615,7 @@ body.is-resizing-columns * {
   gap: 0.5rem;
   min-height: var(--target);
   padding: 0 0.5rem 0 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 0.65rem;
   background: var(--surface);
   color: var(--text-muted);

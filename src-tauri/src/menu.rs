@@ -135,7 +135,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&layout("view.output.inline", "Results Under Each Line", "CmdOrCtrl+Alt+2", "inline")?)
         .item(&CheckMenuItemBuilder::with_id("view.live", "Update Results as You Type").accelerator("CmdOrCtrl+Alt+L").checked(state.live_output).build(app)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("view.sidebar", "Show or Hide Sidebar").accelerator(SIDEBAR_KEY).build(app)?)
+        .item(&MenuItemBuilder::with_id("view.sidebar", "Show or Hide the Sidebar").accelerator(SIDEBAR_KEY).build(app)?)
         .item(&MenuItemBuilder::with_id("view.inspector", "Show or Hide the Canvas").accelerator("CmdOrCtrl+Alt+0").build(app)?)
         .item(&MenuItemBuilder::with_id("view.prompt", "Show or Hide the R Prompt").build(app)?)
         .item(&MenuItemBuilder::with_id("view.timeline", "Show or Hide Earlier Results").build(app)?)
@@ -183,7 +183,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         ("app.share", "Share Shiny App as a Web Page", None, false),
         ("", "", None, false),
         ("run.clearOutput", "Clear Output", None, false),
-        ("run.clearConsole", "Clear the Canvas", Some("CmdOrCtrl+L"), false),
+        ("run.clearConsole", "Clear All Results", Some("CmdOrCtrl+L"), false),
     ])?;
 
     // Installing automatically is a standing preference, so it is a check

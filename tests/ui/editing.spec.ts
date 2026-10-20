@@ -121,7 +121,7 @@ test("each save keeps a version, and an earlier one can be compared, taken back 
   await expect(page.getByRole("tab", { name: /analysis\.R/ })).not.toContainText("edited");
   await page.getByRole("button", { name: "Earlier versions of this file" }).click();
   const dialog = page.getByRole("dialog", { name: "Earlier versions of analysis.R" });
-  const versions = dialog.getByRole("listbox", { name: "Saved versions" }).getByRole("option");
+  const versions = dialog.getByRole("group", { name: "Saved versions" }).getByRole("button");
   await expect(versions).toHaveCount(2);
   await expect(versions.first()).toContainText("Same as now");
   await versions.nth(1).click();

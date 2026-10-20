@@ -212,6 +212,7 @@ export async function init() {
   // Updates are looked for a little after opening, once R has had time to
   // start, since R is what knows which packages are behind.
   setTimeout(checkForUpdatesNow, 15_000);
+  setInterval(checkForUpdatesNow, 60 * 60 * 1000);
 }
 
 // Quick help for functions from packages, kept once read, since a
@@ -271,10 +272,8 @@ async function prepareSession(session: string) {
   refreshObjects(session);
 }
 
-// Unsaved work is copied to the app's own storage on this computer as it
-// changes, so neither a reload of the window nor a crash or a quit ever
-// loses an edit. A draft is kept only until its file is saved or closed,
-// so nothing lingers once the work is safe in its file.
+// Drafts of unsaved edits, kept in local storage until the file is saved
+// or closed, so a reload, crash, or quit does not lose them.
 const DRAFTS_KEY = "goodfor.drafts";
 // Set for as long as the window is open, to tell a reload, which brings
 // drafts back quietly, from a new launch, which says so.
@@ -330,7 +329,7 @@ function restoreDrafts() {
       names.push(draft.name);
     }
   }
-  // After a crash or a quit, the person is told their work came back, and
+  // After a crash or a quit, the user is told their work came back, and
   // that it is not saved yet, so nothing seems to change by itself.
   if (launched && names.length) {
     notify(`Brought back unsaved changes to ${nameList(names)} from last time. Save to keep them.`);
@@ -449,7 +448,7 @@ export const SETTINGS_SECTIONS: Record<string, (keyof Settings)[]> = {
 
 /** Puts one section's settings back to their defaults, or every setting
  * when no section is named, after asking. Recent files, the R chosen, and
- * the assistant are kept, since they are the person's work and setup
+ * the assistant are kept, since they are the user's work and setup
  * rather than preferences. */
 export async function resetSettings(section: string | null) {
   const keys = section ? SETTINGS_SECTIONS[section] : Object.values(SETTINGS_SECTIONS).flat();
@@ -591,7 +590,9 @@ export function showStartScreen() {
  */
 export function toggleFocus() {
   const focus = !getState().ui.focus;
-  setState((state) => ({ ui: { ...state.ui, focus, inspector: focus ? true : state.ui.inspector, panel: focus ? "canvas" : state.ui.panel } }));
+  // Focus mode shows the canvas for the result; leaving it puts the canvas
+  // back to what the layout says.
+  setState((state) => ({ ui: { ...state.ui, focus, inspector: focus ? true : state.settings.showCanvas, panel: focus ? "canvas" : state.ui.panel } }));
   setTimeout(editor.requestMeasure, 50);
   announce(focus ? "Focus mode is on. Only the script and the result show." : "Focus mode is off.");
 }
@@ -606,7 +607,7 @@ export function showHelpScreen() {
   setState((state) => ({ ui: { ...state.ui, showHelp: true, palette: false, dialog: null } }));
 }
 
-/** Returns from the help to where the person was. */
+/** Returns from the help to where the user was. */
 export function hideHelpScreen() {
   setState((state) => (state.ui.showHelp ? { ui: { ...state.ui, showHelp: false } } : {}));
 }
@@ -832,7 +833,7 @@ export async function closeProject() {
   const { project, activeSession } = getState();
   if (!project) return;
   for (const tab of getState().tabs) if (tab.session === activeSession) await closeTab(tab.path);
-  // A tab with unsaved changes the person chose to keep holds the project
+  // A tab with unsaved changes the user chose to keep holds the project
   // open, so nothing is lost.
   if (getState().tabs.some((tab) => tab.session === activeSession)) return;
   await api.closeProject(project.root).catch(() => {});
@@ -1080,8 +1081,16 @@ export async function clearWorkspace() {
 export function runInConsole(code: string, task?: ConsoleEntry["task"]) {
   const session = activeKey();
   if (!requireR(session)) return;
-  echo(session, code, undefined, task);
-  enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
+  const batch = crypto.randomUUID();
+  echo(session, code, batch, task);
+  enqueue([{ code, batch, console: true, session }]);
+}
+
+/** Whether a run is still waiting or running in a session. */
+export function isBatchPending(session: string, batch: string | undefined) {
+  if (!batch) return false;
+  const line = lineOf(session);
+  return line.current?.job.batch === batch || line.queue.some((job) => job.batch === batch);
 }
 
 // Data viewer.
@@ -1266,7 +1275,7 @@ export async function saveFile(path: string | null = getState().active, saveAs =
   checkPackages(target);
   rememberTabs();
   refreshProject();
-  // Saving by itself is quiet. A save the person asked for is confirmed,
+  // Saving by itself is quiet. A save the user asked for is confirmed,
   // and renders an open report again when that is on.
   if (!automatic) {
     announce(`Saved ${baseName(target)}`);
@@ -1276,7 +1285,7 @@ export async function saveFile(path: string | null = getState().active, saveAs =
 }
 
 /**
- * After a save the person asked for: a report rendered before renders
+ * After a save the user asked for: a report rendered before renders
  * again, when that is on, so its preview keeps up with the code. Word and
  * PDF renders are slow and open in other apps, so only HTML follows.
  */
@@ -1614,7 +1623,12 @@ export function appendConsole(session: string, entry: Omit<ConsoleEntry, "id">) 
 
 /** Empties the console record on show. R itself is unaffected. */
 export function clearConsole() {
-  patchSession(activeKey(), { console: [] });
+  const session = activeKey();
+  const kept = sessionOf(session).console;
+  if (!kept.length) return;
+  patchSession(session, { console: [] });
+  // Clearing loses nothing for good: the notice can put every result back.
+  notify("Cleared the results.", "info", { label: "Undo", run: () => patchSession(session, (state) => ({ console: [...kept, ...state.console] })) });
 }
 
 /** Appends output to a card, joining text that streams in pieces. */
@@ -1720,7 +1734,7 @@ function handleEvent(session: string, generation: number, event: REvent) {
           patchSession(session, (state) => ({ plots: [...state.plots, { png, label, code, displayId: event.displayId ?? undefined }], plotIndex: state.plots.length }));
         }
         // A new plot brings the canvas back from under a sheet, so it is
-        // seen. A sheet the person is reading, such as a help page, a
+        // seen. A sheet the user is reading, such as a help page, a
         // report, or a running app, stays when the plot came from the
         // script, since its result there says so.
         const reading = ["help", "report", "app", "assistant"].includes(getState().ui.panel);
@@ -1828,7 +1842,7 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
   }
   patchSession(session, (state) => ({ pendingInput: null, r: { ...state.r, lastDuration: blockId ? getState().blocks[blockId]?.duration ?? 0 : state.r.lastDuration } }));
   // The last result of a run is brought into view, so output never lands
-  // somewhere the person has to go looking for it.
+  // somewhere the user has to go looking for it.
   if (blockId && job && !line.queue.some((item) => item.batch === job.batch)) {
     setTimeout(() => editor.revealBlock(blockId), 60);
   }
@@ -2168,7 +2182,7 @@ function newBlock(file: string, code: string, fromLine: number, toLine: number, 
 
 /** Brings the canvas's feed back from under a sheet when code runs, so
  * its results are seen. A report or a running app is left on show, since
- * they are what the person is looking at while they work. */
+ * they are what the user is looking at while they work. */
 function revealFeed() {
   const { ui } = getState();
   if (["help", "packages", "history", "assistant"].includes(ui.panel)) setState({ ui: { ...ui, panel: "canvas" } });
@@ -2322,7 +2336,7 @@ export function runChunkAt(path: string, line: number) {
   if (runSpan(path, span.from, span.to) && path === getState().active) editor.goToLine(path, span.to, true, true);
 }
 
-/** What the Run button runs for a file: the person's choice for it, or a
+/** What the Run button runs for a file: the user's choice for it, or a
  * line in a script and a chunk in a document. */
 export function runScopeFor(path: string | null): RunScope {
   if (!path) return "line";
@@ -2379,7 +2393,7 @@ export function editPlotCode(blockId: string, labels: PlotLabels) {
   announce("Changed the plot in the code and drew it again.");
 }
 
-// The script the person last had in front, where changes made in the data
+// The script the user last had in front, where changes made in the data
 // viewer go as lines of R.
 let lastScript: string | null = null;
 
@@ -2616,23 +2630,24 @@ const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9.]*$/;
 // Names being installed, checked again once the install finishes.
 let installing: string[] = [];
 
-/** Installs packages through the console, so progress and any errors are
- * in plain view. Names are checked so nothing else can reach R this way. */
+/** Installs packages through the console. Names are checked against
+ * PACKAGE_NAME before they go into R code. */
 export function installPackages(names: string[]) {
   const clean = names.map((name) => name.trim()).filter((name) => PACKAGE_NAME.test(name));
   const session = activeKey();
   if (!clean.length || !requireR(session)) return;
   installing = [...installing, ...clean];
   const code = `install.packages(c(${clean.map((name) => `"${name}"`).join(", ")}))`;
-  echo(session, code, undefined, "install");
+  const batch = crypto.randomUUID();
+  echo(session, code, batch, "install");
   showPanel("canvas");
   notify(`Installing ${clean.join(", ")}. Progress is on the stage.`);
-  enqueue([{ code, batch: crypto.randomUUID(), console: true, session }]);
+  enqueue([{ code, batch, console: true, session }]);
 }
 
 // When R has no package source chosen yet, the update functions would stop
 // to ask for a mirror, so the cloud mirror RStudio also uses is set first.
-// A source the person chose themselves is left alone.
+// A source the user chose themselves is left alone.
 const CRAN_SETUP = `if (identical(unname(getOption("repos")["CRAN"]), "@CRAN@")) options(repos = c(CRAN = "https://cloud.r-project.org"))`;
 
 /** Shows which packages have newer versions on the Updates page, where
@@ -2644,18 +2659,20 @@ export function checkPackageUpdates() {
 
 /** Updates every installed package with a newer version, after asking,
  * with the progress at the prompt. */
-export async function updateAllPackages() {
-  const sure = await api.confirm(
-    "Update every installed package that has a newer version? This can take a few minutes. Restart R afterward to start using the new versions.",
-    "Update All",
-  );
-  if (!sure) return;
+export async function updateAllPackages(): Promise<boolean> {
+  // Names the packages when the Updates page has found them, so it is
+  // clear what will change before anything does.
+  const known = getState().updates.packages?.packages.map((item) => item.name) ?? [];
+  const which = known.length ? `${known.length === 1 ? "this package" : `these ${known.length} packages`}: ${known.slice(0, 12).join(", ")}${known.length > 12 ? ", and more" : ""}` : "every installed package that has a newer version";
+  const sure = await api.confirm(`Update ${which}? This can take a few minutes. Restart R afterward to start using the new versions.`, "Update all");
+  if (!sure) return false;
   showPanel("canvas");
   notify("Updating packages. Progress is on the stage.");
   runInConsole(
     `${CRAN_SETUP}\nlocal({\n  old <- old.packages()\n  if (is.null(old)) cat("Every installed package is up to date.\\n") else update.packages(oldPkgs = rownames(old), ask = FALSE, checkBuilt = TRUE)\n})`,
     "update",
   );
+  return true;
 }
 
 /** Forgets cached answers for what was just installed and checks again. */

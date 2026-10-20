@@ -41,7 +41,7 @@ export function UpdatesPane() {
   const r = useStore((state) => state.r);
   const assistant = useStore((state) => state.assistant.status);
   const { latest, packages } = updates;
-  const looked = settings.lastUpdateCheck ? `Last looked ${savedWhen(settings.lastUpdateCheck).replace(/^(Today|Yesterday)/, (day) => day.toLowerCase())}.` : "Not looked yet.";
+  const looked = settings.lastUpdateCheck ? `Last checked ${savedWhen(settings.lastUpdateCheck).replace(/^(Today|Yesterday)/, (day) => day.toLowerCase())}.` : "Not checked yet.";
   const appNewer = latest ? isNewer(latest.app, version) : false;
   const rNewer = latest ? isNewer(latest.r, r.version) : false;
   const ollamaNewer = latest && assistant?.connected === "system" ? isNewer(latest.ollama, assistant.version) : false;
@@ -50,10 +50,10 @@ export function UpdatesPane() {
   return (
     <>
       <fieldset>
-        <legend>Looking for updates</legend>
+        <legend>Checking for updates</legend>
         <div className="choices row">
           <Radio name="updateChecks" value="auto" current={settings.updateChecks} onChange={(updateChecks) => updateSettings({ updateChecks })}>
-            Look once a day
+            Check once a day
           </Radio>
           <Radio name="updateChecks" value="manual" current={settings.updateChecks} onChange={(updateChecks) => updateSettings({ updateChecks })}>
             Only when I ask
@@ -61,13 +61,13 @@ export function UpdatesPane() {
         </div>
         <div className="update-check">
           <span className="hint" role="status">
-            {updates.checking ? "Looking for updates." : looked}
+            {updates.checking ? "Checking for updates." : looked}
           </span>
           <button type="button" className="button" disabled={updates.checking} onClick={() => checkForUpdates()}>
-            {updates.checking ? "Looking" : "Look now"}
+            {updates.checking ? "Checking" : "Check now"}
           </button>
         </div>
-        <p className="hint">Nothing is installed until you press its button. Looking asks GitHub, CRAN, and Ollama for their newest versions, and sends nothing else.</p>
+        <p className="hint">Nothing is installed until you press its button. Checking asks GitHub, CRAN, and Ollama for their newest versions, and sends nothing else.</p>
       </fieldset>
       <fieldset>
         <legend>What can be updated</legend>
@@ -122,7 +122,7 @@ export function UpdatesPane() {
               </ul>
             </li>
           )}
-          <Row name="Ollama" now={!assistant?.connected ? "Not set up" : assistant.connected === "private" ? `Version ${assistant.version}, the app's own copy` : `Version ${assistant.version}`} newest={ollamaNewer ? latest!.ollama : undefined}>
+          <Row name="Ollama" now={!assistant?.connected ? "Not set up. It runs the optional assistant." : assistant.connected === "private" ? `Version ${assistant.version}, the app's own copy` : `Version ${assistant.version}`} newest={ollamaNewer ? latest!.ollama : undefined}>
             {ollamaNewer ? (
               <button type="button" className="button" onClick={() => openDownload("ollama")}>
                 Get Ollama {latest!.ollama}

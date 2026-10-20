@@ -137,6 +137,14 @@ test("a line is tidied as it is finished, and the setting turns it off", async (
   // Undo puts the line back as it was typed.
   await page.keyboard.press("Control+z");
   await expect(content).toContainText("x<-c(1,2,3)");
+  // Inside a string that runs over lines, nothing is touched.
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type('s <- "a,b');
+  await page.keyboard.press("Enter");
+  await page.keyboard.type('c,d"');
+  await page.keyboard.press("Enter");
+  await expect(content).toContainText('c,d"');
   const dialog = await openSettings(page, "Editor");
   await dialog.getByRole("checkbox", { name: /Tidy each line as you finish it/ }).uncheck();
   await page.keyboard.press("Escape");
@@ -156,10 +164,10 @@ test("script italics set comments apart, and Reset puts a pane back after asking
   await dialog.getByRole("radio", { name: "Fira Code" }).check();
   // Declining the question changes nothing.
   page.once("dialog", (question) => question.dismiss());
-  await dialog.getByRole("button", { name: "Reset Code text" }).click();
+  await dialog.getByRole("button", { name: "Reset code text" }).click();
   await expect(dialog.getByRole("radio", { name: "Fira Code" })).toBeChecked();
   page.once("dialog", (question) => question.accept());
-  await dialog.getByRole("button", { name: "Reset Code text" }).click();
+  await dialog.getByRole("button", { name: "Reset code text" }).click();
   await expect(dialog.getByRole("radio", { name: "DM Mono" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: /Write comments in a script italic/ })).not.toBeChecked();
 });

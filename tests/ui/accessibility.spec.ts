@@ -48,7 +48,7 @@ for (const appearance of ["Light", "Dark", "Paper"]) {
     await sections.getByRole("button", { name: "Layout", exact: true }).click();
     await audit(page);
     await sections.getByRole("button", { name: "Updates", exact: true }).click();
-    await page.getByRole("button", { name: "Look now" }).click();
+    await page.getByRole("button", { name: "Check now" }).click();
     await expect(page.locator(".update-list")).toContainText("2 with newer versions");
     await audit(page);
     await page.keyboard.press("Escape");

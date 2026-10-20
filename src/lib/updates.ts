@@ -7,7 +7,7 @@
 // version is newest and opens the download. Packages and models update in
 // place, through R and Ollama.
 //
-// Looking for updates happens once a day at most, on its own when the
+// Checking for updates happens once a day at most, on its own when the
 // setting is on, and always when asked. Nothing is installed without a
 // press of a button.
 
@@ -59,7 +59,9 @@ export async function checkForUpdates(quiet = false) {
     sessionOf(session).r.status === "ready" ? api.outdated(session).catch(() => null) : Promise.resolve(null),
   ]);
   patch({ checking: false, latest, packages });
-  updateSettings({ lastUpdateCheck: Date.now() });
+  // The day counts as checked only when packages were looked at too, so a
+  // check made while R was still starting is tried again within the hour.
+  if (packages) updateSettings({ lastUpdateCheck: Date.now() });
   const found = availableUpdates();
   const unreachable = !latest?.app && !latest?.r && !packages?.reached;
   if (quiet && !found.length) return;
@@ -70,7 +72,9 @@ export async function checkForUpdates(quiet = false) {
   else announce(`Updates are ready for ${list}.`);
 }
 
-/** Looks for updates on its own, once a day at most, when that is on. */
+/** Looks for updates on its own, once a day at most, when that is on. It
+ * is called a little after opening and then every hour, so an app left
+ * open for days still looks. */
 export function checkForUpdatesNow() {
   const { updateChecks, lastUpdateCheck } = getState().settings;
   if (updateChecks === "auto" && Date.now() - lastUpdateCheck > DAY) void checkForUpdates(true);
@@ -99,7 +103,10 @@ export async function updateApp() {
     if (!installed) notify("This app is already the newest version.");
   } catch (error) {
     patch({ download: null });
-    notify(String(error).replace(/^Error: /, ""), "error");
+    // The release page always has the new version, even when the in-app
+    // update cannot be reached.
+    const page = latest?.appPage ?? "https://github.com/drabhikroy/goodR/releases/latest";
+    notify(String(error).replace(/^Error: /, ""), "error", { label: "Open the release page", run: () => void api.openUrl(page) });
   } finally {
     stop();
   }
@@ -118,10 +125,11 @@ export function openDownload(kind: "r" | "ollama") {
     .catch(() => notify(`The browser did not open. The address is ${url}`, "error"));
 }
 
-/** Updates every package with a newer version, then looks again. */
+/** Updates every package with a newer version. The list is cleared, since
+ * it no longer holds once the update runs; the next look fills it again. */
 export async function updatePackages() {
   openDialog(null);
-  await updateAllPackages();
+  if (await updateAllPackages()) patch({ packages: null });
 }
 
 /** Fetches every installed model again. Ollama downloads only the parts
@@ -130,7 +138,9 @@ export async function updateModels() {
   const installed = getState().assistant.status?.installed ?? [];
   if (!installed.length) return;
   patch({ updatingModels: true });
-  for (const model of installed) await downloadModel(model.id);
+  const failed: string[] = [];
+  for (const model of installed) if (!(await downloadModel(model.id))) failed.push(model.id);
   patch({ updatingModels: false });
-  notify(installed.length === 1 ? "The model is up to date." : "Every model is up to date.");
+  if (failed.length) notify(`Could not update ${failed.join(", ")}. Check that Ollama is running, then try again.`, "error");
+  else notify(installed.length === 1 ? "The model is up to date." : "Every model is up to date.");
 }

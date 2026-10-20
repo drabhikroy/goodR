@@ -18,7 +18,7 @@ pub struct FreshState {
 }
 
 /// Runs `code` in a new R and says whether it ran to the end. `file` is
-/// the script it came from, which must be one the person opened, and sets
+/// the script it came from, which must be one the user opened, and sets
 /// the folder: its project's, or its own. Untitled code runs in a
 /// temporary folder. One check runs at a time.
 #[tauri::command]

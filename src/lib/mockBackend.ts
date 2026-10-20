@@ -507,7 +507,7 @@ export function createMockBackend(): Backend {
     return true;
   }
 
-  // Files the person chose in this session, as the Rust side tracks them.
+  // Files the user chose in this session, as the Rust side tracks them.
   const granted = new Set<string>();
   const grant = (path: string) => {
     granted.add(path);
@@ -521,7 +521,7 @@ export function createMockBackend(): Backend {
   // Every project the stand-in knows, by folder: the example project and
   // any made with New Project. Those open now are in `openProjects`. The
   // folder last chosen for a new one mirrors the Rust side's rule that a
-  // project can be created only where the person chose.
+  // project can be created only where the user chose.
   const knownProjects = new Map<string, () => ProjectInfo>([[ROOT, project]]);
   const openProjects = new Map<string, () => ProjectInfo>();
   let chosenFolder = "";
@@ -1224,7 +1224,7 @@ const renderListeners = new Set<(event: RenderEvent) => void>();
  * knitr would report it, and a chunk with Sys.sleep runs slowly enough to
  * be stopped.
  */
-// The stand-in LaTeX: one the person installed, when a test says so, and
+// The stand-in LaTeX: one the user installed, when a test says so, and
 // the app's own once installed.
 const tex = { builtin: false, busy: false, cancel: false };
 const latexListeners = new Set<(text: string) => void>();

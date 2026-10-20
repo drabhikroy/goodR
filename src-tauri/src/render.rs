@@ -1,5 +1,5 @@
 //! Commands for rendering reports. The work itself lives in the `render`
-//! crate. This file checks that the file is one the person opened, finds
+//! crate. This file checks that the file is one the user opened, finds
 //! the R they chose, and turns progress into "render-event" events for the
 //! interface.
 //!
@@ -58,7 +58,7 @@ fn failed(failure: Failure) -> RenderResult {
     RenderResult { status, outputs: Vec::new(), failure: Some(failure) }
 }
 
-/// Renders a report the person opened, with the R chosen in the app, and
+/// Renders a report the user opened, with the R chosen in the app, and
 /// returns once it has finished, failed, or been stopped.
 #[tauri::command]
 pub async fn render_start(app: AppHandle, state: State<'_, AppState>, renders: State<'_, RenderState>, id: String, file: String, target: Target) -> CommandResult<RenderResult> {

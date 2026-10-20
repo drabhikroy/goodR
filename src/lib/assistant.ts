@@ -1,9 +1,9 @@
 // The assistant's actions: setting it up, asking it things, and putting its
-// code into the script. It is optional and stays off until the person sets
+// code into the script. It is optional and stays off until the user sets
 // it up, and everything it does runs on this computer through Ollama.
 //
 // Answers are suggestions. Code from the model is never run by the app.
-// It goes into the script only when the person presses Insert or Replace,
+// It goes into the script only when the user presses Insert or Replace,
 // and R's own parser checks first whether it can read the code, so a
 // broken suggestion is labeled before anyone relies on it.
 
@@ -82,7 +82,7 @@ export function cancelAssistantSetup() {
   api.assistantCancelSetup().catch(() => {});
 }
 
-/** Reads this computer's specs. Called only after the person agrees. */
+/** Reads this computer's specs. Called only after the user agrees. */
 export function readMachineSpecs(): Promise<MachineSpecs> {
   return api.assistantSpecs();
 }
@@ -314,7 +314,7 @@ export async function checkCode(code: string): Promise<"complete" | "incomplete"
 
 /** Puts an answer's code in the console's typing box, to read and run
  * there. It suits one off steps, such as installing a package, that do not
- * belong in the script. Nothing runs until the person presses Return. */
+ * belong in the script. Nothing runs until the user presses Return. */
 export function codeToConsole(code: string) {
   historyToConsole(code);
 }

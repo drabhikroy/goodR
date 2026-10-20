@@ -176,7 +176,7 @@ function ConsoleInput({ prompt, password }: { prompt?: string; password: boolean
   }, [asking, prompt]);
 
   // Code the app prepares, such as the line that loads a data file, lands
-  // here for the person to read, change, and run.
+  // here for the user to read, change, and run.
   useEffect(() => {
     const target = view.current;
     if (!draft || !target) return;

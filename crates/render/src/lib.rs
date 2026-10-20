@@ -1,5 +1,5 @@
 //! Rendering reports: Quarto documents (.qmd) and R Markdown documents
-//! (.Rmd) turned into HTML, Word, or PDF with the person's own R. Shiny
+//! (.Rmd) turned into HTML, Word, or PDF with the user's own R. Shiny
 //! apps run here too, since an app is followed and stopped the same way.
 //!
 //! The pieces follow one render from start to finish:
@@ -7,7 +7,7 @@
 //! - `find` locates Quarto and the R chosen in the app, without asking the
 //!   person to set any paths.
 //! - `plan` decides which program runs, with which arguments, in which
-//!   folder, for the format the person asked for.
+//!   folder, for the format the user asked for.
 //! - `run` starts that program in a process group of its own, streams its
 //!   lines as they arrive, and can stop it along with every R process it
 //!   started.
@@ -24,7 +24,7 @@
 //!
 //! Rendering runs in a separate R from the console's, as RStudio does when
 //! it knits. A report then shows exactly what its own code makes from a
-//! clean start, and nothing in the person's workspace is changed by it.
+//! clean start, and nothing in the user's workspace is changed by it.
 
 pub mod find;
 pub mod fresh;

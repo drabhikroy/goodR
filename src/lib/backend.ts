@@ -133,7 +133,7 @@ export interface Backend {
   // The optional assistant, in src-tauri/src/assistant.rs.
   assistantStatus(): Promise<AssistantStatus>;
   assistantConnect(route: "system" | "private"): Promise<string>;
-  /** Reads this computer's memory and disk. Called only after the person
+  /** Reads this computer's memory and disk. Called only after the user
    * agrees to the check. */
   assistantSpecs(): Promise<MachineSpecs>;
   assistantCatalog(specs: MachineSpecs | null): Promise<ModelCatalog>;
@@ -147,7 +147,7 @@ export interface Backend {
   onAssistantSetup(listener: (event: SetupEvent) => void): Promise<() => void>;
   onAssistantAnswer(listener: (event: AnswerEvent) => void): Promise<() => void>;
   // Reports, in src-tauri/src/render.rs.
-  /** Renders a Quarto or R Markdown file the person opened, in a separate
+  /** Renders a Quarto or R Markdown file the user opened, in a separate
    * R, and resolves when it finishes, fails, or is stopped. */
   renderStart(id: string, file: string, target: RenderTarget): Promise<RenderResult>;
   renderStop(): Promise<void>;
@@ -163,12 +163,12 @@ export interface Backend {
   /** Installs TinyTeX into the app's own folder, and resolves when done. */
   latexInstall(): Promise<void>;
   latexCancel(): Promise<void>;
-  /** Removes the app's own TinyTeX, never a LaTeX the person installed. */
+  /** Removes the app's own TinyTeX, never a LaTeX the user installed. */
   latexRemove(): Promise<void>;
   /** Each line the install prints. */
   onLatex(listener: (text: string) => void): Promise<() => void>;
   // Shiny apps, in src-tauri/src/shiny.rs.
-  /** Runs a Shiny app the person opened, in a separate R, and resolves as
+  /** Runs a Shiny app the user opened, in a separate R, and resolves as
    * soon as it starts. What follows arrives through onApp. */
   appStart(id: string, file: string): Promise<void>;
   appStop(): Promise<void>;
@@ -177,7 +177,7 @@ export interface Backend {
   onApp(listener: (event: AppEvent) => void): Promise<() => void>;
   /** The files exporting an app would put in its web page. */
   appBundleFiles(file: string): Promise<BundleList>;
-  /** Exports an app as a web page into a new folder where the person
+  /** Exports an app as a web page into a new folder where the user
    * chooses in the system dialog. Null when the dialog is canceled. */
   appExport(id: string, file: string): Promise<ExportResult | null>;
   appExportStop(): Promise<void>;

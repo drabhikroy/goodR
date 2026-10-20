@@ -30,7 +30,7 @@ test("first run asks which R to use when there are two, then remembers it", asyn
 test("scripts open one at a time from the Open dialog, and R starts beside the first", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Use this R" }).click();
-  // Stands in for the person choosing two files in the system dialog.
+  // Stands in for the user choosing two files in the system dialog.
   await page.evaluate(() => (window.goodforPick = ["/Users/demo/Documents/penguins/cleaning.R", "/Users/demo/Documents/penguins/analysis.R"]));
   await page.getByRole("button", { name: "Open script" }).click();
   await expect(page.getByRole("tab", { name: /cleaning\.R/ })).toBeVisible();
@@ -257,7 +257,7 @@ test("the command palette finds and runs commands from the keyboard", async ({ p
   await page.keyboard.press("Control+k");
   const search = page.getByRole("combobox");
   await expect(search).toBeFocused();
-  await search.fill("clear the canvas");
+  await search.fill("clear all results");
   await search.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The palette runs its command just after closing, so this waits for it.
@@ -789,7 +789,9 @@ test("Help opens over the workspace without closing anything, one topic at a tim
   await expect(page.getByRole("heading", { name: "Shiny apps" })).toBeVisible();
   await search.fill("zzzz");
   await expect(topics).toContainText("Nothing matches that");
-  // Back, or Escape, returns to the workspace as it was.
+  // Escape first clears the search, then returns to the workspace as it was.
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tab", { name: /analysis\.R/ })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Shift+Control+/");
@@ -908,7 +910,7 @@ test("a long run's outputs can be filtered, and are grouped by section", async (
   await openExample(page);
   await newFileWith(page, "# Numbers ----\n1 + 1\n2 + 2\n3 + 3\n# Pictures ----\nplot(1:3)\nplot(1:4)\nstop('no')\n4 + 4\n");
   await page.keyboard.press("Shift+Control+Enter");
-  const filters = page.getByRole("radiogroup", { name: "Show in the timeline" });
+  const filters = page.getByRole("radiogroup", { name: "Show in earlier results" });
   await expect(filters).toBeVisible();
   await expect(filters.getByRole("radio", { name: /Plots 2/ })).toBeVisible();
   await filters.getByRole("radio", { name: /Plots/ }).click();

@@ -33,7 +33,7 @@ impl LatexState {
 }
 
 /// Where the app's own TinyTeX lives, beside the assistant's files, in a
-/// folder the person never has to visit.
+/// folder the user never has to visit.
 pub fn builtin_root() -> PathBuf {
     dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("app.goodfor.ide").join("TinyTeX")
 }
@@ -128,7 +128,7 @@ pub fn latex_cancel(latex_state: State<'_, LatexState>) {
     }
 }
 
-/// Removes the app's own TinyTeX. A LaTeX the person installed is never
+/// Removes the app's own TinyTeX. A LaTeX the user installed is never
 /// touched.
 #[tauri::command]
 pub fn latex_remove(latex_state: State<'_, LatexState>) -> CommandResult<()> {

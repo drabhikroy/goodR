@@ -1,13 +1,8 @@
-// One run's result. Under each line it is a recessed well that sits right
-// below the statement's code, joined to it by a shared rule down the left
-// edge, so input and output read as one unit (Palmer 1992, common region)
-// while the change of surface keeps them apart. Rows of controls around a
-// one line answer add visual complexity, which lowers both first
-// impressions and measured usability (Tuch et al. 2009; Reinecke et al.
-// 2013), so the controls appear on pointer hover or keyboard focus, and the status line appears only when there is
-// something to say: running, stopped, failed, or slow. In the results
-// canvas, the card carries a short copy of its code and a link back to
-// the line, and a plot shows at the canvas's full width.
+// One run's result. Under a line, it sits in a well below the code with a
+// rule down the left joining the two. Its buttons show on hover or focus,
+// and the status line only when there is something to say (running,
+// stopped, failed, slow). On the canvas it also carries a copy of its code
+// and a link back to the line.
 
 import { useLayoutEffect, useState } from "react";
 import type { RunProfile } from "../lib/types";

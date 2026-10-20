@@ -13,7 +13,7 @@ export const TARGETS: Record<GuideTarget, { label: string; selector: string }> =
   run: { label: "Run", selector: ".run-split, .run-button" },
   results: { label: "Results menu", selector: "[data-guide='results']" },
   stage: { label: "The stage", selector: ".stage" },
-  timeline: { label: "The timeline", selector: ".timeline" },
+  timeline: { label: "Earlier results", selector: ".timeline" },
   prompt: { label: "The R prompt", selector: ".composer" },
   objects: { label: "Objects in R", selector: "#object-cards" },
   sheets: { label: "Help, Packages, History, Assistant", selector: ".canvas-tools" },

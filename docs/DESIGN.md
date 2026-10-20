@@ -1,32 +1,9 @@
 # Design rationale
 
-This page records why the interface looks and behaves the way it does, and
-which evidence each decision rests on. It covers the eighth design. The
-second replaced folder access with individual scripts and cleared the
-workspace of clutter; the third brought projects back without folder
-access, added the data viewer and plot export, and had R ready the moment
-the app opens. The fourth rebuilt each result as a card with a title bar,
-arranged the window the way RStudio does, added code completion, R help,
-packages, history, and data import, and stopped a reload of the window from
-restarting R. The fifth takes the chrome back off the results, quiets the
-rest of the window, rewrites errors so they say where the code went wrong,
-and adds an optional assistant that runs a language model on the person's
-own computer. The sixth makes the text larger and adds settings for code
-type and the editor, makes the result cards optional, lets a copy take in
-as many results as are selected, sets the four areas as panels on a
-workbench rather than a grid of boxes, renders Quarto and R Markdown
-reports with a preview beside the code, and runs Shiny apps beside the
-code in the same way. The seventh stops copying RStudio's layout where
-the layout was the problem: each project gets its own R, the right
-column becomes a side panel of named tabs whose first view keeps the
-objects and the plots on show together, the
-document gets its own bar of actions, and Run becomes a split button
-that knows chunks and sections. The eighth stops arranging the window as
-RStudio does at all. Its four panes become two surfaces, the script and a
-canvas beside it where everything R makes lands, with the R prompt at the
-canvas's foot and everything else as sheets that slide over it. It adds
-a help page written around people's questions, a short tour, and a
-project of examples to try things in.
+This page records why the interface looks and behaves the way it does.
+It has been rewritten several times as the layout moved away from
+RStudio's four panes to the current two surfaces: the script, and a
+canvas beside it where everything R makes lands.
 
 ## What changed and why
 
@@ -886,9 +863,9 @@ Every color pairing passes WCAG 2.2 AA in all three appearances and all five
 color vision palettes, checked by `npm run audit:contrast`. Every pointer
 target is at least 44 pixels tall, above the 24 pixels WCAG 2.2 AA asks for.
 
-### Fourteen ideas as one design
+### Smaller additions
 
-A list of fourteen improvements was taken on together: warnings in plain
+These were added at the same time: warnings in plain
 words, undo for a run, safety for unsaved work, why a run is slow, help
 with failed package installs, a map of a Shiny app, a live report
 preview, editing data and plots without code, a focus mode, a Paper
@@ -978,9 +955,9 @@ base R plots, since a ggplot2 color is often mapped from the data and a
 single color would change what the plot shows. Undo restores objects but
 not files or a database, and it says so rather than pretend.
 
-### Thirteen more, placed where people already look
+### Editing, results, and reports
 
-A second list followed the first: finding text in every file, renaming,
+Added later, each placed where people already look: finding text in every file, renaming,
 tidying code, explaining a line without the assistant, gentle hints about
 common pitfalls, results that last between sessions, turning a session
 into a report, checking a script runs from scratch, plots styled like the

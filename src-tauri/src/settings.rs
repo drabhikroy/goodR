@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
-    /// The R_HOME the person chose. Empty until they choose one.
+    /// The R_HOME the user chose. Empty until they choose one.
     pub r_home: String,
     /// Files opened before, newest first. Only the app's own code adds to
     /// this list, never the interface, because a file listed here can be
@@ -25,7 +25,7 @@ pub struct Settings {
     pub recent_projects: Vec<RecentFile>,
     /// The project open at the last quit, reopened at launch.
     pub session_project: String,
-    /// Height of the console in pixels, as the person last left it.
+    /// Height of the console in pixels, as the user last left it.
     pub console_height: u32,
     /// Height of the console's typing box in pixels.
     pub console_input_height: u32,
@@ -51,7 +51,7 @@ pub struct Settings {
     pub layer: String,
     /// "canvas" or "inline".
     pub output_layout: String,
-    /// Set once the person chooses where results go. Until then results go
+    /// Set once the user chooses where results go. Until then results go
     /// to the canvas, whatever an earlier version saved.
     pub layout_chosen: bool,
     /// Set once the tour has been seen, so it opens by itself only once.
@@ -82,7 +82,7 @@ pub struct Settings {
     pub assistant_route: String,
     /// The model the assistant answers with.
     pub assistant_model: String,
-    /// What the Run button does for a file the person chose a default
+    /// What the Run button does for a file the user chose a default
     /// for, by path: "line", "chunk", or "file". Files not listed run a
     /// line in a script and a chunk in a document.
     pub run_defaults: BTreeMap<String, String>,

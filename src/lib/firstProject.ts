@@ -1,12 +1,8 @@
 // The guided first project: five steps that take someone new to R from a
 // data file to a written report, the shape of most analyses.
 //
-// The steps are not a lesson to click through. Each one is ticked off by
-// doing it, however it was done: reading data with the import dialog, a
-// line typed at the prompt, or code pasted from a course all count. So the
-// card never asks anyone to prove anything, and it never gets in the way
-// of doing things differently. Each step also has one button that shows a
-// way to do it, using the parts of the app that already do that job.
+// A step is ticked off when it has been done, however it was done. Each
+// also has a button that shows one way to do it.
 //
 // Which steps are done is read from the state here, apart from the card,
 // so it can be tested alone.

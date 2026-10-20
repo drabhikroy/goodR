@@ -3,7 +3,7 @@
 // The app keeps a copy each time a script is saved. The dialog compares
 // any of those with the file as it is now, and can put back one changed
 // part or the whole version. Either is a single edit in the script, so
-// Undo takes it back, and nothing is saved until the person saves.
+// Undo takes it back, and nothing is saved until the user saves.
 
 import * as editor from "./editor";
 import { baseName, goToLine, loadFileVersions, notify, openDialog } from "./app";
@@ -43,14 +43,12 @@ export function savedWhen(time: number, now = Date.now()) {
 /** Puts one changed part back as it was in the earlier version. */
 export function putBack(path: string, piece: Piece) {
   if (piece.kind === "same") return;
-  const lines = editor.getText(path).split("\n");
-  const count = lines.length;
-  lines.splice(piece.newFrom, piece.after.length, ...piece.before);
-  editor.replaceLines(path, 0, count - 1, lines.join("\n"));
+  editor.spliceLines(path, piece.newFrom, piece.after.length, piece.before);
   goToLine(piece.newFrom);
 }
 
-/** Replaces the whole script with an earlier version, as one edit. */
+/** Replaces the whole script with an earlier version, as one edit. Results
+ * under the old lines go with them, since those lines are gone. */
 export function restoreVersion(path: string, text: string) {
   const count = editor.getText(path).split("\n").length;
   editor.replaceLines(path, 0, count - 1, text);

@@ -3,7 +3,7 @@
 //! Apps opened from the Dock or Finder on a Mac do not see the PATH a
 //! terminal sets up, so Quarto is looked for in the places its installer
 //! and the IDEs that bundle it put it, as well as on the PATH. R is never
-//! searched for here: the app already knows which R the person chose, and a
+//! searched for here: the app already knows which R the user chose, and a
 //! report renders with that same R.
 
 use std::path::{Path, PathBuf};

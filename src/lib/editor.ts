@@ -36,6 +36,7 @@ import { tags } from "@lezer/highlight";
 import { rCompletion } from "./completion";
 import { chunksOf, isDocument } from "./chunks";
 import { formatLine } from "./formatLine";
+import { tokenize } from "./shinyCheck";
 import { maskText } from "./errors";
 
 // The R mode tags a function call as a plain variable. Looking ahead for an
@@ -708,7 +709,7 @@ const tidyOnReturn = Prec.high(
         if (!prefs.formatOnType || !view.state.selection.main.empty) return false;
         const head = view.state.selection.main.head;
         const line = view.state.doc.lineAt(head);
-        if (head !== line.to || !isRLine(view, line.number - 1)) return false;
+        if (head !== line.to || !isRLine(view, line.number - 1) || startsInString(view.state.doc.sliceString(0, line.from))) return false;
         const tidy = formatLine(line.text);
         if (tidy === line.text) return false;
         // The tidied line and the new line go in as one change, so one
@@ -724,6 +725,16 @@ const tidyOnReturn = Prec.high(
     },
   ]),
 );
+
+/** Whether text ends inside a string, as when a string runs over several
+ * lines; the next line is then part of the string and is left as typed.
+ * The tokenizer reads an unclosed string to the end of the text. */
+function startsInString(before: string) {
+  const last = tokenize(before).pop();
+  if (!last || last.kind !== "string") return false;
+  if (/^[rR]["']/.test(last.text)) return !/[)\]}]-*["']$/.test(last.text);
+  return last.text.length < 2 || last.text[last.text.length - 1] !== last.text[0];
+}
 
 /** Whether a line, counted from zero, holds R: any line of a script, or a
  * line inside an R chunk of a document. */
@@ -1075,6 +1086,30 @@ export function replaceSpans(path: string, spans: { line: number; from: number; 
   if (changes.length) apply(path, { changes, userEvent: "input.fix" });
 }
 
+/** Replaces `count` lines from `from`, counted from zero, with `lines`,
+ * touching nothing else, so results under other lines stay where they
+ * are. A count of zero inserts before `from`; no lines deletes. */
+export function spliceLines(path: string, from: number, count: number, lines: string[]) {
+  const state = stateOf(path);
+  if (!state) return;
+  const total = state.doc.lines;
+  const text = lines.join("\n");
+  if (count === 0) {
+    // Inserting: before a line, or after the last one.
+    if (from < total) apply(path, { changes: { from: state.doc.line(from + 1).from, insert: `${text}\n` }, userEvent: "input.paste" });
+    else apply(path, { changes: { from: state.doc.length, insert: `\n${text}` }, userEvent: "input.paste" });
+    return;
+  }
+  let start = state.doc.line(Math.min(total, from + 1)).from;
+  let end = state.doc.line(Math.min(total, from + count)).to;
+  if (!lines.length) {
+    // Deleting whole lines takes one line break with them.
+    if (end < state.doc.length) end += 1;
+    else if (start > 0) start -= 1;
+  }
+  apply(path, { changes: { from: start, to: end, insert: text }, userEvent: "input.paste" });
+}
+
 /** Replaces whole lines with new text, as one step that Undo reverses. */
 export function replaceLines(path: string, fromLine: number, toLine: number, text: string) {
   const state = stateOf(path);
@@ -1160,7 +1195,7 @@ export function openFind() {
 }
 
 /** Types text at the cursor of the script on show, replacing any
- * selection, as if the person had typed it. Returns false with no script. */
+ * selection, as if the user had typed it. Returns false with no script. */
 export function insertAtCursor(text: string, select?: [number, number]) {
   if (!view) return false;
   const range = view.state.selection.main;
@@ -1178,7 +1213,7 @@ export function registerConsoleView(next: EditorView | null) {
   consoleView = next;
 }
 
-/** The editor the person is typing in: the console's when it has focus,
+/** The editor the user is typing in: the console's when it has focus,
  * otherwise the script's. */
 function focusedView() {
   return consoleView?.hasFocus ? consoleView : view;

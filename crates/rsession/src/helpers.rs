@@ -1,7 +1,7 @@
 //! Small R functions the app calls behind the scenes.
 //!
 //! They live in an attached environment named "tools:goodfor", the same way
-//! RStudio attaches "tools:rstudio", so they never appear among the person's
+//! RStudio attaches "tools:rstudio", so they never appear among the user's
 //! objects and never mask a name they define. They depend only on base R,
 //! because the app must work before any package is installed. Each prints a
 //! single line of JSON for the Rust side to read.
@@ -115,7 +115,7 @@ local({
   # base graphics through a hook run before each new plot, and for ggplot2
   # through its default theme, set now or when ggplot2 loads. The hooks
   # carry a mark, so turning the style off removes only the app's own and
-  # leaves any the person added.
+  # leaves any the user added.
   gf$.gf_plot_style <- function(on, bg, fg, muted, grid) {
     ours <- function(h) isTRUE(attr(h, "goodr"))
     setHook("before.plot.new", Filter(Negate(ours), getHook("before.plot.new")), "replace")
@@ -534,14 +534,16 @@ local({
     for (name in names) {
       if (!exists(name, envir = env, inherits = FALSE)) next
       obj <- get(name, envir = env)
-      if (is.function(obj) || is.environment(obj)) next
-      sample <- if (is.data.frame(obj)) utils::head(obj, 5) else if (is.atomic(obj) && length(obj) > 20) obj[seq_len(20)] else obj
+      # Only data is sampled. A model or a list can be large and slow to
+      # write out, and is better described in words in the question.
+      if (!is.atomic(obj) && !is.data.frame(obj)) next
+      sample <- if (is.data.frame(obj) || is.matrix(obj)) utils::head(obj, 5) else if (length(obj) > 20) obj[seq_len(20)] else obj
       text <- tryCatch(paste(deparse(sample, width.cutoff = 70L, control = c("keepNA", "keepInteger", "niceNames", "showAttributes")), collapse = "\n"), error = function(e) "")
       if (nzchar(text) && nchar(text) <= 4000) data[[name]] <- text
     }
     base <- c("stats", "graphics", "grDevices", "utils", "datasets", "methods", "base")
     attached <- setdiff(sub("^package:", "", grep("^package:", search(), value = TRUE)), base)
-    packages <- vapply(attached, function(p) paste(p, as.character(utils::packageVersion(p))), "")
+    packages <- vapply(attached, function(p) tryCatch(paste(p, as.character(utils::packageVersion(p))), error = function(e) p), "")
     cat(paste0("{\"data\":", if (length(data)) .gf_to_json(data) else "{}",
                ",\"r\":", .gf_str(R.version.string),
                ",\"platform\":", .gf_str(utils::sessionInfo()$running),
@@ -558,7 +560,9 @@ local({
       cat("{\"reached\":false,\"packages\":[]}", "\n")
       return(invisible(NULL))
     }
-    old <- utils::old.packages(available = available)
+    old <- tryCatch(utils::old.packages(available = available), error = function(e) NULL)
+    # A package installed in two libraries is listed once.
+    if (!is.null(old)) old <- old[!duplicated(old[, "Package"]), , drop = FALSE]
     rows <- if (is.null(old)) character(0) else vapply(seq_len(nrow(old)), function(i) {
       paste0("{\"name\":", .gf_str(old[i, "Package"]), ",\"installed\":", .gf_str(old[i, "Installed"]), ",\"available\":", .gf_str(old[i, "ReposVer"]), "}")
     }, "")
@@ -873,7 +877,7 @@ local({
 invisible(NULL)
 "#;
 
-/// Quotes a string as an R literal, so names typed by the person cannot
+/// Quotes a string as an R literal, so names typed by the user cannot
 /// break out of the call we build around them. A NUL cannot appear in an R
 /// string at all, so it is dropped rather than left to fail the whole call.
 pub fn r_string(value: &str) -> String {

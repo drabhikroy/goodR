@@ -312,7 +312,7 @@ function onExportLine(event: ExportEvent) {
 
 /**
  * Opens the Share dialog for an app, listing the files its web page would
- * hold, so the person sees exactly what will be shared before anything is
+ * hold, so the user sees exactly what will be shared before anything is
  * made.
  */
 export async function openShare(file: string | null = getState().shinyApp?.file ?? getState().active) {

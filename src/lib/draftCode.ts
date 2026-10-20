@@ -1,12 +1,7 @@
-// Writing code with the assistant, right in the script.
-//
-// A comment says what the next lines should do, as people already write
-// before they write code. Write code for this comment sends that comment
-// to the assistant and shows the code it writes in a draft just under the
-// line, as it arrives. R's parser reads the draft before it can go in, and
-// nothing reaches the script until Insert is pressed, so the person stays
-// in charge of every line (Parasuraman and Manzey 2010). On a line that is
-// not a comment, the draft asks for the description instead.
+// Write code for this comment: sends the comment at the cursor to the
+// assistant and streams its answer into a draft under the line. R's parser
+// checks the draft, and nothing is inserted until Insert is pressed. On a
+// line that is not a comment, it asks what the code should do instead.
 
 import * as editor from "./editor";
 import { askForCode, checkCode, stopAnswer } from "./assistant";

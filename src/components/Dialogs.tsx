@@ -12,11 +12,12 @@ import { isSupportedR, OLDEST_R } from "../lib/rversion";
 import { getState, setState, useStore } from "../lib/store";
 import { FORMAT_NAMES, FORMAT_PACKAGE, firstLinesCode, formatOf, guessLayout, importCode, isValidName, objectName, pathForCode, previewCode, sheetsCode, type ImportOptions } from "../lib/importData";
 import type { Appearance, PdfEngine, CodeFont, DataPreview, LineSpacing, OutputLayout, PaletteName, PlotFormat, ProjectTemplate } from "../lib/types";
-import { CODE_FONTS } from "../theme/theme";
+import { CODE_FONTS, resolveMode } from "../theme/theme";
 import tokens from "../theme/tokens.json";
 import { AssistantSetupDialog } from "./AssistantSetup";
 import { LatexPanel } from "./LatexPanel";
 import { UpdatesPane } from "./UpdatesPane";
+import { trapTab } from "./focus";
 import { AskOnlineDialog, FileHistoryDialog, FixProblemsDialog, CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
 import { AppWindowIcon, ChartIcon, CheckIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, TriangleIcon, WarnIcon } from "./Icons";
 
@@ -42,17 +43,7 @@ export function Modal({ title, onClose, children, wide = false, labelledBy, clas
         event.preventDefault();
         closeRef.current();
       }
-      if (event.key !== "Tab" || !box.current) return;
-      const focusable = [...box.current.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex='0']")].filter((element) => !element.hasAttribute("disabled"));
-      if (!focusable.length) return;
-      const [head, tail] = [focusable[0], focusable[focusable.length - 1]];
-      if (event.shiftKey && document.activeElement === head) {
-        event.preventDefault();
-        tail.focus();
-      } else if (!event.shiftKey && document.activeElement === tail) {
-        event.preventDefault();
-        head.focus();
-      }
+      if (box.current) trapTab(box.current, event);
     }
     document.addEventListener("keydown", onKey);
     return () => {
@@ -142,13 +133,15 @@ const PANES: { id: Pane; label: string }[] = [
  * change applies at once, so there is nothing to save.
  */
 function SettingsDialog() {
-  // Opens on the pane something asked for, such as Check for Updates, and
-  // on Appearance otherwise.
-  const [pane, setPane] = useState<Pane>(() => {
-    const asked = getState().ui.settingsPane as Pane | null;
-    if (asked) setState((state) => ({ ui: { ...state.ui, settingsPane: null } }));
-    return asked && PANES.some((item) => item.id === asked) ? asked : "appearance";
-  });
+  const [pane, setPane] = useState<Pane>("appearance");
+  // Opens on the pane something asked for, such as Check for Updates, even
+  // when Settings is already open, and then forgets the request.
+  const asked = useStore((state) => state.ui.settingsPane) as Pane | null;
+  useEffect(() => {
+    if (!asked) return;
+    if (PANES.some((item) => item.id === asked)) setPane(asked);
+    setState((state) => ({ ui: { ...state.ui, settingsPane: null } }));
+  }, [asked]);
   return (
     <Modal title="Settings" onClose={close} wide>
       <div className="settings-layout">
@@ -179,7 +172,7 @@ function SettingsDialog() {
           Reset all settings
         </button>
         <button type="button" className="button" onClick={() => resetSettings(pane)}>
-          Reset {PANES.find((item) => item.id === pane)?.label}
+          Reset {PANES.find((item) => item.id === pane)?.label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}
         </button>
       </div>
     </Modal>
@@ -199,9 +192,11 @@ const PARTS: { key: Part; label: string; note: string }[] = [
 function PartTile({ part, className }: { part: (typeof PARTS)[number]; className: string }) {
   const on = useStore((state) => state.settings[part.key]);
   return (
-    <button type="button" role="switch" aria-checked={on} className={`layout-tile ${className} ${on ? "is-on" : ""}`} onClick={() => updateSettings({ [part.key]: !on })}>
+    <button type="button" role="switch" aria-checked={on} aria-describedby={`note-${part.key}`} className={`layout-tile ${className} ${on ? "is-on" : ""}`} onClick={() => updateSettings({ [part.key]: !on })}>
       <span className="layout-tile-name">{part.label}</span>
-      <span className="layout-tile-state">{on ? "Shown" : "Hidden"}</span>
+      <span className="layout-tile-state" aria-hidden="true">
+        {on ? "Shown" : "Hidden"}
+      </span>
     </button>
   );
 }
@@ -228,7 +223,7 @@ function LayoutPane() {
         </div>
         <ul className="layout-notes">
           {PARTS.map((part) => (
-            <li key={part.key}>
+            <li key={part.key} id={`note-${part.key}`}>
               <strong>{part.label}</strong>: {part.note}
             </li>
           ))}
@@ -310,7 +305,7 @@ x <- c(1, 2.5, 10) != 0L`;
 
 /**
  * The code typeface, its size, and its spacing, applied to the script, the
- * console, and every result. A sample shows each change before the person
+ * console, and every result. A sample shows each change before the user
  * goes back to their own code, so trying a setting costs nothing.
  */
 function CodePane() {
@@ -520,7 +515,9 @@ function ResultsPane() {
 
 function AccessibilityPane() {
   const settings = useStore((state) => state.settings);
-  const mode = useStore(() => (document.documentElement.dataset.mode === "dark" ? "dark" : "light"));
+  // Read from the appearance setting, so the swatches follow it as it changes.
+  const appearance = useStore((state) => state.settings.appearance);
+  const mode = resolveMode(appearance) === "dark" ? "dark" : "light";
   return (
     <>
       <fieldset>
@@ -716,10 +713,8 @@ const TEMPLATES: { value: ProjectTemplate; label: string; note: string; Icon: ty
 ];
 
 /**
- * A project is a folder with a project file, the same .Rproj file RStudio
- * uses. People start working before they read instructions (Carroll and
- * Rosson 1987), so each template gives them something that runs on the
- * first click.
+ * A project is a folder with an .Rproj file, the same one RStudio uses.
+ * Each template starts with code that runs on the first click.
  */
 function NewProjectDialog() {
   const git = useStore((state) => state.info?.git ?? false);
@@ -842,10 +837,8 @@ const DOCUMENT_FORMATS: { value: DocumentFormat; label: string; note: string }[]
 
 /**
  * A new document starts with a header and two example chunks, so it
- * renders on the first press and shows where prose and code go, rather
- * than opening as an empty page (Carroll and Rosson 1987). Only three
- * choices are asked, each with a default, since everything else can
- * change later in the header.
+ * renders straight away. Only three choices are asked here; the rest can
+ * be changed later in the header.
  */
 function NewDocumentDialog() {
   const [kind, setKind] = useState<DocumentKind>("quarto");
@@ -932,7 +925,7 @@ const CODE_FILE = /\.(R|r|js|css|html|md|qmd|Rmd|svg|png|jpg|jpeg|gif|ico|woff2?
  * shinylive, so whoever opens it needs nothing installed. Before anything
  * is made, the dialog lists every file the page will hold and points out
  * data among them, since anyone with the page's address can download
- * what is in it. Nothing is uploaded: the person puts the folder on a web
+ * what is in it. Nothing is uploaded: the user puts the folder on a web
  * host of their choosing.
  */
 function ShareAppDialog() {
@@ -1677,7 +1670,9 @@ function CommandPalette() {
     const found = [...searchCommands(visibleCommands(layer), text), ...searchSnippets(SNIPPETS, text)];
     const name = text.trim().replace(/^\?+/, "");
     const lookup = /^[A-Za-z.][\w.]*(::[A-Za-z.][\w.]*)?$/.test(name) ? [{ id: `help:${name}`, title: `Look up ${name} in R help`, section: "R help", keys: "" }] : [];
-    return [...found, ...lookup];
+    // Shown grouped by section, so the arrow keys follow the same order the
+    // eye does.
+    return groupBySection([...found, ...lookup]).flatMap((group) => group.items.map((item) => item.command));
   };
   const results = useMemo(() => resultsFor(query), [layer, query]);
   const list = useRef<HTMLUListElement>(null);
@@ -1703,11 +1698,11 @@ function CommandPalette() {
   }
 
   return (
-    <Modal title="Commands" onClose={() => togglePalette()} labelledBy="palette-title">
+    <Modal title="Search" onClose={() => togglePalette()} labelledBy="palette-title">
       <div className="palette">
         <label className="palette-search">
           <SearchIcon size={16} />
-          <span className="visually-hidden">Search commands</span>
+          <span className="visually-hidden">Search commands and R help</span>
           <input
             data-autofocus
             value={query}
@@ -1744,10 +1739,10 @@ function CommandPalette() {
               skimmed down either edge. */}
           {groupBySection(results).map(({ section, items }) => (
             <li key={section} role="presentation" className="palette-group">
-              <p className="palette-heading" id={`palette-group-${section}`}>
+              <p className="palette-heading" id={`palette-group-${section.replace(/\W+/g, "-")}`}>
                 {section}
               </p>
-              <ul role="group" aria-labelledby={`palette-group-${section}`}>
+              <ul role="group" aria-labelledby={`palette-group-${section.replace(/\W+/g, "-")}`}>
                 {items.map(({ command, index }) => (
                   <li
                     key={command.id}
@@ -1772,7 +1767,7 @@ function CommandPalette() {
           {results.length === 0 && <li className="muted palette-empty">No command matches. Try a shorter word.</li>}
         </ul>
         <p className="hint palette-foot">
-          {getState().settings.layer === "essentials" ? "Showing the Essentials commands. Switch to Everything in Settings for more." : "Showing every command."}
+          {getState().settings.layer === "essentials" ? "Showing the Essentials commands. Choose Everything in Settings, under Menus, for more." : "Showing every command."}
         </p>
       </div>
     </Modal>

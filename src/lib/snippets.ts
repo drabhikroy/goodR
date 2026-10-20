@@ -3,10 +3,6 @@
 // look for anything. Each uses base R, apart from reading Excel, so it
 // works on a fresh install. Blanks to fill in are written as ${name}, and
 // Tab moves from one to the next after the code goes in.
-//
-// People learning to program reuse working examples far more than they
-// write from nothing (Brandt et al. 2009), so these are short, ordinary,
-// and easy to change, rather than clever.
 
 export type Snippet = { id: string; title: string; words: string; code: string };
 

@@ -873,7 +873,7 @@ and that a copy across several results under each line holds them all.
 
 The standards gate rejects em and en dashes, contractions, a banned list of
 words, and British spellings in every source and document file, and holds
-logic files to a 15 percent comment floor. A line can opt out by carrying a
+logic files to a 10 percent comment floor. A line can opt out by carrying a
 comment that begins `standards:` and says why.
 
 ### Building distributable packages

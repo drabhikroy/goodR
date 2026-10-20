@@ -7,7 +7,7 @@
 //! PDF is the one format handled differently. Quarto can make a PDF with
 //! Typst, a typesetting program it carries inside itself, so no LaTeX
 //! installation is needed, and a LaTeX install is a large, slow first step
-//! that stops many newcomers. When the person has chosen LaTeX for PDFs,
+//! that stops many newcomers. When the user has chosen LaTeX for PDFs,
 //! or has a LaTeX and left the choice to the app, Render as PDF uses
 //! LaTeX: Quarto's own PDF for a Quarto document, and rmarkdown's
 //! pdf_document for R Markdown, which then needs no Quarto. Otherwise it
@@ -40,7 +40,7 @@ impl Kind {
     }
 }
 
-/// The format the person asked for. `AsWritten` follows the document's own
+/// The format the user asked for. `AsWritten` follows the document's own
 /// header, which is what the Render button does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -37,7 +37,7 @@ use tokio::sync::Mutex;
 struct AppState {
     settings_path: PathBuf,
     settings: StdMutex<settings::Settings>,
-    /// The files the person chose. Every read and write checks this first.
+    /// The files the user chose. Every read and write checks this first.
     allowed: StdMutex<files::Allowed>,
     /// Files handed to the app before the interface was ready to open them,
     /// from the command line or from Finder at launch.
@@ -167,7 +167,7 @@ fn update_menu(app: AppHandle, state: State<'_, AppState>, menu_state: menu::Men
     Ok(())
 }
 
-/// Grants access to files the person chose outside the interface, from a
+/// Grants access to files the user chose outside the interface, from a
 /// drop, Finder, or the command line, and records them as recent. Anything
 /// that is not an existing script is skipped.
 fn accept(state: &AppState, paths: impl IntoIterator<Item = PathBuf>) -> Vec<String> {
@@ -194,7 +194,7 @@ fn accept(state: &AppState, paths: impl IntoIterator<Item = PathBuf>) -> Vec<Str
 
 /// Shows the system Open dialog for scripts and returns the files chosen.
 /// The dialog runs here rather than in the interface so that the paths it
-/// returns are known to come from the person.
+/// returns are known to come from the user.
 #[tauri::command]
 async fn choose_files(app: AppHandle, state: State<'_, AppState>) -> CommandResult<Vec<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -211,7 +211,7 @@ async fn choose_files(app: AppHandle, state: State<'_, AppState>) -> CommandResu
 }
 
 /// Shows the system Save dialog and grants access to the file named there.
-/// Returns nothing when the person cancels.
+/// Returns nothing when the user cancels.
 #[tauri::command]
 async fn choose_save_path(app: AppHandle, state: State<'_, AppState>, suggested: String) -> CommandResult<Option<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -239,7 +239,7 @@ async fn choose_save_path(app: AppHandle, state: State<'_, AppState>, suggested:
 }
 
 /// Reopens a file from the recent list or from the last session. Both lists
-/// are written only by this file, so a path in them was chosen by the person
+/// are written only by this file, so a path in them was chosen by the user
 /// at some point. Files that have since been deleted or moved are dropped
 /// from the list, and the interface is told plainly.
 #[tauri::command]
@@ -262,7 +262,7 @@ fn reopen(state: State<'_, AppState>, path: String) -> CommandResult<String> {
     Ok(path)
 }
 
-/// Removes a file from the recent list, at the person's request.
+/// Removes a file from the recent list, at the user's request.
 #[tauri::command]
 fn forget_recent(state: State<'_, AppState>, path: String) {
     state.settings.lock().unwrap().recent_files.retain(|recent| recent.path != path);
@@ -375,7 +375,7 @@ struct SessionContext {
     project: Option<files::ProjectInfo>,
 }
 
-/// Works out which R a script the person opened runs in. A script inside a
+/// Works out which R a script the user opened runs in. A script inside a
 /// folder with a .Rproj file belongs to that project, wherever it was
 /// opened from, so it always meets that project's objects and never
 /// another's. Any other script gets an R of its own.
@@ -446,7 +446,7 @@ fn read_text(state: State<'_, AppState>, path: String) -> CommandResult<String> 
     files::read_text(&path).map_err(text_error)
 }
 
-/// Adds a BibTeX entry to references.bib beside a document the person
+/// Adds a BibTeX entry to references.bib beside a document the user
 /// opened, and returns the key to cite it by.
 #[tauri::command]
 fn bib_add(state: State<'_, AppState>, document: String, entry: String) -> CommandResult<String> {
@@ -469,7 +469,9 @@ async fn r_cite(state: State<'_, AppState>, session: String, kind: String, query
     parse_helper_json(&text).map_err(text_error)
 }
 
-#[tauri::command]
+// Saving also keeps a version, which reads and lists files, so it runs off
+// the interface's thread.
+#[tauri::command(async)]
 fn write_text(state: State<'_, AppState>, path: String, contents: String) -> CommandResult<()> {
     let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
     // A script keeps its earlier versions. A failure to keep one never
@@ -487,20 +489,20 @@ fn history_root(state: &AppState) -> PathBuf {
 }
 
 /// The saved versions of a file, newest first.
-#[tauri::command]
+#[tauri::command(async)]
 fn file_history(state: State<'_, AppState>, path: String) -> CommandResult<Vec<history::Version>> {
     let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
     Ok(history::list(&history_root(&state), &path))
 }
 
 /// The text of one saved version of a file.
-#[tauri::command]
+#[tauri::command(async)]
 fn file_version(state: State<'_, AppState>, path: String, id: String) -> CommandResult<String> {
     let path = state.allowed.lock().unwrap().check(Path::new(&path)).map_err(text_error)?;
     history::read(&history_root(&state), &path, &id).map_err(text_error)
 }
 
-/// Saves a plot image wherever the person chooses in the Save dialog. The
+/// Saves a plot image wherever the user chooses in the Save dialog. The
 /// data arrives as base64 text because that is how R hands plots over.
 #[tauri::command]
 async fn save_plot(app: AppHandle, data: String, suggested: String) -> CommandResult<Option<String>> {
@@ -519,7 +521,7 @@ async fn save_plot(app: AppHandle, data: String, suggested: String) -> CommandRe
     Ok(Some(path.to_string_lossy().to_string()))
 }
 
-/// Exports a plot at a chosen size and format. The person picks where the
+/// Exports a plot at a chosen size and format. The user picks where the
 /// file goes in the Save dialog, then R draws the plot again from the code
 /// that made it, so a PDF or SVG stays sharp at any size rather than being
 /// a screen image enlarged.
@@ -564,7 +566,7 @@ async fn export_plot(app: AppHandle, state: State<'_, AppState>, session: String
     Ok(Some(path.to_string_lossy().to_string()))
 }
 
-/// Moves R to the folder of a script the person chose, before running code
+/// Moves R to the folder of a script the user chose, before running code
 /// from it. Returns the folder so the console can say where R now is.
 #[tauri::command]
 async fn r_set_working_dir(state: State<'_, AppState>, session: String, file: String) -> CommandResult<String> {
@@ -601,7 +603,7 @@ fn project_root(state: &AppState, session: &str) -> Option<PathBuf> {
 /// The folder a session's R starts in: the project folder for a project,
 /// the script's folder for a script on its own, and the home folder for
 /// untitled work, which is where R itself starts from a terminal. A key
-/// naming a project that is not open, or a script the person did not
+/// naming a project that is not open, or a script the user did not
 /// open, is refused, so the interface cannot start R anywhere it likes.
 fn session_folder(state: &AppState, session: &str) -> CommandResult<PathBuf> {
     if session == "scratch" {
@@ -766,7 +768,7 @@ async fn shutdown_session(state: State<'_, AppState>, session: String) -> Comman
     Ok(())
 }
 
-/// Runs code the person asked for and returns the run id output will carry.
+/// Runs code the user asked for and returns the run id output will carry.
 #[tauri::command]
 async fn execute(state: State<'_, AppState>, session: String, code: String, run_id: String) -> CommandResult<String> {
     current(&state, &session).await?.execute_as(&code, &run_id).await.map_err(text_error)
@@ -957,7 +959,7 @@ pub fn run() {
         .setup(move |app| {
             let state = menu::MenuState {
                 layer: loaded.layer.clone(),
-                // Results go to the canvas until the person chooses, as the
+                // Results go to the canvas until the user chooses, as the
                 // interface decides at startup, so the menu agrees with it.
                 output_layout: if loaded.layout_chosen && loaded.output_layout == "inline" { "inline".into() } else { "canvas".into() },
                 auto_install: loaded.missing_packages == "auto",

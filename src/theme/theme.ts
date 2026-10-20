@@ -40,8 +40,7 @@ export const CODE_FONTS: Record<CodeFont, { label: string; stack: string; ligatu
   system: { label: "The system's monospace", stack: "ui-monospace, Menlo, Consolas, monospace", ligatures: false },
 };
 
-/** Line height for each spacing choice. Normal sits in the range that
- * reading research favors for running text, about 1.5 to 1.7. */
+/** Line height for each spacing choice. */
 export const LINE_HEIGHTS: Record<LineSpacing, number> = { compact: 1.45, normal: 1.65, relaxed: 1.9 };
 
 type ThemeSettings = Pick<Settings, "appearance" | "palette" | "textSize" | "reduceMotion" | "codeFont" | "codeSize" | "lineSpacing" | "ligatures" | "resultStyle" | "compact" | "readingWidth" | "scriptItalics">;

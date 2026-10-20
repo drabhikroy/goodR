@@ -247,7 +247,7 @@ function ModelsStep({ specs, onBack }: { specs: MachineSpecs | null; onBack: () 
   const installed = assistant.status?.installed ?? [];
   const installedIds = new Set(installed.map((model) => model.id));
   const known = new Set(catalog?.models.map((model) => model.id));
-  // Models the person downloaded with Ollama themselves, from the terminal
+  // Models the user downloaded with Ollama themselves, from the terminal
   // or another app, are found and can be used too.
   const others = installed.filter((model) => !known.has(model.id));
   const downloading = assistant.setup && assistant.setup.target !== "runtime" ? assistant.setup.target : null;

@@ -60,7 +60,7 @@ export type Settings = {
   reduceMotion: boolean;
   layer: Layer;
   outputLayout: OutputLayout;
-  /** Set once the person chooses where results go. Until then they go to
+  /** Set once the user chooses where results go. Until then they go to
    * the canvas, whatever layout the settings file holds. */
   layoutChosen: boolean;
   /** Set once the tour has been seen, so it opens by itself only once. */
@@ -84,7 +84,7 @@ export type Settings = {
   /** Which Ollama the assistant uses, or empty before it is set up. */
   assistantRoute: "" | "system" | "private";
   assistantModel: string;
-  /** What the Run button does for a file, by path, when the person chose
+  /** What the Run button does for a file, by path, when the user chose
    * a default for it. */
   runDefaults: Record<string, RunScope>;
   /** Whether R keeps the objects as they were before each run, so the
@@ -143,7 +143,7 @@ export type AppInfo = { name: string; version: string; arkVersion: string; platf
 export type ProjectInfo = { name: string; root: string; file: string; scripts: string[]; data: string[] };
 
 /** The starting points the New Project dialog offers. "existing" adds a
- * project file to a folder the person already has. */
+ * project file to a folder the user already has. */
 export type ProjectTemplate = "analysis" | "report" | "shiny" | "existing";
 
 /** One column as the data viewer describes it. */

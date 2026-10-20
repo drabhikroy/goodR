@@ -92,14 +92,14 @@ struct Progress {
 /// Downloads and installs the newest version of the app, with progress as
 /// "update-progress" events, and checks its signature first. It returns the
 /// version installed, or none when there is nothing newer. The app restarts
-/// only when the person says so.
+/// only when the user says so.
 #[tauri::command]
 pub async fn install_app_update(app: AppHandle) -> Result<Option<String>, String> {
     let Some(key) = UPDATE_KEY.filter(|key| !key.is_empty()) else {
         return Err("This copy of the app cannot update itself. Download the new version from the release page.".into());
     };
     let updater = app.updater_builder().pubkey(key).build().map_err(|error| error.to_string())?;
-    let Some(update) = updater.check().await.map_err(|error| error.to_string())? else { return Ok(None) };
+    let Some(update) = updater.check().await.map_err(|error| format!("Could not reach the update. {error}"))? else { return Ok(None) };
     let version = update.version.clone();
     let mut done = 0;
     let events = app.clone();
@@ -112,7 +112,7 @@ pub async fn install_app_update(app: AppHandle) -> Result<Option<String>, String
             || {},
         )
         .await
-        .map_err(|error| format!("The update could not be installed. {error}"))?;
+        .map_err(|error| format!("The update could not be installed. {error} The new version can also be downloaded from the release page."))?;
     Ok(Some(version))
 }
 

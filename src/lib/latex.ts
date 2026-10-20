@@ -1,7 +1,7 @@
 // LaTeX for PDFs: finding the one on this computer, and installing,
 // canceling, and removing the app's own TinyTeX.
 //
-// The install is a large download, so it starts only when the person asks,
+// The install is a large download, so it starts only when the user asks,
 // after saying how large it is, and its progress shows wherever it was
 // started from, in Settings or under a PDF that needed LaTeX. Lines the
 // install prints are kept short, the latest few, since only the last one

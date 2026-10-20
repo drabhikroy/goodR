@@ -4,8 +4,9 @@
 //! person can see what changed since and take back all or part of an
 //! earlier version. Each file has a folder of its own, named by a hash of
 //! its path, holding one text file per version, named by the time it was
-//! saved in milliseconds. Saves close together, as autosave makes them,
-//! fold into one version, so the list stays one a person can read.
+//! saved in milliseconds. Saves within the same five minutes, as autosave
+//! makes them, fold into one version, so steady autosave keeps one version
+//! every five minutes rather than hundreds.
 
 use std::fs;
 use std::io;
@@ -14,8 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-/// Saves within this many milliseconds of the last version replace it
-/// rather than adding another.
+/// Saves in the same window of this many milliseconds replace each other.
 const FOLD_MS: u64 = 5 * 60 * 1000;
 /// The most versions kept for one file. The oldest go first.
 const KEEP: usize = 100;
@@ -74,6 +74,13 @@ pub fn keep(root: &Path, file: &Path, contents: &str) -> io::Result<()> {
 fn keep_at(root: &Path, file: &Path, contents: &str, time: u64) -> io::Result<()> {
     let dir = folder(root, file);
     fs::create_dir_all(&dir)?;
+    // Versions can hold anything a script does, so only the user can read
+    // them, whatever the script's own permissions.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(root, fs::Permissions::from_mode(0o700));
+    }
     let mut versions = list(root, file);
     if versions.is_empty() {
         if let Ok(before) = fs::read_to_string(file) {
@@ -87,9 +94,9 @@ fn keep_at(root: &Path, file: &Path, contents: &str, time: u64) -> io::Result<()
         if read(root, file, &latest.id).map(|text| text == contents).unwrap_or(false) {
             return Ok(());
         }
-        // A save soon after the last one replaces it, unless that one is
-        // the only version, which is kept as the starting point.
-        if time.saturating_sub(latest.saved_at) < FOLD_MS && versions.len() > 1 {
+        // A save in the same five minutes as the last one replaces it,
+        // unless that one is the only version, kept as the starting point.
+        if latest.saved_at / FOLD_MS == time / FOLD_MS && versions.len() > 1 {
             fs::remove_file(dir.join(format!("{}.txt", latest.id)))?;
         }
     }
@@ -121,10 +128,17 @@ mod tests {
         assert_eq!(read(&store, &file, &versions[0].id).unwrap(), "x <- 3\n");
         assert_eq!(read(&store, &file, &versions[1].id).unwrap(), "x <- 1\n");
         // Saving the same text again adds nothing; an hour later adds one.
+        // (5_000_000 is in a later five minutes than 1_060_000.)
         keep_at(&store, &file, "x <- 3\n", 5_000_000).unwrap();
         keep_at(&store, &file, "x <- 4\n", 5_000_000).unwrap();
         assert_eq!(list(&store, &file).len(), 3);
         assert!(read(&store, &file, "../settings").is_err());
+        // Steady saves every 30 seconds for an hour keep one version per
+        // five minutes, not one in all.
+        for step in 0..120u64 {
+            keep_at(&store, &file, &format!("x <- {step}\n"), 9_000_000 + step * 30_000).unwrap();
+        }
+        assert!(list(&store, &file).len() >= 13);
         fs::remove_dir_all(&root).unwrap();
     }
 }

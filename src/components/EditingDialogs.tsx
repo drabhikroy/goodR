@@ -6,7 +6,7 @@
 // every other dialog.
 
 import { useEffect, useMemo, useState } from "react";
-import { notify, openDialog, openUrl } from "../lib/app";
+import { announce, notify, openDialog, openUrl } from "../lib/app";
 import { applyRename, currentRenameTarget, findInFiles, openMatch, renamePreview, searchableFiles, type FileMatches } from "../lib/editing";
 import { isPlainName } from "../lib/rename";
 import { citeDoi, doiIn, searchWorks, type Work } from "../lib/cite";
@@ -557,11 +557,11 @@ export function FileHistoryDialog() {
   return (
     <Modal title={`Earlier versions of ${file}`} onClose={close} wide className="history-dialog">
       <div className="dialog-body file-history">
-        <div className="version-list" role="listbox" aria-label="Saved versions">
+        <div className="version-list" role="group" aria-label="Saved versions">
           {found.versions.map((item, index) => {
             const summary = changeSummary(lineDiff(item.text, now));
             return (
-              <button key={item.id} type="button" role="option" aria-selected={index === chosen} className={`version-item${index === chosen ? " is-chosen" : ""}`} onClick={() => setChosen(index)}>
+              <button key={item.id} type="button" aria-pressed={index === chosen} className={`version-item${index === chosen ? " is-chosen" : ""}`} onClick={() => setChosen(index)}>
                 <span className="version-when">{savedWhen(item.savedAt)}</span>
                 <span className="version-summary">{summary === "No changes" ? "Same as now" : summary}</span>
               </button>
@@ -587,6 +587,7 @@ export function FileHistoryDialog() {
                   onPutBack={() => {
                     putBack(found.path, piece);
                     setEdits((count) => count + 1);
+                    announce(piece.kind === "added" ? "Taken out of the script." : "Put back in the script.");
                   }}
                 />
               ))}

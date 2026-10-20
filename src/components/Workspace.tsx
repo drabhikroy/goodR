@@ -1,13 +1,7 @@
-// The workspace: the project sidebar when a project is open, a title bar
-// holding the open tabs, a search for help and commands, and the session
-// they run in, then two surfaces side by side: the script under its own bar
-// of actions, and the canvas, where everything R makes lands.
-// Window controls and document controls are kept apart: the title bar is
-// about the window and the R behind it, and the document bar holds what
-// acts on the file in front, right above it, since controls placed next to
-// what they act on read as belonging to it (Palmer 1992). Everything
-// else lives in the menu bar
-// and the command palette, so the window shows the work, not the tools.
+// The workspace: sidebar (for projects), title bar, the script with its
+// document bar, and the canvas. The title bar holds window-level things
+// (projects, tabs, search); the document bar holds what acts on the file
+// below it. Everything else is in the menus and the command palette.
 
 import { activateTab, baseName, chooseAndOpenProject, chunkWord, openRecentProject, closeTab, folderOf, newFile, openDialog, runChunk, runDefault, runFile, runLine, runScopeFor, sessionLabel, setOutputLayout, setRunScope, shortPath, showSessionTab, showStartScreen, stop, toggleFocus, toggleLive, undoLastRun, togglePalette, togglePane, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
@@ -217,7 +211,14 @@ function ProjectSwitcher() {
       <button type="button" className="project-switch" aria-haspopup="menu" aria-expanded={open} title="Switch to another open project or script" onClick={() => setOpen(!open)}>
         {status !== "ready" && status !== "none" && <span className={`r-dot tone-${status === "busy" || status === "starting" ? "busy" : "danger"}`} title={R_WORDS[status]} aria-hidden="true" />}
         <span className="truncate">{sessionLabel(active)}</span>
-        {openKeys.length > 1 && <span className="project-count">{openKeys.length}</span>}
+        {openKeys.length > 1 && (
+          <>
+            <span className="project-count" aria-hidden="true">
+              {openKeys.length}
+            </span>
+            <span className="visually-hidden">, {openKeys.length} open</span>
+          </>
+        )}
         <ChevronIcon size={12} open />
       </button>
       {open && (
@@ -467,14 +468,10 @@ function scopeName(scope: RunScope, path: string | null) {
 }
 
 /**
- * Run, as a split button. The button runs what the file's default says:
- * a line in a script and a chunk in a document, unless the person chose
- * otherwise for that file. The arrow lists every way to run, each with
- * its shortcut, and sets the default for this file. The choice is made by
- * the person, never inferred, since menus that rearrange themselves are
- * slower and less liked than ones people set themselves (Findlater and
- * McGrenere 2004). While R works, the button becomes Stop, so stopping
- * never means hunting for a second, smaller control.
+ * Run, as a split button. The main part runs the file's default (a line
+ * in a script, a chunk in a document, or whatever the user picked for
+ * this file); the arrow lists the other ways to run and changes that
+ * default. While R works it turns into Stop.
  */
 function RunButton() {
   const busy = useStore((state) => state.r.status === "busy");

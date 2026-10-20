@@ -1,5 +1,5 @@
 // The guided first project's card. It sits at the foot of the window,
-// over nothing the person needs, lists five steps with the next one open,
+// over nothing the user needs, lists five steps with the next one open,
 // and ticks each step off as it is done, by any means. It is a region with
 // a heading, and progress is announced as each step is done.
 

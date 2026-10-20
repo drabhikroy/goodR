@@ -1,4 +1,4 @@
-//! Running Shiny apps with the person's own R.
+//! Running Shiny apps with the user's own R.
 //!
 //! An app runs in its own Rscript, as a report renders, so the console
 //! stays free to try things while the app is open, and the app sees only
@@ -72,7 +72,7 @@ pub enum AppFailure {
     /// The app's R ended with an error, with the clearest lines of R's
     /// own message.
     Ended { message: String },
-    /// The person pressed Stop.
+    /// The user pressed Stop.
     Stopped,
 }
 

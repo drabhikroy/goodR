@@ -2,17 +2,8 @@
 // that went wrong, and says what to try next. Where the fix is clear, it is
 // offered as one button.
 //
-// R's own messages are written for people who already know R. They name
-// internal functions, quote jargon such as "closure" and "binary operator",
-// and rarely say which part of a line failed. Each message here has three
-// parts, in this order: a short headline that says what happened, a plain
-// explanation of why, and one thing to try. The original message is always
-// kept and one click away. Studies of rewritten compiler messages show mixed
-// results (Becker et al. 2019), so the plain version adds location and a
-// likely fix rather than replacing what R said. Locating the failing spot
-// follows the finding that people repair errors faster when the message
-// points at the code than when it only describes the problem (Marceau,
-// Fisler, and Krishnamurthi 2011).
+// Each explanation is a headline, a sentence on why, and one thing to try.
+// R's original message is kept alongside, one click away.
 
 import type { RObject } from "./types";
 
@@ -53,10 +44,10 @@ function plain(text: string): string {
 }
 
 /**
- * The calls in a traceback that came from the person's code, in order from
+ * The calls in a traceback that came from the user's code, in order from
  * outermost to innermost. ark lists them as "1. lm(y ~ x)". Its own error
  * handler and R's stop() are left out, since they say nothing about where
- * the person's code went wrong.
+ * the user's code went wrong.
  */
 export function userFrames(traceback: string[]): string[] {
   return traceback
@@ -69,7 +60,7 @@ export function userFrames(traceback: string[]): string[] {
  * The function an error came from. R sometimes says so in the message, as
  * in "Error in lm.fit(x, y) :", and ark lists the calls in its traceback.
  * With the code at hand, the innermost call that appears in the code is
- * chosen, since that is the part the person wrote and can change. lm.fit
+ * chosen, since that is the part the user wrote and can change. lm.fit
  * is inside lm, and only lm is in the script.
  */
 export function callName(message: string, traceback: string[] = [], code = ""): string | undefined {
@@ -272,8 +263,8 @@ const UNEXPECTED_HINT = "Look just before the marked spot for a missing comma, a
 
 // The rules, grouped by what went wrong. The first rule that matches wins,
 // so the specific wording of a parse error comes before the general one.
-// Each headline names the thing in the person's terms, and each hint is one
-// step the person can take now.
+// Each headline names the thing in the user's terms, and each hint is one
+// step the user can take now.
 const RULES: Rule[] = [
   // Names R could not find: objects, packages, and functions.
   {

@@ -30,7 +30,7 @@ export const COMMANDS: Command[] = [
   { id: "run.fresh", title: "Check it runs from scratch", section: "Run" },
   { id: "run.chooseR", title: "Choose R version", section: "Run" },
   { id: "run.clearOutput", title: "Clear output", section: "Run" },
-  { id: "run.clearConsole", title: "Clear the canvas", section: "Run", keys: "⌘L", combo: "Mod+l" },
+  { id: "run.clearConsole", title: "Clear all results", section: "Run", keys: "⌘L", combo: "Mod+l" },
   { id: "render.report", title: "Render report", section: "Run", keys: "⇧⌘K", combo: "Shift+Mod+k" },
   { id: "render.html", title: "Render report as HTML", section: "Run", advanced: true },
   { id: "render.word", title: "Render report as Word", section: "Run", advanced: true },
@@ -71,7 +71,7 @@ export const COMMANDS: Command[] = [
   { id: "view.style.cards", title: "Show results as cards", section: "View" },
   { id: "view.style.plain", title: "Show results as plain text", section: "View" },
   { id: "view.live", title: "Update results as you type", section: "View", keys: "⌥⌘L", combo: "Alt+Mod+l" },
-  { id: "view.sidebar", title: "Show or hide sidebar", section: "View", keys: "⌃⌘S" },
+  { id: "view.sidebar", title: "Show or hide the sidebar", section: "View", keys: "⌃⌘S" },
   { id: "view.history", title: "Show past commands", section: "View", keys: "⇧⌘Y", combo: "Shift+Mod+y" },
   { id: "view.inspector", title: "Show or hide the canvas", section: "View", keys: "⌥⌘0", combo: "Alt+Mod+0" },
   { id: "view.prompt", title: "Show or hide the R prompt", section: "View" },
@@ -91,9 +91,9 @@ export const COMMANDS: Command[] = [
   { id: "focus.editor", title: "Move to the editor", section: "Window", keys: "⌃1", combo: "Ctrl+1" },
   { id: "focus.console", title: "Move to the R prompt", section: "Window", keys: "⌃2", combo: "Ctrl+2" },
   { id: "focus.help", title: "Look something up in R help", section: "Window", keys: "⌃3", combo: "Ctrl+3" },
-  { id: "focus.history", title: "Show past commands", section: "Window", keys: "⌃4", combo: "Ctrl+4" },
+  { id: "focus.history", title: "Move to past commands", section: "Window", keys: "⌃4", combo: "Ctrl+4" },
   { id: "focus.plots", title: "Move to the canvas", section: "Window", keys: "⌃6", combo: "Ctrl+6" },
-  { id: "focus.packages", title: "Show packages", section: "Window", keys: "⌃7", combo: "Ctrl+7" },
+  { id: "focus.packages", title: "Move to packages", section: "Window", keys: "⌃7", combo: "Ctrl+7" },
   { id: "focus.environment", title: "Move to the objects in R", section: "Window", keys: "⌃8", combo: "Ctrl+8" },
   { id: "edit.pipe", title: "Insert pipe", section: "Edit", keys: "⇧⌘M", combo: "Shift+Mod+m" },
   { id: "edit.assign", title: "Insert assignment", section: "Edit", keys: "⌥−", combo: "Alt+-" },
@@ -177,6 +177,9 @@ const WORDS: Record<string, string> = { "⌘": "Ctrl", "⌃": "Ctrl", "⌥": "Al
  */
 export function keyLabel(keys: string, mac = IS_MAC): string {
   if (mac) return keys;
+  // Control Command S on a Mac would read as Ctrl+S, the save shortcut,
+  // elsewhere, so the sidebar uses Ctrl+B there, as the menu does.
+  if (keys === "⌃⌘S") return "Ctrl+B";
   const order = ["⌃", "⌘", "⌥", "⇧"];
   const modifiers = order.filter((symbol) => keys.includes(symbol));
   const rest = [...keys].filter((symbol) => !order.includes(symbol)).join("");

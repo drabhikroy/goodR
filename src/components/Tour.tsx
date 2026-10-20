@@ -11,12 +11,13 @@
 // opens by itself once, on the first run, and again from Help or the
 // opening screen whenever it is wanted.
 
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { openExamples, setTour, updateSettings } from "../lib/app";
 import { keyLabel } from "../lib/commands";
 import { findTarget, pointAt, stopPointing, TARGETS, type GuideTarget } from "../lib/guide";
 import { useStore } from "../lib/store";
 import { ArrowIcon, CloseIcon } from "./Icons";
+import { trapTab } from "./focus";
 
 type Step = { title: string; body: () => string; target?: GuideTarget; art: ReactNode };
 
@@ -248,9 +249,11 @@ export function Tour() {
     const timer = setTimeout(check, 50);
     return () => clearTimeout(timer);
   }, [step, hasWorkspace]);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (step === null || beacon) return;
     const onKey = (event: KeyboardEvent) => {
+      if (card.current) trapTab(card.current, event);
       if (event.key === "Escape") finish();
       else if (event.key === "ArrowRight" && step < STEPS.length - 1) setTour(step + 1);
       else if (event.key === "ArrowLeft" && step > 0) setTour(step - 1);
@@ -264,7 +267,11 @@ export function Tour() {
   const last = step >= STEPS.length - 1;
   return (
     <div className="overlay tour-overlay">
-      <div className="dialog tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+      <div className="dialog tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" ref={card}>
+        {/* Each new step is read out, since focus stays on Next. */}
+        <p className="visually-hidden" aria-live="polite">
+          Step {step + 1} of {STEPS.length}: {current.title}. {current.body()}
+        </p>
         <button type="button" className="icon-button tour-close" aria-label="End the tour" title="End the tour" onClick={finish}>
           <CloseIcon size={13} />
         </button>

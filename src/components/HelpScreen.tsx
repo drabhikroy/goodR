@@ -713,16 +713,26 @@ export function HelpScreen() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") hideHelpScreen();
+      if (event.key !== "Escape") return;
+      // Escape in the search clears it first, and leaves Help only when the
+      // search is already empty.
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement && field.value) {
+        setQuery("");
+        return;
+      }
+      hideHelpScreen();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   // Opening a topic scrolls its page back to the top.
-  const go = (id: string) => {
+  const go = (id: string, moveFocus = false) => {
     setTopic(id);
     document.querySelector(".help-article")?.scrollTo({ top: 0 });
+    // From Next at the foot of a topic, reading goes on at the new heading.
+    if (moveFocus) setTimeout(() => document.getElementById("help-topic-title")?.focus(), 0);
   };
 
   return (
@@ -773,12 +783,12 @@ export function HelpScreen() {
         <article className="help-article" aria-labelledby="help-topic-title">
           <div className="help-article-inner">
             <p className="eyebrow">{current.group}</p>
-            <h2 id="help-topic-title">{current.label}</h2>
+            <h2 id="help-topic-title" tabIndex={-1}>{current.label}</h2>
             <p className="help-summary">{current.summary}</p>
             {current.show && <ShowMe targets={current.show} />}
             {current.id === "start" ? <StartHere go={go} /> : current.body()}
             {next && (
-              <button type="button" className="help-next" onClick={() => go(next.id)}>
+              <button type="button" className="help-next" onClick={() => go(next.id, true)}>
                 Next: {next.label}
                 <ArrowIcon direction="right" size={13} />
               </button>

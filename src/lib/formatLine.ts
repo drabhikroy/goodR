@@ -14,7 +14,7 @@
 type Piece = { kind: "word" | "number" | "string" | "op" | "open" | "close" | "comma" | "comment" | "other"; text: string };
 
 // Operators, longest first, so <<- is read before <- and <.
-const OPERATORS = ["<<-", "->>", "|>", "<-", "->", "<=", ">=", "==", "!=", "&&", "||", "::", "**", ":::"];
+const OPERATORS = ["<<-", "->>", "|>", "<-", "->", "<=", ">=", "==", "!=", "&&", "||", ":::", "::", ":=", "**"];
 // Operators written without spaces around them.
 const TIGHT = new Set(["::", ":::", "$", "@", ":", "^", "?"]);
 // Operators that can stand before a single value, as in -1 or !done.

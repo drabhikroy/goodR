@@ -161,9 +161,11 @@ export function stepsLeadingTo(steps: Step[], reads: string[], before: number): 
   const needed = new Set<Step>();
   const roots: Record<string, Step[]> = {};
   const seen = new Set<string>();
+  // A name can be needed again from an earlier line, after it was made
+  // again in between, so each name is followed once per starting line.
   const visit = (name: string, upTo: number) => {
-    if (seen.has(name)) return;
-    seen.add(name);
+    if (seen.has(`${name}@${upTo}`)) return;
+    seen.add(`${name}@${upTo}`);
     const chain = stepsBehind(steps, name, upTo);
     if (!chain.length) return;
     for (const step of chain) needed.add(step);

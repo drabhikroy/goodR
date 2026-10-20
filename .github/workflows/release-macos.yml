@@ -54,6 +54,17 @@ jobs:
         with:
           r-version: release
 
+      # Installed copies compare the tag's version with their own, so a tag
+      # that does not match the version in the files would offer the same
+      # update forever.
+      - name: Confirm the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for found in "$(jq -r .version src-tauri/tauri.conf.json)" "$(jq -r .version package.json)" "$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)"; do
+            if [ "$found" != "$tag" ]; then echo "The tag says $tag but a file says $found."; exit 1; fi
+          done
+
       - name: Install dependencies
         run: npm ci
 

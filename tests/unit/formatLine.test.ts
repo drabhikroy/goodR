@@ -30,3 +30,9 @@ describe("tidying a line as it is finished", () => {
     expect(formatLine('r"(a, b)"')).toBe('r"(a, b)"');
   });
 });
+
+describe("formatLine and assignment operators", () => {
+  it("keeps := whole", () => {
+    expect(formatLine("dt[, a:=b]")).toBe("dt[, a := b]");
+  });
+});

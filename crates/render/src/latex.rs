@@ -3,11 +3,11 @@
 //! A PDF made with LaTeX is what journals and many templates expect, and
 //! a document may contain LaTeX commands that only LaTeX understands. Most
 //! people do not have LaTeX, and a full install is several gigabytes. So
-//! the app looks for one the person already has, in the places the usual
+//! the app looks for one the user already has, in the places the usual
 //! installers put it, and otherwise offers to install TinyTeX, a small
 //! LaTeX kept up by Posit that adds missing pieces as a document needs
 //! them. The app's copy lives in its own data folder, so it is never
-//! confused with one the person installed, and removing it is one step.
+//! confused with one the user installed, and removing it is one step.
 //!
 //! Finding looks only at whether files exist. Naming a LaTeX, which runs
 //! it once to ask its version, is separate, since it is slower.
@@ -120,7 +120,7 @@ pub fn find(builtin_root: &Path) -> Vec<Found> {
     found
 }
 
-/// The LaTeX a render uses: the folder the person chose, when it still
+/// The LaTeX a render uses: the folder the user chose, when it still
 /// has a LaTeX, or else the first found.
 pub fn choose(builtin_root: &Path, chosen: &str) -> Option<PathBuf> {
     let all = find(builtin_root);

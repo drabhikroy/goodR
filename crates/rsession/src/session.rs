@@ -60,7 +60,7 @@ pub enum Event {
         update: bool,
     },
     Error { run: String, message: String, traceback: Vec<String> },
-    /// `stopped` is true when the run ended because the person pressed Stop.
+    /// `stopped` is true when the run ended because the user pressed Stop.
     /// ark reports an interrupted run as successful, so we track it ourselves.
     Done { run: String, ok: bool, stopped: bool },
     /// R called readline(), menu(), or similar and is waiting for an answer.
@@ -203,7 +203,7 @@ impl Session {
         Err(anyhow!("R did not start within {} seconds:\n{}", START_TIMEOUT.as_secs(), log_tail(&self.log_path)))
     }
 
-    /// Runs code the person asked for. Output arrives as events tagged with
+    /// Runs code the user asked for. Output arrives as events tagged with
     /// the returned run id.
     pub async fn execute(&self, code: &str) -> Result<String> {
         self.send_execute(code, true, None, None).await

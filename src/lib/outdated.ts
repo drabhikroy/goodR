@@ -10,7 +10,7 @@
 //
 // A fix is offered only when the new form takes the same arguments, so
 // applying it cannot change what the code does. The rest are listed with
-// what to use instead, for the person to change.
+// what to use instead, for the user to change.
 
 import { tokenize } from "./shinyCheck";
 import type { Hint } from "./hints";
@@ -115,12 +115,17 @@ export function findOutdated(code: string): Hint[] {
  * "The `old` argument of `fn()` is deprecated ... Please use the `new`
  * argument instead." Lines count from the statement's first line. */
 export function fixesFromWarnings(code: string, warnings: string): Hint[] {
-  const text = warnings.replace(/[‘’]/g, "`").replace(/\s+/g, " ");
+  // Each warning is matched on its own, so one without a replacement never
+  // borrows the next one's.
+  const parts = warnings
+    .replace(/[‘’]/g, "`")
+    .replace(/\s+/g, " ")
+    .split(/(?<!argument of )(?=`[A-Za-z.][\w.]*\(\)` (?:was|is) deprecated)|(?=The `[A-Za-z.][\w.]*` argument of)/);
   const hints: Hint[] = [];
   const tokens = tokenize(code);
   const isOp = (k: number, op: string) => tokens[k]?.kind === "op" && tokens[k].text === op;
   const seen = new Set<string>();
-  for (const found of text.matchAll(/`([A-Za-z.][\w.]*)\(\)` (?:was|is) deprecated in ([\w.]+ [\d.]+)\.? .*?Please use `([A-Za-z.][\w.]*)\(\)` instead/g)) {
+  for (const found of parts.flatMap((part) => [...part.matchAll(/`([A-Za-z.][\w.]*)\(\)` (?:was|is) deprecated in ([\w.]+ [\d.]+)\.? .*?Please use `([A-Za-z.][\w.]*)\(\)` instead/g)])) {
     const [, from, since, to] = found;
     tokens.forEach((token, k) => {
       if (token.kind !== "ident" || token.text !== from || !isOp(k + 1, "(") || seen.has(`${token.line}:${token.col}`)) return;
@@ -128,7 +133,7 @@ export function fixesFromWarnings(code: string, warnings: string): Hint[] {
       hints.push({ line: token.line, from: token.col, to: token.end, title: `${from}() is now ${to}()`, detail: `R warned that ${from}() was retired in ${since}, and to use ${to}() instead.`, fix: to });
     });
   }
-  for (const found of text.matchAll(/The `([A-Za-z.][\w.]*)` argument of `([A-Za-z.][\w.]*)\(\)` (?:is|was) deprecated (?:as of|in) ([\w.]+ [\d.]+)\.? .*?Please use (?:the )?`([A-Za-z.][\w.]*)` argument instead/g)) {
+  for (const found of parts.flatMap((part) => [...part.matchAll(/The `([A-Za-z.][\w.]*)` argument of `([A-Za-z.][\w.]*)\(\)` (?:is|was) deprecated (?:as of|in) ([\w.]+ [\d.]+)\.? .*?Please use (?:the )?`([A-Za-z.][\w.]*)` argument instead/g)])) {
     const [, from, fn, since, to] = found;
     tokens.forEach((token, k) => {
       if (token.kind !== "ident" || token.text !== from || !isOp(k + 1, "=") || seen.has(`${token.line}:${token.col}`)) return;

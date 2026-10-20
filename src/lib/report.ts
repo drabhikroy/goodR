@@ -87,7 +87,7 @@ export async function renderReport(target: RenderTarget = "asWritten", file: str
   editor.clearProblems(active);
   const id = crypto.randomUUID();
   setState({ report: { id, file: active, target, status: "running", progress: null, log: [], outputs: [], failure: null, started: Date.now(), finished: 0 } });
-  // A render the person asked for brings the report forward. One that
+  // A render the user asked for brings the report forward. One that
   // follows a save happens in the background, so whatever they are
   // looking at stays in front, and the Report button shows it working.
   if (!background) {

@@ -4,7 +4,7 @@
 // same line is run again and its result looks much as before. Spotting
 // that a mean moved from 4201 to 4207, or that a table lost a row, means
 // holding the old result in memory and comparing by eye. This compares
-// for the person: numbers that moved, printed lines that came or went,
+// for the user: numbers that moved, printed lines that came or went,
 // objects that grew or shrank, and whether the plot changed.
 //
 // It reads only the two results it is given, so it can be tested alone.

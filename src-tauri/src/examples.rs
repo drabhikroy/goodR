@@ -1,9 +1,9 @@
 //! The example project that ships inside the app. Its files are compiled
-//! in, so they are always there, and copied into a folder the person can
+//! in, so they are always there, and copied into a folder the user can
 //! see and change: R Examples, in their Documents folder.
 //!
 //! Opening the examples again brings that folder up to date without ever
-//! overwriting the person's own work. A deleted file comes back. A file
+//! overwriting the user's own work. A deleted file comes back. A file
 //! still exactly as some version of the app shipped it is replaced by the
 //! current one, and one the app no longer ships is removed. A file the
 //! person has changed is left exactly as it is. Every shipped version is
@@ -38,7 +38,7 @@ const FILES: &[(&str, &str)] = &[
 
 /// Every version of every example file the app has shipped, as its path
 /// and the FNV-1a hash of its contents. A file in the folder with one of
-/// these hashes has not been changed by the person, so it is safe to
+/// these hashes has not been changed by the user, so it is safe to
 /// update or remove. A test checks that the current files are listed.
 const SHIPPED: &[(&str, u64)] = &[
     ("01-first-steps.R", 0x0a6012c0a9e76142),
@@ -177,7 +177,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("goodr-examples-old-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("data")).unwrap();
-        // A script the person edited is kept as they left it.
+        // A script the user edited is kept as they left it.
         std::fs::write(dir.join("01-first-steps.R"), "# my own notes\n").unwrap();
         install(&dir).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("01-first-steps.R")).unwrap(), "# my own notes\n");

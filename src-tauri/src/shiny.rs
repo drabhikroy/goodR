@@ -8,7 +8,7 @@
 //! running app's own loopback address to the browser.
 //!
 //! An app can also be exported as a web page that runs without R, with
-//! shinylive, into a folder the person chooses in the system dialog. A
+//! shinylive, into a folder the user chooses in the system dialog. A
 //! preview of that page takes the running app's place in the App pane,
 //! served on a loopback port. Only folders an export made in this session
 //! can be previewed or shown in Finder.
@@ -102,7 +102,7 @@ enum AppEvent {
     Ended { id: String, failure: Option<AppFailure> },
 }
 
-/// Starts the app in a file the person opened, with the R chosen in the
+/// Starts the app in a file the user opened, with the R chosen in the
 /// app, and returns at once. What follows arrives as "app-event" events.
 #[tauri::command]
 pub async fn app_start(app: AppHandle, state: State<'_, AppState>, apps: State<'_, ShinyState>, id: String, file: String) -> CommandResult<()> {
@@ -225,7 +225,7 @@ struct ExportLine {
     text: String,
 }
 
-/// Exports an app the person opened as a web page. The system dialog asks
+/// Exports an app the user opened as a web page. The system dialog asks
 /// where it goes, and a new folder named after the app is made there, so
 /// an export never writes into a folder that already holds something.
 /// Returns nothing when the dialog is canceled.

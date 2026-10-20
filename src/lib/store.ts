@@ -79,7 +79,7 @@ export type Block = {
   live: boolean;
   /** Set when a live run took too long. Live output then skips it. */
   paused: boolean;
-  /** Set when the person hides the result, leaving the card's code and
+  /** Set when the user hides the result, leaving the card's code and
    * title bar in place. */
   collapsed?: boolean;
   /** The run this statement was part of. One press of Run is one run, so
@@ -191,7 +191,7 @@ export type ShinyAppState = {
   /** Errors inside the running app, newest last. The app keeps running. */
   problems: AppProblem[];
   failure: AppFailure | null;
-  /** Changes when the person asks for a fresh load of the page. */
+  /** Changes when the user asks for a fresh load of the page. */
   reloads: number;
   /** The exported folder on show, when this is a preview of the web
    * version rather than the app's own R. */
@@ -266,7 +266,7 @@ export type State = {
   cursorLine: number;
   /** Scripts being dragged over the window, or minus one when none are. */
   dropHover: number;
-  /** Code placed in the console input for the person to check and run,
+  /** Code placed in the console input for the user to check and run,
    * such as the line that loads a data file. The id changes each time. */
   consoleDraft: { id: number; text: string } | null;
   ui: {

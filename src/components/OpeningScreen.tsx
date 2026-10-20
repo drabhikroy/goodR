@@ -1,13 +1,8 @@
-// The screen the app opens on when nothing is open. One main way to start,
-// a new project, three smaller ones beside it, and the projects and scripts
-// opened before, newest first. Fewer, clearer choices are faster to make
-// (Hick 1952; Hyman 1953), and recent work is recognized rather than
-// recalled (Nielsen 1994). R is already starting while this screen shows.
+// Opening screen: new project, script, report, or app, and the recent
+// projects and scripts. R starts in the background while it shows.
 //
-// Home, in the workspace title bar, can also bring this screen forward
-// over work that is still open behind it, the way a browser's home button
-// does, rather than closing anything to get here. Continue working, shown
-// only then, and Escape both return to the workspace exactly as it was.
+// Home in the title bar brings it back over open work without closing
+// anything; Continue working or Escape returns to the workspace.
 
 import { useEffect } from "react";
 import {

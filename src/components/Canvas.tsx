@@ -31,6 +31,7 @@ import {
   stop,
   undoLastRun,
   updateAllPackages,
+  isBatchPending,
   togglePart,
   updateSettings,
   viewData,
@@ -341,6 +342,8 @@ function StageArea() {
       return;
     }
     editor.markLines(staged.file, "staged", [stagedLine - (staged.toLine - staged.fromLine), stagedLine]);
+    // The bar leaves its file when the stage moves on, even to another file.
+    return () => editor.markLines(staged.file, "staged", null);
   }, [staged?.id, staged?.file, stagedLine, active]);
 
   // New plots are rendered at the stage's own size and shape, so they
@@ -401,12 +404,9 @@ export function elapsedWords(ms: number) {
 }
 
 /**
- * Progress for a run that takes a while. Under a second, most runs are
- * done before anyone wonders, so nothing shows. After that, a slim bar
- * across the top of the stage says which line is running, how far through
- * a run of several lines it is, and for how long, with Stop beside it. The
- * time counts up in plain text. Only the start is announced to screen
- * readers, so the count does not interrupt them every second.
+ * Progress bar for runs longer than a second: which line, how far through
+ * the run, the time so far, and Stop. Only the start is announced to
+ * screen readers, so the ticking time does not interrupt them.
  */
 function RunProgress() {
   const elapsed = useElapsed();
@@ -453,7 +453,7 @@ function StageArt() {
 function StagePane({ group, pinned }: { group: Group; pinned: boolean }) {
   const key = keyOf(group);
   const pin = useStore((state) => state.ui.stagePin);
-  // Undo shows on the result of the run it would undo, where the person
+  // Undo shows on the result of the run it would undo, where the user
   // is already looking, and nowhere else on the stage.
   const batch = useStore((state) => (group.type === "block" ? state.blocks[group.blockId]?.batch : group.type === "typed" ? group.input?.batch : undefined));
   // Not while R is still running it, when there is nothing to undo yet.
@@ -580,10 +580,14 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
   const outline = useStore((state) => state.outline);
   const active = useStore((state) => state.active);
   const timelineHeight = useStore((state) => state.settings.timelineHeight);
+  const tabs = useStore((state) => state.tabs);
   const [filter, setFilter] = useState<Filter>("all");
   const counts = { all: outputs.length, plots: 0, printed: 0, problems: 0 } as Record<Filter, number>;
   for (const group of outputs) counts[kindOf(group, blocks)] += 1;
-  const shown = filter === "all" ? outputs : outputs.filter((group) => kindOf(group, blocks) === filter);
+  // The filters show only past a handful of results, and a filter left on
+  // when they hide again would hide results with no way to turn it off.
+  const effective = outputs.length > FILTER_FROM ? filter : "all";
+  const shown = effective === "all" ? outputs : outputs.filter((group) => kindOf(group, blocks) === effective);
   // The one on the stage is kept in view as outputs are added.
   useEffect(() => {
     list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -595,7 +599,7 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
     if (group.type !== "block") return "Typed at the prompt";
     const block = blocks[group.blockId];
     if (!block) return "";
-    if (block.file !== active) return block.file.split(/[\\/]/).pop() ?? "";
+    if (block.file !== active) return tabs.find((tab) => tab.path === block.file)?.name ?? block.file.split(/[\\/]/).pop() ?? "";
     const line = editor.blockLines(block.file).get(group.blockId) ?? block.toLine;
     return [...outline].reverse().find((item) => item.line <= line)?.label ?? "Top of the script";
   }
@@ -614,6 +618,19 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
     revealSource(keyOf(shown[next]), false);
     setTimeout(() => list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.focus(), 0);
   }
+  // The filters are one Tab stop, moved between with the arrow keys, as a
+  // group of radio buttons is.
+  function filterKeys(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const open = FILTERS.filter((item) => item.id === "all" || counts[item.id]);
+    const at = open.findIndex((item) => item.id === effective);
+    const next = open[(at + (event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : open.length - 1)) % open.length];
+    const group = event.currentTarget;
+    setFilter(next.id);
+    setTimeout(() => group.querySelector<HTMLElement>("[aria-checked='true']")?.focus(), 0);
+  }
+
   let lastSection = "";
   return (
     <div className="timeline" style={{ height: timelineHeight }}>
@@ -623,9 +640,9 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
           Earlier results <span className="timeline-count">{outputs.length}</span>
         </span>
         {outputs.length > FILTER_FROM && (
-          <div className="timeline-filters" role="radiogroup" aria-label="Show in the timeline">
+          <div className="timeline-filters" role="radiogroup" aria-label="Show in earlier results" onKeyDown={filterKeys}>
             {FILTERS.map((item) => (
-              <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} className={`timeline-filter ${filter === item.id ? "is-on" : ""}`} disabled={item.id !== "all" && !counts[item.id]} onClick={() => setFilter(item.id)}>
+              <button key={item.id} type="button" role="radio" aria-checked={effective === item.id} tabIndex={effective === item.id ? 0 : -1} className={`timeline-filter ${effective === item.id ? "is-on" : ""}`} disabled={item.id !== "all" && !counts[item.id]} onClick={() => setFilter(item.id)}>
                 {item.name} <span className="timeline-count">{counts[item.id]}</span>
               </button>
             ))}
@@ -634,7 +651,7 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
         <TimelineMenu />
       </div>
       <div className="timeline-list" role="listbox" aria-label="Earlier results" ref={list} onKeyDown={onKeyDown}>
-        {shown.map((group) => {
+        {shown.map((group, index) => {
           const key = keyOf(group);
           const selected = key === current;
           const section = sectionOf(group);
@@ -651,7 +668,7 @@ function Timeline({ outputs, current, pinned }: { outputs: Group[]; current: str
                 role="option"
                 aria-selected={selected}
                 aria-description={section}
-                tabIndex={selected ? 0 : -1}
+                tabIndex={selected || (index === 0 && !shown.some((item) => keyOf(item) === current)) ? 0 : -1}
                 className={`timeline-item ${selected ? "is-current" : ""} ${key === pinned ? "is-pinned" : ""}`}
                 onClick={() => (showOnStage(key), revealSource(key, false))}
               >
@@ -734,10 +751,14 @@ function Thumb({ group }: { group: Group }) {
  * is, and any that failed, with R's own log one press away. */
 function PackageCard({ input, out }: { input: ConsoleEntry; out: ConsoleEntry[] }) {
   const showLog = useStore((state) => state.settings.showPackageLog);
-  // Still going while R is busy and nothing has been typed since.
-  const running = useStore((state) => state.r.status === "busy" && [...state.console].reverse().find((entry) => entry.kind === "input")?.id === input.id);
+  // Read again whenever R's state changes, which it does as runs start and
+  // end.
+  const running = useStore((state) => state.r.status !== "ready" && isBatchPending(state.activeSession, input.batch));
   const text = out.map((entry) => entry.text).join("");
-  const progress = packageProgress(text);
+  const read = packageProgress(text);
+  // A Mac installs ready built packages without saying each is done, so
+  // once the run is over, every package fetched that did not fail is in.
+  const progress = running ? read : { ...read, done: read.names.filter((name) => !read.failed.includes(name)) };
   const settled = progress.done.length + progress.failed.length;
   const total = progress.names.length;
   const verb = input.task === "update" ? "Updating" : "Installing";
