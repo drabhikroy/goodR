@@ -146,7 +146,7 @@ impl Default for Settings {
             recent_projects: Vec::new(),
             session_project: String::new(),
             console_height: 230,
-            console_input_height: 56,
+            console_input_height: 96,
             inspector_width: 520,
             pane_split: 45,
             appearance: "system".into(),

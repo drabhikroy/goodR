@@ -1757,8 +1757,33 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
     settleTiming(session);
   }
   refreshObjects(session);
+  if (blockId && ok && !stopped) readStats(session, blockId);
   recheckAfterInstall();
   pump(session);
+}
+
+// Statements that run a test or a model R can write up, as a quick first
+// look before asking R, which reads the code properly.
+const STATS_CALL = /\b(t\.test|wilcox\.test|chisq\.test|cor\.test|aov|lm)\s*\(/;
+
+/** Asks R for the write-up of a test or model the statement ran, and puts
+ * it on the statement's result. Live runs are left alone, since they rerun
+ * on every pause in typing. */
+function readStats(session: string, blockId: string) {
+  const block = getState().blocks[blockId];
+  if (!block || block.live || !STATS_CALL.test(block.code)) return;
+  api
+    .stats(session, block.code)
+    .then((report) => {
+      const current = getState().blocks[blockId];
+      if (!report.found || !current) return;
+      updateBlock(blockId, { stats: report });
+      // A fitted model prints nothing, so its write-up is what there is to
+      // see, and it takes the stage as a printed result would.
+      editor.refreshGutter();
+      if (sessionOfFile(current.file) === activeKey()) showOnStage(`b:${blockId}`);
+    })
+    .catch(() => {});
 }
 
 // A statement that takes this long gets a summary of where its time went.

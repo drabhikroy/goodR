@@ -6,7 +6,7 @@
 // screen can be exercised without a desktop build.
 
 import type { Completions } from "./completion";
-import type { AppEvent, AnswerEvent, Brief, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
+import type { AppEvent, AnswerEvent, Brief, StatsReport, LatexStatus, RunProfile, UndoResult, BundleList, ExportEvent, ExportResult, AssistantContext, AssistantStatus, AssistantTask, ChatTurn, MachineSpecs, ModelCatalog, SetupEvent, AppInfo, DataMeta, DataPreview, DataRow, HelpPage, MenuState, PackageInfo, PlotExport, ProjectInfo, ProjectTemplate, REvent, RenderEvent, RenderResult, RenderTarget, RInstall, RObject, SessionContext, SessionInfo, Settings } from "./types";
 
 /** Everything the interface may ask of the system. Each method maps to one
  * Rust command, listed in the same order as in src-tauri/src/lib.rs. */
@@ -79,6 +79,9 @@ export interface Backend {
   brief(session: string, name: string): Promise<Brief>;
   /** Code restyled by styler, or that styler is missing, or why it failed. */
   style(session: string, code: string): Promise<{ missing: boolean; text?: string; error?: string }>;
+  /** The APA sentence and assumption checks for a test or model, when the
+   * statement runs one. */
+  stats(session: string, code: string): Promise<StatsReport>;
   /** Runs code in a new R, with no saved objects or startup files, in the
    * folder of `file` or its project, and says where it first failed. */
   freshCheck(file: string | null, code: string): Promise<{ ok: boolean; line: number | null; message: string; ran: number }>;
@@ -221,6 +224,7 @@ async function tauriBackend(): Promise<Backend> {
     undo: (session) => invoke("r_undo", { session }),
     brief: (session, name) => invoke("r_brief", { session, name }),
     style: (session, code) => invoke("r_style", { session, code }),
+    stats: (session, code) => invoke("r_stats", { session, code }),
     freshCheck: (file, code) => invoke("fresh_check", { file, code }),
     freshStop: () => invoke("fresh_stop"),
     cite: (session, kind, query) => invoke("r_cite", { session, kind, query }),

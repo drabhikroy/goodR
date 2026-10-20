@@ -800,6 +800,14 @@ async fn r_undo(state: State<'_, AppState>, session: String) -> CommandResult<Va
     parse_helper_json(&text).map_err(text_error)
 }
 
+/// The write-up of a statistical test or model: an APA sentence and its
+/// assumptions checked, or found false for any other statement.
+#[tauri::command]
+async fn r_stats(state: State<'_, AppState>, session: String, code: String) -> CommandResult<Value> {
+    let text = current(&state, &session).await?.query(&rsession::helpers::stats_call(&code)).await.map_err(text_error)?;
+    parse_helper_json(&text).map_err(text_error)
+}
+
 /// Code restyled by styler, for Tidy code.
 #[tauri::command]
 async fn r_style(state: State<'_, AppState>, session: String, code: String) -> CommandResult<Value> {
@@ -1006,6 +1014,7 @@ pub fn run() {
             r_set_palette,
             r_plot_style,
             r_cite,
+            r_stats,
             bib_add,
             r_set_working_dir,
             r_data_meta,

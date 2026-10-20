@@ -530,6 +530,239 @@ local({
                ",\"repos\":", .gf_str(getOption("repos")[[1]]), "}"), "\n")
   }
 
+  # The write-up for a statistical test or model: one sentence in APA
+  # style, ready to paste into a paper, and its assumptions checked in
+  # plain words. It reads a statement such as t.test(len ~ supp, data =
+  # ToothGrowth) or fit <- lm(y ~ x). An assigned result is read as it is.
+  # A printed one is computed again, which is safe because these functions
+  # only compute. Any other statement is left alone.
+  gf$.gf_stats_fns <- c("t.test", "wilcox.test", "chisq.test", "cor.test", "aov", "lm")
+
+  gf$.gf_to_json <- function(x) {
+    if (is.null(x)) return("null")
+    if (is.list(x)) {
+      if (length(x) && !is.null(names(x))) {
+        return(paste0("{", paste(paste0(.gf_str(names(x)), ":", vapply(x, .gf_to_json, "")), collapse = ","), "}"))
+      }
+      return(.gf_array(vapply(x, .gf_to_json, "")))
+    }
+    if (!length(x) || is.na(x[1])) return("null")
+    if (is.logical(x)) return(tolower(as.character(x[1])))
+    if (is.numeric(x)) return(if (is.finite(x[1])) format(x[1], digits = 15) else "null")
+    .gf_str(x[1])
+  }
+
+  # Numbers as APA style writes them: two decimals, p to three with no
+  # leading zero, and values that cannot pass one, such as r, without it.
+  gf$.gf_apa_p <- function(p) if (is.na(p)) "p = NA" else if (p < 0.001) "p < .001" else paste0("p = ", sub("^0", "", sprintf("%.3f", p)))
+  gf$.gf_apa <- function(x, digits = 2) sprintf(paste0("%.", digits, "f"), x)
+  gf$.gf_apa_unit <- function(x, digits = 2) sub("^(-?)0\\.", "\\1.", sprintf(paste0("%.", digits, "f"), x))
+  gf$.gf_apa_df <- function(df) if (abs(df - round(df)) < 1e-8) as.character(round(df)) else sprintf("%.2f", df)
+
+  # One assumption: what was looked at, whether it holds (NA when there is
+  # too little to judge), what was found, and what to do when it does not.
+  gf$.gf_check <- function(name, ok, detail, advice = "") list(name = name, ok = ok, detail = detail, advice = advice)
+
+  gf$.gf_normal_check <- function(x, what) {
+    x <- x[is.finite(x)]
+    name <- paste("Normal shape of", what)
+    if (length(x) < 3) return(.gf_check(name, NA, "There are too few values to judge."))
+    if (length(x) > 5000) return(.gf_check(name, TRUE, paste("With", length(x), "values, the result hardly depends on the shape of the data.")))
+    p <- stats::shapiro.test(x)$p.value
+    if (p >= 0.05) return(.gf_check(name, TRUE, paste0("The Shapiro-Wilk test finds no clear departure from a normal shape (", .gf_apa_p(p), ").")))
+    .gf_check(name, FALSE, paste0("The Shapiro-Wilk test suggests the shape is not normal (", .gf_apa_p(p), ")."),
+      if (length(x) >= 30) "With 30 or more values this matters little, since the test stays accurate." else "With so few values, a rank based test that assumes no shape is safer.")
+  }
+
+  gf$.gf_outlier_check <- function(groups) {
+    out <- sum(vapply(groups, function(x) length(grDevices::boxplot.stats(x[is.finite(x)])$out), 0))
+    if (out == 0) return(.gf_check("Extreme values", TRUE, "No value lies far outside the rest."))
+    .gf_check("Extreme values", FALSE, paste(.gf_plural(out, "value"), "lie far outside the rest, as a box plot would mark them."),
+      "Check they are real and not typing errors. Report the result with and without them if they change it.")
+  }
+
+  # The values a test was given, read from its own arguments: the groups of
+  # a formula such as len ~ supp, or the vectors x and y.
+  gf$.gf_stats_groups <- function(call) {
+    args <- as.list(call)[-1]
+    if (!length(args)) return(list())
+    keys <- names(args)
+    if (is.null(keys)) keys <- rep("", length(args))
+    first <- eval(args[[1]], globalenv())
+    if (inherits(first, "formula")) {
+      data <- if ("data" %in% keys) eval(args[["data"]], globalenv()) else environment(first)
+      frame <- stats::model.frame(first, data = data)
+      if (ncol(frame) > 1) return(split(frame[[1]], frame[[2]]))
+      return(list(frame[[1]]))
+    }
+    unnamed <- which(keys == "")
+    y <- if ("y" %in% keys) eval(args[["y"]], globalenv()) else if (length(unnamed) > 1) eval(args[[unnamed[2]]], globalenv()) else NULL
+    Filter(Negate(is.null), list(first, y))
+  }
+
+  gf$.gf_stats_t <- function(res, call) {
+    groups <- tryCatch(.gf_stats_groups(call), error = function(e) list())
+    paired <- isTRUE(tryCatch(eval(call$paired, globalenv()), error = function(e) FALSE))
+    welch <- grepl("Welch", res$method)
+    d <- NA
+    if (length(groups) == 2 && is.numeric(groups[[1]]) && is.numeric(groups[[2]])) {
+      a <- groups[[1]][is.finite(groups[[1]])]
+      b <- groups[[2]][is.finite(groups[[2]])]
+      d <- if (paired && length(a) == length(b)) mean(a - b) / stats::sd(a - b) else
+        (mean(a) - mean(b)) / sqrt(((length(a) - 1) * stats::var(a) + (length(b) - 1) * stats::var(b)) / (length(a) + length(b) - 2))
+    } else if (length(groups) == 1 && is.numeric(groups[[1]])) {
+      mu <- if (is.null(res$null.value)) 0 else res$null.value[[1]]
+      a <- groups[[1]][is.finite(groups[[1]])]
+      d <- (mean(a) - mu) / stats::sd(a)
+    }
+    ci <- res$conf.int
+    sentence <- paste0("t(", .gf_apa_df(res$parameter[[1]]), ") = ", .gf_apa(res$statistic[[1]]), ", ", .gf_apa_p(res$p.value),
+      if (!is.null(ci)) paste0(", 95% CI [", .gf_apa(ci[1]), ", ", .gf_apa(ci[2]), "]") else "",
+      if (is.finite(d)) paste0(", d = ", .gf_apa(d)) else "")
+    checks <- list()
+    if (paired && length(groups) == 2) {
+      checks <- c(checks, list(.gf_normal_check(groups[[1]] - groups[[2]], "the differences")))
+    } else {
+      labels <- if (length(groups) == 2) paste("group", if (is.null(names(groups))) c("1", "2") else names(groups)) else "the values"
+      for (k in seq_along(groups)) if (is.numeric(groups[[k]])) checks <- c(checks, list(.gf_normal_check(groups[[k]], labels[k])))
+    }
+    if (length(groups) == 2 && !paired) {
+      ratio <- max(stats::var(groups[[1]], na.rm = TRUE), stats::var(groups[[2]], na.rm = TRUE)) / min(stats::var(groups[[1]], na.rm = TRUE), stats::var(groups[[2]], na.rm = TRUE))
+      checks <- c(checks, list(if (welch) .gf_check("Equal spread", TRUE, "This is Welch's test, which does not need the two groups to spread equally.") else if (ratio <= 4)
+        .gf_check("Equal spread", TRUE, paste0("The larger variance is ", .gf_apa(ratio, 1), " times the smaller, within the usual limit of 4.")) else
+        .gf_check("Equal spread", FALSE, paste0("The larger variance is ", .gf_apa(ratio, 1), " times the smaller."), "Leave out var.equal = TRUE, so R uses Welch's test, which allows for it.")))
+    }
+    if (length(groups)) checks <- c(checks, list(.gf_outlier_check(groups)))
+    list(found = TRUE, title = res$method, sentence = sentence, checks = checks)
+  }
+
+  gf$.gf_stats_wilcox <- function(res) {
+    letter <- names(res$statistic)
+    list(found = TRUE, title = res$method, sentence = paste0(letter, " = ", .gf_apa(res$statistic[[1]], if (letter %in% c("W", "V")) 1 else 2), ", ", .gf_apa_p(res$p.value)),
+      checks = list(.gf_check("Normal shape", TRUE, "A rank based test like this one does not assume any shape.")))
+  }
+
+  gf$.gf_stats_chisq <- function(res) {
+    observed <- res$observed
+    n <- sum(observed)
+    expected <- res$expected
+    v <- if (is.matrix(observed) && min(dim(observed)) > 1) sqrt(res$statistic[[1]] / (n * (min(dim(observed)) - 1))) else NA
+    sentence <- paste0("χ²(", .gf_apa_df(res$parameter[[1]]), ", N = ", n, ") = ", .gf_apa(res$statistic[[1]]), ", ", .gf_apa_p(res$p.value),
+      if (is.finite(v)) paste0(", V = ", .gf_apa_unit(v)) else "")
+    small <- mean(expected < 5)
+    check <- if (all(expected >= 5)) .gf_check("Expected counts", TRUE, "Every cell expects at least 5 cases.") else if (small <= 0.2 && all(expected >= 1))
+      .gf_check("Expected counts", TRUE, paste0(round(small * 100), "% of cells expect fewer than 5 cases, within the usual limit of 20%.")) else
+      .gf_check("Expected counts", FALSE, paste0(round(small * 100), "% of cells expect fewer than 5 cases."), "Use fisher.test() on the same table, which is exact for small counts.")
+    list(found = TRUE, title = res$method, sentence = sentence, checks = list(check))
+  }
+
+  gf$.gf_stats_cor <- function(res, call) {
+    pearson <- grepl("Pearson", res$method)
+    est <- res$estimate[[1]]
+    sentence <- if (pearson) paste0("r(", .gf_apa_df(res$parameter[[1]]), ") = ", .gf_apa_unit(est), ", ", .gf_apa_p(res$p.value),
+      if (!is.null(res$conf.int)) paste0(", 95% CI [", .gf_apa_unit(res$conf.int[1]), ", ", .gf_apa_unit(res$conf.int[2]), "]") else "") else
+      paste0(if (grepl("Kendall", res$method)) "τ" else "rₛ", " = ", .gf_apa_unit(est), ", ", .gf_apa_p(res$p.value))
+    checks <- list()
+    if (pearson) {
+      groups <- tryCatch(.gf_stats_groups(call), error = function(e) list())
+      if (length(groups) == 2) checks <- list(.gf_normal_check(groups[[1]], "the first variable"), .gf_normal_check(groups[[2]], "the second variable"), .gf_outlier_check(groups))
+    } else {
+      checks <- list(.gf_check("Normal shape", TRUE, "A rank correlation like this one does not assume any shape."))
+    }
+    list(found = TRUE, title = res$method, sentence = sentence, checks = checks)
+  }
+
+  # Spread of residuals: whether their size grows with the fitted values,
+  # by regressing the squared residuals on them (the Breusch-Pagan idea).
+  gf$.gf_spread_check <- function(fit) {
+    r <- stats::residuals(fit)
+    f <- stats::fitted(fit)
+    if (length(unique(f)) < 3) return(.gf_check("Equal spread", NA, "There are too few distinct fitted values to judge."))
+    aux <- summary(stats::lm(I(r^2) ~ f))
+    stat <- length(r) * aux$r.squared
+    p <- stats::pchisq(stat, 1, lower.tail = FALSE)
+    if (p >= 0.05) return(.gf_check("Equal spread", TRUE, paste0("The residuals spread about evenly across the fitted values (", .gf_apa_p(p), ").")))
+    .gf_check("Equal spread", FALSE, paste0("The residuals spread more for some fitted values than others (", .gf_apa_p(p), ")."),
+      "Standard errors may be off. The sandwich package gives ones that allow for uneven spread.")
+  }
+
+  gf$.gf_influence_check <- function(fit) {
+    cook <- stats::cooks.distance(fit)
+    cut <- 4 / length(cook)
+    big <- sum(cook > cut, na.rm = TRUE)
+    if (big == 0) return(.gf_check("Influential points", TRUE, "No single case pulls the fit much on its own."))
+    worst <- names(which.max(cook))
+    .gf_check("Influential points", big <= max(1, length(cook) * 0.05), paste0(.gf_plural(big, "case"), " pull the fit more than usual (Cook's distance above ", .gf_apa(cut), "). The strongest is row ", worst, "."),
+      "Look at those rows. Refit without them to see whether the result changes.")
+  }
+
+  gf$.gf_stats_lm <- function(fit) {
+    s <- summary(fit)
+    fs <- s$fstatistic
+    p <- if (is.null(fs)) NA else stats::pf(fs[1], fs[2], fs[3], lower.tail = FALSE)
+    sentence <- if (is.null(fs)) paste0("R² = ", .gf_apa_unit(s$r.squared)) else
+      paste0("F(", fs[2], ", ", fs[3], ") = ", .gf_apa(fs[1]), ", ", .gf_apa_p(p), ", R² = ", .gf_apa_unit(s$r.squared), ", adjusted R² = ", .gf_apa_unit(s$adj.r.squared))
+    coefs <- s$coefficients
+    terms <- lapply(seq_len(min(nrow(coefs), 8)), function(k) list(
+      term = rownames(coefs)[k],
+      sentence = paste0("b = ", .gf_apa(coefs[k, 1]), ", SE = ", .gf_apa(coefs[k, 2]), ", t(", s$df[2], ") = ", .gf_apa(coefs[k, 3]), ", ", .gf_apa_p(coefs[k, 4]))))
+    checks <- list(.gf_normal_check(stats::residuals(fit), "the residuals"), .gf_spread_check(fit), .gf_influence_check(fit))
+    x <- stats::model.matrix(fit)[, -1, drop = FALSE]
+    if (ncol(x) > 1) {
+      vif <- vapply(seq_len(ncol(x)), function(j) 1 / (1 - summary(stats::lm(x[, j] ~ x[, -j]))$r.squared), 0)
+      worst <- max(vif)
+      checks <- c(checks, list(if (worst < 5) .gf_check("Predictors overlap", TRUE, paste0("The predictors are distinct enough (largest VIF ", .gf_apa(worst, 1), ").")) else
+        .gf_check("Predictors overlap", FALSE, paste0(colnames(x)[which.max(vif)], " overlaps strongly with the other predictors (VIF ", .gf_apa(worst, 1), ")."), "Its own estimate is unstable. Consider dropping or combining overlapping predictors.")))
+    }
+    list(found = TRUE, title = "Linear model", sentence = sentence, terms = terms, checks = checks)
+  }
+
+  gf$.gf_stats_aov <- function(fit) {
+    table <- summary(fit)[[1]]
+    rows <- trimws(rownames(table))
+    resid <- which(rows == "Residuals")
+    total <- sum(table[["Sum Sq"]])
+    effects <- setdiff(seq_along(rows), resid)
+    terms <- lapply(effects, function(k) list(
+      term = rows[k],
+      sentence = paste0("F(", table[k, "Df"], ", ", table[resid, "Df"], ") = ", .gf_apa(table[k, "F value"]), ", ", .gf_apa_p(table[k, "Pr(>F)"]),
+        ", η² = ", .gf_apa_unit(table[k, "Sum Sq"] / total))))
+    checks <- list(.gf_normal_check(stats::residuals(fit), "the residuals"))
+    frame <- stats::model.frame(fit)
+    if (ncol(frame) == 2 && is.factor(frame[[2]])) {
+      p <- stats::fligner.test(stats::residuals(fit), frame[[2]])$p.value
+      checks <- c(checks, list(if (p >= 0.05) .gf_check("Equal spread", TRUE, paste0("The groups spread about equally (Fligner-Killeen ", .gf_apa_p(p), ").")) else
+        .gf_check("Equal spread", FALSE, paste0("The groups spread unequally (Fligner-Killeen ", .gf_apa_p(p), ")."), "oneway.test() compares the means without assuming equal spread.")))
+    }
+    list(found = TRUE, title = "Analysis of variance", sentence = if (length(terms)) terms[[1]]$sentence else "", terms = if (length(terms) > 1) terms else list(), checks = checks)
+  }
+
+  gf$.gf_stats_read <- function(code) {
+    parsed <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
+    if (length(parsed) != 1) return(list(found = FALSE))
+    e <- parsed[[1]]
+    name <- NULL
+    if (is.call(e) && (identical(e[[1]], as.name("<-")) || identical(e[[1]], as.name("="))) && is.name(e[[2]])) {
+      name <- as.character(e[[2]])
+      e <- e[[3]]
+    }
+    if (!is.call(e) || !is.name(e[[1]]) || !(as.character(e[[1]]) %in% .gf_stats_fns)) return(list(found = FALSE))
+    fn <- as.character(e[[1]])
+    res <- if (!is.null(name) && exists(name, envir = globalenv())) get(name, envir = globalenv()) else eval(e, globalenv())
+    switch(fn,
+      t.test = .gf_stats_t(res, e),
+      wilcox.test = .gf_stats_wilcox(res),
+      chisq.test = .gf_stats_chisq(res),
+      cor.test = .gf_stats_cor(res, e),
+      lm = .gf_stats_lm(res),
+      aov = .gf_stats_aov(res))
+  }
+
+  gf$.gf_stats <- function(code) {
+    out <- tryCatch(suppressWarnings(.gf_stats_read(code)), error = function(e) list(found = FALSE))
+    cat(.gf_to_json(out), "\n")
+  }
+
   # Each helper looks up its siblings in this environment first, so a person
   # who happens to define a function with the same name cannot break them.
   for (name in ls(gf, all.names = TRUE)) environment(gf[[name]]) <- gf
@@ -621,6 +854,11 @@ pub fn style_call(code: &str) -> String {
 }
 
 /// Asks for the quick help shown when the pointer rests on a function.
+/// Asks for the write-up of the test or model a statement runs, if any.
+pub fn stats_call(code: &str) -> String {
+    format!(".gf_stats({})", r_string(code))
+}
+
 pub fn brief_call(name: &str) -> String {
     format!(".gf_brief({})", r_string(name))
 }

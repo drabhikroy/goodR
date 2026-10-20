@@ -2566,6 +2566,7 @@ body.is-resizing-columns * {
 /* The prompt sits under the script, where the eye already is when
    writing R, as a panel of its own on the backdrop. */
 .composer {
+  position: relative;
   flex: none;
   margin-top: 0.6rem;
   padding: 0.55rem 0.7rem 0.45rem;
@@ -2574,9 +2575,21 @@ body.is-resizing-columns * {
   box-shadow: 0 0 0 1px var(--panel-edge);
 }
 
+/* The drag edge sits in the gap above the prompt, as the other edges sit
+   in the gaps between panels. */
+.splitter.composer-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.6rem;
+}
+
+.composer-box {
+  display: flex;
+}
+
 .composer .console-input {
-  min-height: 3rem;
-  max-height: 14rem;
+  height: 100%;
   border: 1px solid var(--border-strong);
   border-radius: 0.75rem;
   background: var(--code-bg);
@@ -3441,8 +3454,11 @@ body.is-resizing-columns * {
 
 /* Settings panes and the New Project dialog */
 
+/* Settings keeps one height whichever pane is open, so the window does not
+   jump as the person moves between panes. A longer pane scrolls inside. */
 .settings-layout {
   display: flex;
+  height: min(38rem, calc(100vh - 9rem));
   min-height: 0;
   overflow: hidden;
 }
@@ -3478,7 +3494,8 @@ body.is-resizing-columns * {
 
 .settings-layout .dialog-body {
   flex: 1;
-  min-height: 24rem;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .template-grid {
@@ -4737,8 +4754,10 @@ legend {
   font-size: var(--code-size);
   line-height: var(--code-line);
   font-variant-ligatures: var(--code-ligatures);
-  white-space: pre;
-  overflow-x: auto;
+  /* The sample wraps rather than scrolls, so all of it shows at any code
+     size without a scroll bar to reach. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .choices.fonts {
@@ -5485,6 +5504,19 @@ legend {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
+}
+
+.tour-text {
+  display: grid;
+}
+
+.tour-text > div {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.tour-text > div.is-current {
+  visibility: visible;
 }
 
 .tour h2 {
@@ -6440,4 +6472,99 @@ legend {
 
 .field-optional {
   font-weight: 400;
+}
+
+/* The write-up of a test or model, under its result: the sentence to
+   paste in a paper, and the assumptions, summed up in one line that
+   opens to show each. */
+.stats-writeup {
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.75rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+
+.stats-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stats-title {
+  font-weight: 600;
+}
+
+.stats-head .button {
+  margin-left: auto;
+}
+
+.stats-sentence {
+  margin: 0.3rem 0;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+  font-size: 0.88rem;
+}
+
+.stats-terms {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  margin: 0.3rem 0;
+  font-size: 0.86rem;
+}
+
+.stats-terms div {
+  display: contents;
+}
+
+.stats-terms dd {
+  margin: 0;
+  font-family: var(--code-font, "DM Mono", ui-monospace, monospace);
+}
+
+.stats-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 0.2rem;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stats-toggle svg:last-child {
+  margin-left: auto;
+}
+
+.stats-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stats-checks li {
+  display: flex;
+  gap: 0.55rem;
+  padding: 0.4rem 0.2rem;
+  border-top: 1px solid var(--border);
+}
+
+.stats-checks li > svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.stats-checks p {
+  margin: 0.1rem 0 0;
+  color: var(--text-muted);
+}
+
+.stats-checks .stats-advice {
+  color: var(--text);
 }

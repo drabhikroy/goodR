@@ -43,7 +43,7 @@ export function applyTheme(settings: ThemeSettings) {
   const root = document.documentElement;
   const values: Record<string, string> = {
     ...tokens.modes[mode],
-    ...tokens.palettes[settings.palette][mode],
+    ...paletteColors(settings.palette, mode),
   };
   for (const [key, value] of Object.entries(values)) root.style.setProperty(cssName(key), value);
   root.dataset.mode = mode;
@@ -68,6 +68,13 @@ export function applyTheme(settings: ThemeSettings) {
   root.dataset.reading = settings.readingWidth ? "narrow" : "full";
   // Paper is a light page, so the browser's own controls stay light on it.
   root.style.colorScheme = mode === "dark" ? "dark" : "light";
+}
+
+/** A palette's status and syntax colors for a mode. Paper is a light page,
+ * so it takes each palette's light colors. */
+export function paletteColors(palette: PaletteName, mode: Mode) {
+  const set = tokens.palettes[palette] ?? tokens.palettes.standard;
+  return mode === "dark" ? set.dark : set.light;
 }
 
 export function plotColors(palette: PaletteName): string[] {

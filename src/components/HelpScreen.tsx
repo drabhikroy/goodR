@@ -563,9 +563,7 @@ function AboutTopic() {
   return (
     <>
       <p>This is version {version}.</p>
-      <p>
-        Your work stays on your computer. The app does not track what you do, and you do not need an account. R runs through ark, the R kernel from Posit.
-      </p>
+      <p>R runs through ark, the R kernel from Posit.</p>
       <p>You are free to use it for anything noncommercial, such as study, research, teaching, or work at a charity or public body. It is published under the PolyForm Noncommercial License 1.0.0.</p>
       <div className="help-actions">
         <button type="button" className="button" onClick={() => openUrl("issues")}>

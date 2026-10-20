@@ -169,7 +169,15 @@ export type UndoResult = { ok: boolean; restored?: string[]; removed?: string[] 
 
 /** A function's quick help: its package, the title of its help page, and
  * how it is called. */
-export type Brief = { found: boolean; package?: string; title?: string; usage?: string };
+/** One assumption of a test or model: whether it holds, or null when there
+ * is too little to judge, what was found, and what to do when it fails. */
+export type StatsCheck = { name: string; ok: boolean | null; detail: string; advice: string };
+
+/** The write-up of a test or model: an APA sentence, one per term for
+ * models with several, and the assumptions checked. */
+export type StatsReport = { found: boolean; title?: string; sentence?: string; terms?: { term: string; sentence: string }[]; checks?: StatsCheck[] };
+
+export type Brief ={ found: boolean; package?: string; title?: string; usage?: string };
 
 export type RObject = { name: string; kind: "data" | "model" | "function" | "list" | "value"; class: string; summary: string; columns: string[] };
 

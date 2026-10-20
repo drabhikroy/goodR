@@ -24,12 +24,7 @@ something new, with a script, a Quarto or R Markdown report, a Shiny app,
 and a project, and Open, with a script or a project, each with a line
 saying what it makes. On the right, a card offers the example
 project and the tour, above recent projects and recent scripts grouped by
-day. Help, About, and Settings sit at the top right](docs/images/opening-dark.png)
-
-Your work stays on your computer. The app does not track what you do,
-and you do not need an account. It reaches the network only when R itself does, such as when
-you install a package from CRAN, and, if you set up the optional assistant,
-to download Ollama and the models you choose.
+day. Help and Settings sit at the top right](docs/images/opening-dark.png)
 
 ## What it does
 

@@ -253,7 +253,7 @@ export function createMockBackend(): Backend {
     recentProjects: [{ path: PROJECT_FILE, openedAt: now - 1800 }],
     sessionProject: "",
     consoleHeight: 230,
-    consoleInputHeight: 56,
+    consoleInputHeight: 96,
     inspectorWidth: 520,
     paneSplit: 45,
     appearance: "light",
@@ -772,6 +772,31 @@ export function createMockBackend(): Backend {
     style: async (_session, code) => {
       if ((window as unknown as { goodforNoStyler?: boolean }).goodforNoStyler && !installed.has("styler")) return { missing: true };
       return { missing: false, text: code.replace(/\s*<-\s*/g, " <- ").replace(/,(?=\S)/g, ", ") };
+    },
+    // A fixed write-up for any lm() or t.test(), as R's helper gives one.
+    // Other statements have none, as in R. The numbers are the penguin
+    // model's, so a screen of the example reads true.
+    stats: async (_session, code) => {
+      await delay(80);
+      if (/\blm\(/.test(code)) {
+        return {
+          found: true,
+          title: "Linear model",
+          sentence: "F(1, 340) = 1070.74, p < .001, R² = .76, adjusted R² = .76",
+          terms: [
+            { term: "(Intercept)", sentence: "b = -5780.83, SE = 305.81, t(340) = -18.90, p < .001" },
+            { term: "flipper_len", sentence: "b = 49.69, SE = 1.52, t(340) = 32.72, p < .001" },
+          ],
+          checks: [
+            { name: "Normal shape of the residuals", ok: true, detail: "The Shapiro-Wilk test finds no clear departure from a normal shape (p = .126).", advice: "" },
+            { name: "Equal spread", ok: false, detail: "The residuals spread more for some fitted values than others (p = .012).", advice: "Standard errors may be off. The sandwich package gives ones that allow for uneven spread." },
+          ],
+        };
+      }
+      if (/\bt\.test\(/.test(code)) {
+        return { found: true, title: "Welch Two Sample t-test", sentence: "t(55.31) = 1.92, p = .061, 95% CI [-0.17, 7.57], d = 0.49", checks: [{ name: "Extreme values", ok: true, detail: "No value lies far outside the rest.", advice: "" }] };
+      }
+      return { found: false };
     },
     // A fresh run passes, unless a test names the line that fails with
     // window.goodforFreshFail.

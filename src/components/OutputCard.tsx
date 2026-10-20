@@ -18,6 +18,7 @@ import { askAssistantAboutError } from "../lib/assistant";
 import * as editor from "../lib/editor";
 import { explainError, userFrames } from "../lib/errors";
 import { isQuiet, SLOW_MS, useStore, type Block, type OutputItem } from "../lib/store";
+import { StatsWriteUp } from "./StatsWriteUp";
 import { StreamText } from "./StreamText";
 import { ChartIcon, CopyIcon, ExpandIcon, EyeIcon, HollowIcon, PauseIcon, PlayIcon, RingIcon, PencilIcon, SaveIcon, SparkIcon, StopIcon, TriangleIcon, UndoIcon } from "./Icons";
 
@@ -131,6 +132,7 @@ export function OutputCard({ blockId, showLine = false }: { blockId: string; sho
             ))}
           </div>
         )}
+        {block.stats && !collapsed && <StatsWriteUp report={block.stats} />}
       </div>
     </section>
   );

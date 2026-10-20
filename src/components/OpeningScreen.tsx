@@ -104,9 +104,6 @@ export function OpeningScreen() {
           <button type="button" className="button quiet" onClick={showHelpScreen}>
             Help
           </button>
-          <button type="button" className="button quiet" onClick={() => openDialog("about")}>
-            About
-          </button>
           <button type="button" className="button quiet" onClick={() => openDialog("settings")}>
             Settings
           </button>
@@ -217,7 +214,6 @@ export function OpeningScreen() {
       <footer className="opening-footer">
         <span>Version {version}</span>
         <span>PolyForm Noncommercial 1.0.0</span>
-        <span>Your work stays on your computer</span>
       </footer>
     </div>
   );

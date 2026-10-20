@@ -1473,7 +1473,6 @@ function AboutDialog() {
     ["Runs R with", `ark ${info?.arkVersion ?? ""}, by Posit Software, PBC, under the MIT License`],
     ["License", "PolyForm Noncommercial 1.0.0"],
     ["Copyright", "2026 Abhik Roy"],
-    ["Your data", "Stays on your computer. There is no account to make."],
   ];
   return (
     <Modal title="About" onClose={close}>

@@ -236,8 +236,17 @@ export function Tour() {
         <svg key={step} className="vignette" viewBox="0 0 320 170" aria-hidden="true">
           {current.art}
         </svg>
-        <h2 id="tour-title">{current.title}</h2>
-        <p>{current.body()}</p>
+        {/* Every step's words share one place, with only the current one
+            shown, so the card keeps the height of the longest step and the
+            buttons stay put from step to step. */}
+        <div className="tour-text">
+          {STEPS.map((item, index) => (
+            <div key={item.title} className={index === step ? "is-current" : ""} aria-hidden={index === step ? undefined : true}>
+              <h2 id={index === step ? "tour-title" : undefined}>{item.title}</h2>
+              <p>{item.body()}</p>
+            </div>
+          ))}
+        </div>
         <div className="tour-dots" aria-label={`Step ${step + 1} of ${STEPS.length}`} role="img">
           {STEPS.map((item, index) => (
             <span key={item.title} className={`tour-dot ${index === step ? "is-current" : index < step ? "is-done" : ""}`} />

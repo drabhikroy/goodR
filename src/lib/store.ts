@@ -10,7 +10,7 @@ import type { GuideTarget } from "./guide";
 import type { ShinyFinding } from "./shinyCheck";
 import type { ShinyGraph } from "./shinyGraph";
 import type { Frame } from "./shinyTrace";
-import type { LatexStatus, RunProfile } from "./types";
+import type { LatexStatus, RunProfile, StatsReport } from "./types";
 import type { AppFailure, AppInfo, AssistantStatus, PackageInfo, ProjectInfo, ProjectTemplate, RenderFailure, RenderTarget, RInstall, RObject, SetupEvent, Settings } from "./types";
 
 /** Where R is in its life: not started, starting, idle, running, stopped
@@ -79,6 +79,9 @@ export type Block = {
   /** Set on a result kept from the last time the app was open. Its
    * objects are not in R until the code runs again. */
   restored?: boolean;
+  /** The APA write-up and assumption checks, when the statement ran a
+   * test or a model. */
+  stats?: StatsReport;
 };
 
 /** A run this long is worth a note on its result. Shorter ones would only
@@ -89,7 +92,7 @@ export const SLOW_MS = 1000;
  * beside the line rather than a result. A slow one still gets a result,
  * since how long it took, and why, is worth seeing. */
 export function isQuiet(block: Block) {
-  return block.status === "ok" && block.items.length === 0 && !block.paused && block.duration < SLOW_MS;
+  return block.status === "ok" && block.items.length === 0 && !block.stats && !block.paused && block.duration < SLOW_MS;
 }
 
 /** One line or block in the console record. */
@@ -321,7 +324,7 @@ export const defaultSettings: Settings = {
   recentProjects: [],
   sessionProject: "",
   consoleHeight: 230,
-  consoleInputHeight: 56,
+  consoleInputHeight: 96,
   inspectorWidth: 520,
   paneSplit: 45,
   appearance: "system",
