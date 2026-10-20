@@ -116,9 +116,9 @@ export async function init() {
   api = await backend();
   const [info, loaded, installs] = await Promise.all([api.appInfo(), api.loadSettings(), api.listRInstalls()]);
   const settings: Settings = { ...defaultSettings, ...loaded };
-  // Earlier versions offered results beside, below, or in a console, and
-  // put them under each line by default. Until the person chooses, results
-  // go to the canvas, where plots have the room to be seen.
+  // Results go to the canvas, where plots have room to be seen, unless the
+  // person has chosen to show them under each line. Any other saved layout
+  // value is read as the canvas.
   if (settings.outputLayout !== "inline" || !settings.layoutChosen) settings.outputLayout = "canvas";
   setState({ info, settings, installs, loaded: true });
   applyTheme(settings);
@@ -355,11 +355,14 @@ function chooseRIfNeeded(settings: Settings) {
 
 /** Looks for R again, for someone who has just installed it. */
 export function rescanR() {
-  api.listRInstalls().then((installs) => {
-    setState({ installs });
-    if (installs.length) patchSession(activeKey(), (session) => ({ r: { ...session.r, status: "none" } }));
-    chooseRIfNeeded(getState().settings);
-  });
+  api
+    .listRInstalls()
+    .then((installs) => {
+      setState({ installs });
+      if (installs.length) patchSession(activeKey(), (session) => ({ r: { ...session.r, status: "none" } }));
+      chooseRIfNeeded(getState().settings);
+    })
+    .catch((error) => notify(String(error), "error"));
 }
 
 // Settings.
@@ -912,7 +915,7 @@ function focusPane(show: () => void, tab: string) {
       tab === "help" ? document.querySelector<HTMLElement>("#sheet-help input")
       : tab === "assistant" ? document.querySelector<HTMLElement>("#assistant-input")
       : tab === "feed" ? document.querySelector<HTMLElement>("#canvas-feed")
-      : tab === "objects" ? document.querySelector<HTMLElement>("#object-chips button")
+      : tab === "objects" ? document.querySelector<HTMLElement>("#object-cards button")
       : null;
     (field ?? document.querySelector<HTMLElement>(`[data-sheet="${tab}"]`))?.focus();
   }, 30);
@@ -946,6 +949,8 @@ export async function refreshPackages() {
 
 /** Attaches or detaches a package, through the console so the code shows. */
 export function setPackageAttached(name: string, attach: boolean) {
+  // The name goes into R code, so only a valid package name is accepted.
+  if (!PACKAGE_NAME.test(name)) return;
   // The box changes at once. The list is read again from R after the code
   // runs, which corrects it if attaching failed.
   patchSession(activeKey(), (session) => ({ packages: session.packages?.map((item) => (item.name === name ? { ...item, loaded: attach } : item)) ?? null }));
@@ -1122,8 +1127,8 @@ function rememberTabs() {
  * Saves a file. An untitled file, or Save As, asks for a name in the system
  * Save dialog first.
  */
-export async function saveFile(path: string | null = getState().active, saveAs = false, automatic = false) {
-  if (!path || path.startsWith("data:")) return;
+export async function saveFile(path: string | null = getState().active, saveAs = false, automatic = false): Promise<string | null> {
+  if (!path || path.startsWith("data:")) return null;
   let target = path;
   if (path.startsWith("untitled:") || saveAs) {
     const tab = getState().tabs.find((item) => item.path === path);
@@ -1132,11 +1137,14 @@ export async function saveFile(path: string | null = getState().active, saveAs =
       notify(String(error), "error");
       return null;
     });
-    if (!chosen) return;
+    if (!chosen) return null;
+    // The tab may have closed while the Save dialog was open. Its text is
+    // gone then, and writing would leave an empty file.
+    if (!getState().tabs.some((item) => item.path === path)) return null;
     // Two tabs on one file would overwrite each other's saves.
     if (chosen !== path && getState().tabs.some((item) => item.path === chosen)) {
       notify(`${baseName(chosen)} is already open in another tab. Close it first, or save under another name.`, "error");
-      return;
+      return null;
     }
     target = chosen;
   }
@@ -1144,7 +1152,7 @@ export async function saveFile(path: string | null = getState().active, saveAs =
     await api.writeText(target, editor.getText(path));
   } catch (error) {
     notify(`Could not save. ${String(error)}`, "error");
-    return;
+    return null;
   }
   if (target !== path) {
     editor.renameDocument(path, target);
@@ -1169,6 +1177,7 @@ export async function saveFile(path: string | null = getState().active, saveAs =
     announce(`Saved ${baseName(target)}`);
     onSaved(target);
   }
+  return target;
 }
 
 /**
@@ -1195,7 +1204,9 @@ function setTabDirty(path: string, dirty: boolean) {
 }
 
 // Work that follows typing waits for a pause, so typing never stutters.
-let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+// Each file waits for its own pause, so typing in a second file does not
+// cancel the save of the first.
+const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let changeTimer: ReturnType<typeof setTimeout> | undefined;
 let liveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -1206,10 +1217,14 @@ function onDocumentChanged(path: string) {
   // With saving automatically on, a file with a name saves a moment after
   // typing stops. A new file still asks for its name with Save.
   if (getState().settings.autosave && !path.startsWith("untitled:")) {
-    clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(() => {
-      if (editor.isDirty(path)) saveFile(path, false, true);
-    }, 1500);
+    clearTimeout(autosaveTimers.get(path));
+    autosaveTimers.set(
+      path,
+      setTimeout(() => {
+        autosaveTimers.delete(path);
+        if (editor.isDirty(path)) saveFile(path, false, true);
+      }, 1500),
+    );
   }
   clearTimeout(changeTimer);
   changeTimer = setTimeout(() => {
@@ -1331,9 +1346,23 @@ function describeSession(session: string) {
   return "";
 }
 
-/** Shortens a home folder path to ~ for display, as Finder and Terminal do. */
+/**
+ * Shortens a path for display. The home folder becomes ~, as Finder and
+ * Terminal show it, and a folder in iCloud is named as Finder names it:
+ * iCloud Drive for the drive itself, and iCloud Drive/Pages for the folder
+ * an app such as Pages keeps there, rather than the hidden folder inside
+ * the Library that holds them.
+ */
 export function shortPath(path: string) {
-  return path.replace(/^\/Users\/[^/]+|^\/home\/[^/]+|^[A-Z]:\\Users\\[^\\]+/, "~");
+  const home = path.replace(/^\/Users\/[^/]+|^\/home\/[^/]+|^[A-Z]:\\Users\\[^\\]+/, "~");
+  const cloud = /^~\/Library\/Mobile Documents\/([^/]+)(\/.*)?$/.exec(home);
+  if (!cloud) return home;
+  const [, container, rest = ""] = cloud;
+  if (container === "com~apple~CloudDocs") return `iCloud Drive${rest}`;
+  // Another app's container, such as iCloud~com~apple~Pages, shows its
+  // Documents folder in Finder under the app's name.
+  const documents = /^\/Documents(\/.*)?$/.exec(rest);
+  return documents ? `iCloud Drive/${container.split("~").pop()}${documents[1] ?? ""}` : home;
 }
 
 /** Starts a fresh R for the session on show. Objects are gone afterward,
@@ -1446,6 +1475,9 @@ async function pump(session: string) {
   line.current = { job, run };
   await followScript(session, job.file);
   await stepR(session, job.batch);
+  // A restart or a closed session while waiting replaces or removes this
+  // line, and the job belongs to an R that is gone.
+  if (sessionLines.get(session) !== line) return;
   // What R is running, for the progress shown once a run takes a while.
   const total = line.totals.get(job.batch) ?? 1;
   const left = line.queue.filter((item) => item.batch === job.batch).length;
@@ -1697,6 +1729,7 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
       const at = (lines.get(blockId) ?? block.toLine) + 1;
       announce(stopped ? `Stopped at line ${at}` : ok ? `Line ${at} finished` : `Line ${at} did not run. ${problemTitles.get(blockId) ?? ""}`.trim());
     }
+    problemTitles.delete(blockId);
   }
   patchSession(session, (state) => ({ pendingInput: null, r: { ...state.r, lastDuration: blockId ? getState().blocks[blockId]?.duration ?? 0 : state.r.lastDuration } }));
   // The last result of a run is brought into view, so output never lands
@@ -1712,6 +1745,8 @@ function finishRun(session: string, run: string, ok: boolean, stopped: boolean) 
       line.queue = line.queue.filter((item) => item.batch !== job.batch);
     }
     if (job.console && !ok && !stopped) suggestFromConsoleError();
+    // A run's count is needed only while its statements are waiting.
+    if (!line.queue.some((item) => item.batch === job.batch)) line.totals.delete(job.batch);
   }
   // The statement just finished was timed by R. Its time is summarized
   // before the next statement starts, or now, when nothing else waits.
@@ -2267,13 +2302,13 @@ function runLive(path: string) {
   if (existing?.paused || existing?.code === code) return;
   // Only complete statements run live. Half typed code would mostly error.
   api.isComplete(session, code).then((status) => {
-    if (status !== "complete" || sessionOf(session).r.status !== "ready") return;
+    // The file may have closed, or another taken its place, while R read it.
+    if (status !== "complete" || sessionOf(session).r.status !== "ready" || getState().active !== path) return;
     const block = newBlock(path, code, range.from, range.to, true);
     enqueue([{ code, batch: crypto.randomUUID(), blockId: block.id, file: path, session }]);
   }).catch(() => {});
 }
 
-/** Runs a result's statement again, as it reads in the editor now. */
 /** Hides or shows a card's result, keeping its code and title bar. */
 export function toggleResult(blockId: string) {
   updateBlock(blockId, (block) => ({ collapsed: !block.collapsed }));
@@ -2297,6 +2332,7 @@ export async function copyResult(blockId: string) {
   }
 }
 
+/** Runs a result's statement again, as it reads in the editor. */
 export function runBlockAgain(blockId: string) {
   const block = getState().blocks[blockId];
   const session = sessionOfFile(block?.file);
@@ -2396,13 +2432,17 @@ async function checkPackages(path: string) {
   }
 }
 
+// A package name as CRAN allows it. Names are checked against this before
+// they are written into R code, so nothing else can reach R that way.
+const PACKAGE_NAME = /^[A-Za-z][A-Za-z0-9.]*$/;
+
 // Names being installed, checked again once the install finishes.
 let installing: string[] = [];
 
 /** Installs packages through the console, so progress and any errors are
  * in plain view. Names are checked so nothing else can reach R this way. */
 export function installPackages(names: string[]) {
-  const clean = names.map((name) => name.trim()).filter((name) => /^[A-Za-z][A-Za-z0-9.]*$/.test(name));
+  const clean = names.map((name) => name.trim()).filter((name) => PACKAGE_NAME.test(name));
   const session = activeKey();
   if (!clean.length || !requireR(session)) return;
   installing = [...installing, ...clean];

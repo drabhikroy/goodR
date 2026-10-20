@@ -15,7 +15,7 @@
 
 import type { Backend } from "./backend";
 import * as editor from "./editor";
-import { notify, openDialog, sessionOfFile } from "./app";
+import { activateTab, notify, openDialog, sessionOfFile } from "./app";
 import { isDocument } from "./chunks";
 import { getState, sessionOf } from "./store";
 
@@ -131,6 +131,12 @@ export async function citeDoi(doi: string): Promise<string | null> {
   const edit = bibliographyEdit(editor.getText(active));
   if (edit) editor.replaceSpan(active, edit.at, edit.at, edit.insert);
   openDialog(null);
+  // The citation goes at the cursor of the document it was asked for, which
+  // comes back to the front if another took its place during the lookup.
+  if (getState().active !== active) {
+    if (!getState().tabs.some((tab) => tab.path === active)) return null;
+    activateTab(active);
+  }
   editor.insertAtCursor(`[@${key}]`);
   notify(`Cited as [@${key}]. The reference is in references.bib, and the list of references appears when the document renders.`);
   return null;

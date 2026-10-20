@@ -73,6 +73,9 @@ export async function explainAtCursor() {
   }
   const items: string[] = steps.calls.map((name) => (titles.has(name) ? `${name}(): ${titles.get(name)}` : `${name}()`));
   if (steps.assigns) items.push(`The result is stored as ${steps.assigns}, so later lines can use it.`);
+  // The note goes beside the code it explains, so it is not shown when
+  // another file came to the front while R read the help titles.
+  if (getState().active !== target.file) return;
   const assistantReady = Boolean(getState().assistant.model);
   editor.showNote(target.from, () => explanationDom(items, steps.pipes, ready, assistantReady));
 }

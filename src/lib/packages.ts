@@ -41,7 +41,8 @@ function codeOnly(text: string): string {
       out += "\n";
       continue;
     }
-    if (ch === '"' || ch === "'") quote = ch;
+    // A backtick name, such as `my data`, can hold a # that is not a comment.
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
     out += ch;
   }
   return out;

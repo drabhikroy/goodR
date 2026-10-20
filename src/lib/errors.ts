@@ -131,8 +131,17 @@ export function maskText(code: string): string {
   let i = 0;
   while (i < code.length) {
     const ch = code[i];
+    const raw = ch === "r" || ch === "R" ? /^[rR](["'])(-*)([([{])/.exec(code.slice(i, i + 40)) : null;
     if (ch === "#") {
       while (i < code.length && code[i] !== "\n") out[i++] = " ";
+    } else if (raw && !/[\w.]/.test(code[i - 1] ?? "")) {
+      // A raw string, such as r"(a "quoted" word)", ends only at its own
+      // closing bracket and quote, so the quotes inside it are text.
+      const closer = { "(": ")", "[": "]", "{": "}" }[raw[3]] + raw[2] + raw[1];
+      const close = code.indexOf(closer, i + raw[0].length);
+      const stop = close === -1 ? code.length : close + closer.length;
+      for (let at = i + raw[0].length; at < stop - (close === -1 ? 0 : closer.length); at += 1) if (code[at] !== "\n") out[at] = " ";
+      i = stop;
     } else if (ch === '"' || ch === "'" || ch === "`") {
       i += 1;
       while (i < code.length && code[i] !== ch) {

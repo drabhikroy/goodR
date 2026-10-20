@@ -41,7 +41,7 @@ export function reportFromResults(blocks: Block[], title: string, today: string)
 
   const out = [
     "---",
-    `title: "${title.replace(/"/g, "'")}"`,
+    `title: "${title.replace(/\\/g, "\\\\").replace(/"/g, "'")}"`,
     `date: ${today}`,
     "format: html",
     "---",

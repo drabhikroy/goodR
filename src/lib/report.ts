@@ -77,8 +77,7 @@ export async function renderReport(target: RenderTarget = "asWritten", file: str
   // These saves are part of rendering, so they do not count as a save that
   // starts another render.
   if (active.startsWith("untitled:")) {
-    await saveFile(active, false, true);
-    const saved = getState().active;
+    const saved = await saveFile(active, false, true);
     if (!saved || saved.startsWith("untitled:")) return;
     active = saved;
   } else if (editor.isDirty(active)) {

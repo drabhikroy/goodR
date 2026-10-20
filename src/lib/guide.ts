@@ -15,7 +15,7 @@ export const TARGETS: Record<GuideTarget, { label: string; selector: string }> =
   stage: { label: "The stage", selector: ".stage" },
   timeline: { label: "The timeline", selector: ".timeline" },
   prompt: { label: "The R prompt", selector: ".composer" },
-  objects: { label: "Objects in R", selector: "#object-chips" },
+  objects: { label: "Objects in R", selector: "#object-cards" },
   sheets: { label: "Help, Packages, History, Assistant", selector: ".canvas-tools" },
   search: { label: "Search", selector: ".search-field" },
   session: { label: "This script's R", selector: ".r-status" },

@@ -49,11 +49,16 @@ export async function checkFromScratch() {
   setState({ freshCheck: { file: active, status: "running", line: null, message: "", ran: 0 } });
   try {
     const result = await api.freshCheck(tab.untitled ? null : active, code);
+    // Stop, or a closed banner, ends the check, and its late answer is
+    // left unshown.
+    const check = getState().freshCheck;
+    if (!check || check.file !== active || check.status !== "running") return;
     setState({ freshCheck: { file: active, status: result.ok ? "ok" : "failed", line: result.line, message: result.message, ran: result.ran } });
     // The line that failed is underlined, as an error from a run is.
     const failed = result.line !== null ? text.split("\n")[result.line]?.trim() : "";
-    if (!result.ok && result.line !== null && failed) editor.markProblem(active, result.line, failed, 0, "Fails in a new R");
+    if (!result.ok && result.line !== null && failed && getState().tabs.some((item) => item.path === active)) editor.markProblem(active, result.line, failed, 0, "Fails in a new R");
   } catch (error) {
+    if (getState().freshCheck?.status !== "running") return;
     setState({ freshCheck: null });
     notify(String(error), "error");
   }

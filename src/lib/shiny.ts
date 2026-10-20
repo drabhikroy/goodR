@@ -224,6 +224,10 @@ export async function applyShinyFix(fix: ShinyFix) {
 // server, and global.R, which both can use.
 const SPLIT_FILES = ["ui.R", "server.R", "global.R"];
 
+// Counts checks, so a slow read from disk cannot put an earlier file's
+// findings over those of the file checked after it.
+let checkCount = 0;
+
 /**
  * Reads a Shiny app's code for likely mistakes and underlines them, for
  * the file in front and the files beside it that make up the same app.
@@ -235,6 +239,7 @@ export async function checkShinyFile(path: string | null) {
     if (getState().shinyCheck) setState({ shinyCheck: null });
     return;
   }
+  const check = (checkCount += 1);
   const name = baseName(path);
   const folder = folderOf(path);
   const paths = SPLIT_FILES.includes(name) ? SPLIT_FILES.map((file) => `${folder}/${file}`) : [path];
@@ -244,6 +249,7 @@ export async function checkShinyFile(path: string | null) {
     const text = open ? editor.getText(file) : await api.readText(file).catch(() => null);
     if (text !== null && text !== undefined) files.push({ file, text });
   }
+  if (check !== checkCount) return;
   const findings: ShinyFinding[] = checkShinyApp(files);
   // The map of how the app's parts connect is read from the same files.
   setState({ shinyCheck: { file: path, findings, graph: shinyGraph(files) } });
@@ -315,8 +321,7 @@ export async function openShare(file: string | null = getState().shinyApp?.file 
     return;
   }
   if (file.startsWith("untitled:")) {
-    await saveFile(file);
-    file = getState().active;
+    file = await saveFile(file);
     if (!file || file.startsWith("untitled:")) return;
   }
   const id = crypto.randomUUID();

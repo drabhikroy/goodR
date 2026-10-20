@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkShinyApp } from "../../src/lib/shinyCheck";
+import { checkShinyApp, tokenize } from "../../src/lib/shinyCheck";
 import { describePlace, parseFrame, placeOf } from "../../src/lib/shinyTrace";
 import exampleApp from "../../examples/shiny-launches/app.R?raw";
 import basicApp from "../../examples/shiny-basic/app.R?raw";
@@ -143,5 +143,13 @@ describe("the Shiny examples", () => {
         "output$sumary has no place in the UI",
       ].sort(),
     );
+  });
+});
+
+describe("tokenize, raw strings and numbers", () => {
+  it("reads a raw string with quotes inside as one string", () => {
+    const tokens = tokenize('x <- r"(say "hi")" + 1e-5');
+    expect(tokens.map((token) => token.kind)).toEqual(["ident", "op", "string", "op", "number"]);
+    expect(tokens[2].value).toBe('say "hi"');
   });
 });

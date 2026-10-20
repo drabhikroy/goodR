@@ -17,8 +17,8 @@ const ROOT = "/Users/demo/Documents/penguins";
 const EXAMPLES_ROOT = "/Users/demo/Documents/R Examples";
 const EXAMPLE_FILES = import.meta.glob("../../examples/**/*", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
-// The example scripts. They mirror the penguins example on the design
-// canvas, so screens can be compared with the designs directly.
+// The example scripts: a short penguins analysis that exercises each kind
+// of result, so every screen has something real to show.
 const FILES: Record<string, string> = {
   [`${ROOT}/analysis.R`]: [
     "# Penguin measurements, first look",
@@ -379,7 +379,7 @@ export function createMockBackend(): Backend {
     // Detaching takes a package off the search path, as in R.
     const detached = /detach\("package:(\w+)"/.exec(trimmed);
     if (detached) r.attached.delete(detached[1]);
-        // The misspelled column from the design canvas error example.
+    // A misspelled column, for the error explanation.
     if (trimmed.includes("flipper_length_mm")) return error("object 'flipper_length_mm' not found");
         // Installs stream progress to stderr, as install.packages does.
     const install = /install\.packages\((.+)\)/.exec(trimmed);
@@ -439,7 +439,7 @@ export function createMockBackend(): Backend {
       emit(r, { kind: "output", run, text: null, html: null, png: fakePlot(true), svg: null, displayId: r.currentPlot, update: true });
       return true;
     }
-    // confint prints the interval table from the design canvas.
+    // confint prints a table of intervals, as R does.
     if (/^confint\(/.test(trimmed)) {
       emit(r, { kind: "output", run, text: TABLES.confint, html: null, png: null, svg: null });
       return true;

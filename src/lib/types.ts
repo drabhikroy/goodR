@@ -39,7 +39,7 @@ export type Settings = {
   layer: Layer;
   outputLayout: OutputLayout;
   /** Set once the person chooses where results go. Until then they go to
-   * the canvas, whatever an earlier version saved. */
+   * the canvas, whatever layout the settings file holds. */
   layoutChosen: boolean;
   /** Set once the tour has been seen, so it opens by itself only once. */
   tourSeen: boolean;

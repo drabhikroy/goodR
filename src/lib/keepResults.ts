@@ -1,10 +1,9 @@
 // Results kept between visits.
 //
-// Closing the app used to leave an empty canvas, so the plot made an hour
-// ago was gone until the whole script ran again. Now the results in each
-// session's feed are kept on this computer, in the browser storage the
-// window already has, and come back when the app opens beside the scripts
-// that made them. Each is marked as from last time, since the objects
+// The results in each session's feed are kept on this computer, in the
+// browser storage the window already has, and come back when the app
+// opens beside the scripts that made them, so a plot made an hour ago is
+// still there after a restart without running the whole script again. Each is marked as from last time, since the objects
 // behind it are not in R until the code runs again, and running it
 // replaces the old result with a new one as usual. A file opened later
 // gets its results back when it opens.
@@ -27,14 +26,35 @@ const PLOT_LIMIT = 3_000_000;
 
 type Kept = Pick<Block, "file" | "code" | "fromLine" | "toLine" | "status" | "items" | "duration">;
 
+// The database stays open for as long as the window is, and is opened
+// again only after a failure, so each save does not add a connection.
+let database: Promise<IDBDatabase> | null = null;
+
 /** Opens the app's own database, making its one table the first time. */
 function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // Another window asking for a newer version, or the browser closing
+      // the database, ends this connection.
+      db.onversionchange = () => {
+        db.close();
+        database = null;
+      };
+      db.onclose = () => {
+        database = null;
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("The results database is in use."));
+  }).catch((error) => {
+    database = null;
+    throw error;
   });
+  return database;
 }
 
 async function read(): Promise<Kept[]> {
@@ -52,7 +72,9 @@ async function write(kept: Kept[]) {
     const transaction = db.transaction(STORE, "readwrite");
     transaction.objectStore(STORE).put(kept, KEY);
     transaction.oncomplete = () => resolve();
+    // A full disk aborts the transaction rather than failing the request.
     transaction.onerror = () => resolve();
+    transaction.onabort = () => resolve();
   });
 }
 
@@ -88,7 +110,10 @@ function scheduleSave() {
     const print = kept.map((item) => `${item.file}:${item.toLine}:${item.items.length}:${item.status}`).join("|");
     if (print === lastSaved) return;
     lastSaved = print;
-    write(kept).catch(() => {});
+    // A failed save is tried again on the next change.
+    write(kept).catch(() => {
+      lastSaved = "";
+    });
   }, 1500);
 }
 

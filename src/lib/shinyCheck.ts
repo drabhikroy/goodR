@@ -53,6 +53,18 @@ export function tokenize(text: string): Token[] {
       continue;
     }
     const start = { line, col };
+    // Raw strings, such as r"(C:\path)", hold quotes and backslashes as
+    // they are, and end only at their own closing bracket and quote.
+    const raw = /^[rR](["'])(-*)([([{])/.exec(text.slice(i, i + 40));
+    if (raw && !/[\w.]/.test(text[i - 1] ?? "")) {
+      const closer = { "(": ")", "[": "]", "{": "}" }[raw[3]] + raw[2] + raw[1];
+      const close = text.indexOf(closer, i + raw[0].length);
+      const length = (close === -1 ? text.length : close + closer.length) - i;
+      const body = text.slice(i, i + length);
+      advance(length);
+      tokens.push({ kind: "string", text: body, value: body.slice(raw[0].length, close === -1 ? undefined : -closer.length), line: start.line, col: start.col, end: start.line === line ? col : start.col + length });
+      continue;
+    }
     if (ch === '"' || ch === "'" || ch === "`") {
       let j = i + 1;
       while (j < text.length && text[j] !== ch) j += text[j] === "\\" ? 2 : 1;
@@ -67,7 +79,8 @@ export function tokenize(text: string): Token[] {
       tokens.push({ kind: "ident", text: word[0], value: word[0], line: start.line, col: start.col, end: col });
       continue;
     }
-    const number = /^\d[\w.]*/.exec(text.slice(i, i + 50));
+    // Numbers such as 2, 0.5, .5, 1e-5, 0x1F, and 10L, read as one token.
+    const number = /^(?:0[xX][\da-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)[\w.]*/.exec(text.slice(i, i + 50));
     if (number) {
       advance(number[0].length);
       tokens.push({ kind: "number", text: number[0], value: number[0], line: start.line, col: start.col, end: col });

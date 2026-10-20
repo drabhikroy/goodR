@@ -79,18 +79,21 @@ const documentLanguage = () =>
 /** R as CodeMirror understands it, shared by the editor and the console. */
 export const rLanguage = () => StreamLanguage.define(rMode);
 
-/** Renders an output block. Set by the interface, which owns React. */
-// The editor does not know about React. The app supplies a function that
-// draws a card into a container and returns how to remove it.
+// The editor does not know about React. The interface supplies a function
+// that draws a card into a container and returns how to remove it.
 type BlockRenderer = (container: HTMLElement, blockId: string) => () => void;
 let renderBlock: BlockRenderer = () => () => {};
 export function setBlockRenderer(renderer: BlockRenderer) {
   renderBlock = renderer;
 }
 
+// How to remove each card, by the container it is in. CodeMirror can draw
+// one widget more than once, so the removal belongs to the container
+// rather than to the widget.
+const cleanups = new WeakMap<HTMLElement, () => void>();
+
 /** The container CodeMirror places under a line for an output card. */
 class OutputWidget extends WidgetType {
-  private cleanup: (() => void) | null = null;
   constructor(readonly blockId: string) {
     super();
   }
@@ -103,13 +106,14 @@ class OutputWidget extends WidgetType {
     const container = document.createElement("div");
     container.className = "cm-output-block";
     container.dataset.block = this.blockId;
-    this.cleanup = renderBlock(container, this.blockId);
+    cleanups.set(container, renderBlock(container, this.blockId));
     return container;
   }
-  destroy() {
-    this.cleanup?.();
+  destroy(dom: HTMLElement) {
+    cleanups.get(dom)?.();
+    cleanups.delete(dom);
   }
-    // Clicks inside a card belong to the card, not the editor.
+  // Clicks inside a card belong to the card, not the editor.
   ignoreEvent() {
     return true;
   }
@@ -182,8 +186,8 @@ const refreshMarkers = StateEffect.define<null>();
 
 // Lines worth pointing at: the statement R is running now, the statement
 // whose result the pointer or focus is on, and the statement whose output
-// is on the stage, so the script always shows where the stage came from. Each is a range of
-// zero based line numbers, or null. They are short lived, so they are not
+// is on the stage, so the script always shows where the stage came from.
+// Each is a range of zero based line numbers, or null. They are short lived, so they are not
 // moved with edits.
 type Marks = { running: [number, number] | null; linked: [number, number] | null; staged: [number, number] | null };
 const setMark = StateEffect.define<{ kind: keyof Marks; range: [number, number] | null }>();
@@ -431,8 +435,7 @@ export function setResultText(read: (blockId: string) => string | null) {
 /**
  * Copying a selection that runs across results takes the results too, in
  * the order they appear, so what is pasted matches what was selected on
- * screen. CodeMirror on its own copies only the code, and a drag across
- * several results then seemed to copy only part of them. Settings can turn
+ * screen. CodeMirror by itself copies only the code. Settings can turn
  * this off for people who want code alone.
  */
 const copyWithResults = EditorView.domEventHandlers({
@@ -488,7 +491,6 @@ const visibleWidth = ViewPlugin.fromClass(
   },
 );
 
-/** Callbacks the editor needs from the rest of the app. */
 // What the editor tells the app: edits, cursor moves, run shortcuts, and
 // presses on a chunk's Run button.
 type Hooks = {
@@ -581,8 +583,6 @@ const chunkBands = (path: string) =>
     { decorations: (plugin) => plugin.decorations },
   );
 
-/** Everything a document needs: line numbers, history, search, brackets,
- * the R language, colors, output cards, and keys. */
 /** What quick help says about a name: a heading, such as "mean, from
  * base", and a few short lines under it. */
 export type QuickHelp = { heading: string; lines: { text: string; code?: boolean }[] };
@@ -715,6 +715,8 @@ export function insertSnippet(template: string) {
   view.focus();
 }
 
+/** Everything a document needs: line numbers, history, search, brackets,
+ * the R language, colors, output cards, and keys. */
 function extensions(path: string): Extension[] {
   const isDoc = isDocument(path);
   const isR = !isDoc && (/\.(R|r|Rprofile)$/.test(path) || /^untitled:\d+$/.test(path));
@@ -728,11 +730,10 @@ function extensions(path: string): Extension[] {
     : [];
   return [
     prefsSlot.of(prefExtensions()),
+    // The browser paints the selection, above every line background, such
+    // as the active line or a result's code band. CodeMirror's own
+    // selection layer would sit behind those backgrounds, so it is left out.
     history(),
-    // The browser paints the selection itself. CodeMirror's own selection
-    // layer sits behind the text, so any line with its own background, such
-    // as the active line or a result's code band, covered it and nothing
-    // looked selected. The browser's selection paints above every background.
     indentOnInput(),
     bracketMatching(),
     // Suggestions come from R. Its Tab binding sits ahead of the keymap
@@ -759,7 +760,7 @@ function extensions(path: string): Extension[] {
     lintField,
     cells,
     // Statements that ran without printing anything get a check in this
-    // gutter instead of an empty card, as in the design.
+    // gutter instead of an empty card.
     gutter({
       class: "cm-ran-gutter",
       lineMarker(gutterView, line) {
@@ -1009,8 +1010,10 @@ export function blockLines(path: string): Map<string, number> {
 export function replaceWord(path: string, fromLine: number, toLine: number, from: string, to: string) {
   const state = stateOf(path);
   if (!state) return;
-  const start = state.doc.line(fromLine + 1).from;
-  const end = state.doc.line(Math.min(state.doc.lines, toLine + 1)).to;
+  // The lines may have moved since the result was made, so they are kept
+  // inside the document.
+  const start = state.doc.line(Math.min(state.doc.lines, Math.max(1, fromLine + 1))).from;
+  const end = state.doc.line(Math.min(state.doc.lines, Math.max(1, toLine + 1))).to;
   const text = state.sliceDoc(start, end);
   const pattern = new RegExp(`(?<![\\w.])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.])`, "g");
   const changes = [...text.matchAll(pattern)].map((match) => ({ from: start + (match.index ?? 0), to: start + (match.index ?? 0) + from.length, insert: to }));
@@ -1031,7 +1034,7 @@ export function replaceLines(path: string, fromLine: number, toLine: number, tex
 export function replacePlaces(path: string, places: { line: number; from: number; to: number }[], text: string) {
   const state = stateOf(path);
   if (!state || !places.length) return;
-  const changes = places.map((place) => {
+  const changes = places.filter((place) => place.line < state.doc.lines).map((place) => {
     const row = state.doc.line(place.line + 1);
     return { from: row.from + place.from, to: row.from + place.to, insert: text };
   });
