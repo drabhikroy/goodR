@@ -523,6 +523,19 @@ image, and attaches it to a draft release. The certificate and Apple
 credentials are repository secrets: `CSC_LINK`, `CSC_KEY_PASSWORD`,
 `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`.
 
+To make the same signed disk image on a Mac instead, with the certificate in
+the login keychain:
+
+```bash
+export APPLE_ID="you@example.com"
+export APPLE_PASSWORD="app-specific-password"
+export APPLE_TEAM_ID="ABCDE12345"
+scripts/release-mac.sh
+```
+
+It runs the checks, builds, signs, and notarizes the app, notarizes and
+staples `Good-For.dmg`, and writes `Good-For.dmg.sha256` beside it.
+
 Installed copies update themselves through Tauri's updater, which checks
 each download against a public key built into the app. To turn this on,
 make a key pair once and keep the private half safe:
