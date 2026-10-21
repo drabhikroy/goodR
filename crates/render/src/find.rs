@@ -3,7 +3,7 @@
 //! Apps opened from the Dock or Finder on a Mac do not see the PATH a
 //! terminal sets up, so Quarto is looked for in the places its installer
 //! and the IDEs that bundle it put it, as well as on the PATH. R is never
-//! searched for here: the app already knows which R the user chose, and a
+//! searched for here: the app already knows which R the person chose, and a
 //! report renders with that same R.
 
 use std::path::{Path, PathBuf};
@@ -18,10 +18,6 @@ pub struct Tools {
     /// The folder holding a Pandoc that R Markdown can use, when one was
     /// found. Quarto carries its own, which serves both.
     pub pandoc_dir: Option<PathBuf>,
-    /// The folder of the LaTeX to use, when there is one.
-    pub latex: Option<PathBuf>,
-    /// Whether Render as PDF uses LaTeX rather than Typst.
-    pub pdf_with_latex: bool,
 }
 
 impl Tools {
@@ -29,7 +25,7 @@ impl Tools {
     pub fn locate(r_home: &Path) -> Tools {
         let quarto = find_quarto();
         let pandoc_dir = quarto.as_deref().and_then(pandoc_dir);
-        Tools { quarto, rscript: rscript(r_home), pandoc_dir, latex: None, pdf_with_latex: false }
+        Tools { quarto, rscript: rscript(r_home), pandoc_dir }
     }
 }
 
