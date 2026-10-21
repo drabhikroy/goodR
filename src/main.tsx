@@ -19,6 +19,8 @@ import "@fontsource-variable/victor-mono/wght.css";
 import "@fontsource-variable/victor-mono/wght-italic.css";
 import "@fontsource/monaspace-neon/400.css";
 import "@fontsource/monaspace-neon/400-italic.css";
+import "@fontsource/monaspace-radon/400.css";
+import "@fontsource/monaspace-radon/400-italic.css";
 import "@fontsource/commit-mono/400.css";
 import "@fontsource/commit-mono/400-italic.css";
 import "@fontsource-variable/geist-mono/wght.css";

@@ -23,7 +23,7 @@ function cssName(key: string) {
 
 /** Each code typeface with fallbacks, so code always shows in a monospace
  * face even before the bundled font has loaded. */
-export const CODE_FONTS: Record<CodeFont, { label: string; stack: string; ligatures: boolean }> = {
+export const CODE_FONTS: Record<CodeFont, { label: string; stack: string; ligatures: boolean; comments?: string; note?: string }> = {
   "dm-mono": { label: "DM Mono", stack: '"DM Mono", ui-monospace, monospace', ligatures: false },
   "jetbrains-mono": { label: "JetBrains Mono", stack: '"JetBrains Mono Variable", ui-monospace, monospace', ligatures: true },
   "ibm-plex-mono": { label: "IBM Plex Mono", stack: '"IBM Plex Mono", ui-monospace, monospace', ligatures: false },
@@ -38,6 +38,23 @@ export const CODE_FONTS: Record<CodeFont, { label: string; stack: string; ligatu
   "atkinson-hyperlegible-mono": { label: "Atkinson Hyperlegible Mono", stack: '"Atkinson Hyperlegible Mono Variable", ui-monospace, monospace', ligatures: false },
   "intel-one-mono": { label: "Intel One Mono", stack: '"Intel One Mono", ui-monospace, monospace', ligatures: false },
   system: { label: "The system's monospace", stack: "ui-monospace, Menlo, Consolas, monospace", ligatures: false },
+  // Pairings: one face for code and another, a script or handwritten
+  // italic, for comments. Fira Code iScript cannot be shipped, since its
+  // italic is the commercial Script12, so it is used when installed and
+  // otherwise stands in with Fira Code and Victor Mono's italic.
+  "fira-code-iscript": {
+    label: "Fira Code iScript",
+    stack: '"Fira Code iScript", "Fira Code Variable", ui-monospace, monospace',
+    ligatures: true,
+    comments: '"Fira Code iScript", "Victor Mono Variable", ui-monospace, monospace',
+    note: "Uses Fira Code iScript when it is installed on this computer, and Fira Code with Victor Mono's script italic when it is not.",
+  },
+  "jetbrains-mono-radon": {
+    label: "JetBrains Mono with handwritten comments",
+    stack: '"JetBrains Mono Variable", ui-monospace, monospace',
+    ligatures: true,
+    comments: '"Monaspace Radon", ui-monospace, monospace',
+  },
 };
 
 /** Line height for each spacing choice. */
@@ -70,7 +87,7 @@ export function applyTheme(settings: ThemeSettings) {
   // Script italics: comments in Victor Mono's flowing italic, whatever the
   // code's own typeface, the effect of Fira Code iScript with a typeface
   // that is free to bundle.
-  root.style.setProperty("--comment-font", settings.scriptItalics ? '"Victor Mono Variable", ui-monospace, monospace' : "inherit");
+  root.style.setProperty("--comment-font", font.comments ?? (settings.scriptItalics ? '"Victor Mono Variable", ui-monospace, monospace' : "inherit"));
   root.dataset.results = settings.resultStyle === "plain" ? "plain" : "cards";
   const reduce = settings.reduceMotion || Boolean(motionQuery?.matches);
   root.dataset.motion = reduce ? "reduce" : "full";

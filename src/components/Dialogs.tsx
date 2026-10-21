@@ -3,7 +3,7 @@
 // returns focus to where it was.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { isDefaultLayout, resetLayout, resetSettings, openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
+import { isDefaultLayout, resetApp, resetLayout, resetSettings, openHelp, chooseDataFile, chooseProjectFolder, chooseR, createDocument, createProject, exportPlot, hasPackage, previewData, runImport, installPackages, openDialog, openUrl, runCommand, setOutputLayout, shortPath, togglePalette, updateSettings, baseName, insertSnippetById } from "../lib/app";
 import { documentFileName, type DocumentFormat, type DocumentKind } from "../lib/chunks";
 import { explainApp, exportApp, previewExport, revealExport, stopExport } from "../lib/shiny";
 import { COMMANDS, keyLabel, searchCommands, searchSnippets, visibleCommands } from "../lib/commands";
@@ -90,6 +90,7 @@ export function Dialogs() {
       {dialog === "askOnline" && <AskOnlineDialog />}
       {dialog === "fixProblems" && <FixProblemsDialog />}
       {dialog === "fileHistory" && <FileHistoryDialog />}
+      {dialog === "resetApp" && <ResetAppDialog />}
       {palette && <CommandPalette />}
     </>
   );
@@ -168,8 +169,8 @@ function SettingsDialog() {
       {/* Resetting is kept apart from the choices, at the foot, and asks
           first, so it is found when wanted and never pressed by accident. */}
       <div className="dialog-foot settings-foot">
-        <button type="button" className="button quiet" onClick={() => resetSettings(null)}>
-          Reset all settings
+        <button type="button" className="button quiet" onClick={() => openDialog("resetApp")}>
+          Reset the app
         </button>
         <button type="button" className="button" onClick={() => resetSettings(pane)}>
           Reset {PANES.find((item) => item.id === pane)?.label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}
@@ -330,6 +331,7 @@ function CodePane() {
             </Radio>
           ))}
         </div>
+        {font.note && <p className="hint">{font.note}</p>}
       </fieldset>
       <fieldset>
         <legend>Size</legend>
@@ -360,10 +362,12 @@ function CodePane() {
       <fieldset>
         <legend>Comments</legend>
         <label className="check">
-          <input type="checkbox" checked={settings.scriptItalics} onChange={(event) => updateSettings({ scriptItalics: event.target.checked })} />
+          <input type="checkbox" checked={Boolean(font.comments) || settings.scriptItalics} disabled={Boolean(font.comments)} onChange={(event) => updateSettings({ scriptItalics: event.target.checked })} />
           <span>
             Write comments in a script italic
-            <span className="hint">Comments take the flowing italic of Victor Mono, beside whichever typeface the code uses, so notes stand apart from code at a glance.</span>
+            <span className="hint">
+              {font.comments ? `${font.label} sets its own face for comments.` : "Comments take the flowing italic of Victor Mono, beside whichever typeface the code uses, so notes stand apart from code at a glance."}
+            </span>
           </span>
         </label>
       </fieldset>
@@ -1769,6 +1773,48 @@ function CommandPalette() {
         <p className="hint palette-foot">
           {getState().settings.layer === "essentials" ? "Showing the Essentials commands. Choose Everything in Settings, under Menus, for more." : "Showing every command."}
         </p>
+      </div>
+    </Modal>
+  );
+}
+
+/** Reset the app: what it puts back, listed, with the parts beyond the
+ * settings left to choose. It says plainly what is never touched. */
+function ResetAppDialog() {
+  const [choices, setChoices] = useState({ recent: false, history: false, results: false, r: false });
+  const toggle = (key: keyof typeof choices) => (event: React.ChangeEvent<HTMLInputElement>) => setChoices({ ...choices, [key]: event.target.checked });
+  return (
+    <Modal title="Reset the app" onClose={close}>
+      <div className="dialog-body">
+        <p>This puts every setting and the layout back as they were when the app was new, and shows the tour again.</p>
+        <fieldset>
+          <legend>Also reset</legend>
+          <label className="check">
+            <input type="checkbox" checked={choices.recent} onChange={toggle("recent")} />
+            <span>The lists of recent scripts and projects</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={choices.history} onChange={toggle("history")} />
+            <span>Earlier versions of files</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={choices.results} onChange={toggle("results")} />
+            <span>Results kept from last time</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={choices.r} onChange={toggle("r")} />
+            <span>The R in use, so it is chosen again next time</span>
+          </label>
+        </fieldset>
+        <p className="hint">Your scripts, data, projects, installed packages, and downloaded models are never touched, and open tabs stay open.</p>
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="button" onClick={close}>
+          Cancel
+        </button>
+        <button type="button" className="button primary" onClick={() => resetApp(choices)}>
+          Reset the app
+        </button>
       </div>
     </Modal>
   );

@@ -76,10 +76,13 @@ The README has the short version. This is the long one.
   opening anything from the opening screen does the same
 - **Text you can read, set your way.** The interface text is larger by
   default and scales from 90 to 150 percent. Code has its own settings:
-  fourteen free typefaces, each shown in a live sample, a size from 11 to
-  24 points, three line spacings, and joined symbols for typefaces that
-  have them. Script italics sets comments in Victor Mono's flowing italic
-  beside any of them, the look Fira Code iScript is known for.
+  sixteen typefaces, each shown in a sample that stays in view while you
+  choose, a size from 11 to 24 points, three line spacings, and joined
+  symbols for typefaces that have them. Two are pairings with a script
+  face for comments: Fira Code iScript, used when it is installed and
+  otherwise Fira Code with Victor Mono's italic, and JetBrains Mono with
+  Monaspace Radon's handwriting. Script italics adds Victor Mono's italic
+  comments to any of the others.
   Line numbers, the current line band, wrapping, closing brackets,
   brackets colored by depth, and indent width are each one switch. Light,
   Dark, and Paper, a warm page for long reading, each pass the same
@@ -327,9 +330,12 @@ The README has the short version. This is the long one.
   Restart R and Run File, rendering straight to HTML, Word, or PDF, and
   opening a Shiny app in the browser. It changes nothing else. A command
   palette finds any command by name
-- **Reset.** Each Settings pane can be put back to how it started, or all
-  settings at once. Both ask first and leave your files alone
-- **A layout you choose, and one press back.** Layout, in Settings, draws
+- **Reset.** Each Settings pane can be put back to how it started. Reset
+  the app, at the foot of Settings or in the app menu, puts every setting
+  and the layout back, and can also clear the recent lists, earlier
+  versions of files, kept results, and the R in use. Files, packages, and
+  models are never touched
+- **A layout you choose, and one press back.** Layout, in Settings, shows
   the window small. Press a part, the project sidebar, the R prompt, the
   canvas, or the earlier results, to hide or show it; the View menu has
   the same switches. Go back to the standard layout shows every part at

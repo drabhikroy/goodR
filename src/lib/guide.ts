@@ -16,7 +16,7 @@ export const TARGETS: Record<GuideTarget, { label: string; selector: string }> =
   timeline: { label: "Earlier results", selector: ".timeline" },
   prompt: { label: "The R prompt", selector: ".composer" },
   objects: { label: "Objects in R", selector: "#object-cards" },
-  sheets: { label: "Help, Packages, History, Assistant", selector: ".canvas-tools" },
+  sheets: { label: "Canvas views", selector: ".canvas-views" },
   search: { label: "Search", selector: ".search-field" },
   session: { label: "What is open", selector: ".project-switch" },
   home: { label: "Home", selector: ".home-button" },

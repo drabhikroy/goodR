@@ -34,7 +34,7 @@ analysis, write the report, and build the Shiny app in one place.
 - **Where did this come from?** traces an object back through the script.
 - **Teaching tools**: turn a script into exercises that check themselves.
 - **An optional assistant** that runs on your own Mac through Ollama.
-- **Layout and look**: hide any part of the window, fourteen code fonts,
+- **Layout and look**: hide any part of the window, sixteen code fonts,
   light, dark, and paper themes, and color vision palettes.
 - **Updates in one place** for the app, R, packages, Ollama, and models.
 

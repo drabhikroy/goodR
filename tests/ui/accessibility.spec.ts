@@ -79,7 +79,7 @@ for (const appearance of ["Light", "Dark", "Paper"]) {
     await expect(page.locator(".package-row").first()).toBeVisible();
     await page.getByRole("button", { name: "History", exact: true }).click();
     await audit(page);
-    await page.getByRole("button", { name: "Back to the canvas" }).click();
+    await page.getByRole("navigation", { name: "Canvas views" }).getByRole("button", { name: "Canvas", exact: true }).click();
     await page.getByRole("button", { name: "Import data" }).click();
     await page.getByRole("dialog", { name: "Import data" }).getByRole("button", { name: "Choose" }).click();
     await expect(page.getByRole("columnheader", { name: /species/ })).toBeVisible();
@@ -161,7 +161,7 @@ test("every pointer target is at least 44 pixels tall", async ({ page }) => {
   expect(await smallTargets(page)).toEqual([]);
   await page.keyboard.press("Escape");
   for (const sheet of ["R help", "Packages", "History", "Assistant"]) {
-    await page.getByRole("toolbar", { name: "Sheets" }).getByRole("button", { name: sheet, exact: true }).click();
+    await page.getByRole("navigation", { name: "Canvas views" }).getByRole("button", { name: sheet, exact: true }).click();
     expect(await smallTargets(page)).toEqual([]);
   }
   // Back to the canvas from the last sheet.

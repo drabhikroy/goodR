@@ -488,6 +488,26 @@ fn history_root(state: &AppState) -> PathBuf {
     state.settings_path.parent().map(|dir| dir.join("history")).unwrap_or_else(|| PathBuf::from("history"))
 }
 
+/// Part of putting the app back as it was new: forgets the recent files and
+/// projects, and deletes the earlier versions of every file, when asked.
+/// The files themselves are never touched.
+#[tauri::command(async)]
+fn reset_app(state: State<'_, AppState>, recent: bool, history: bool) -> CommandResult<()> {
+    if recent {
+        let mut current = state.settings.lock().unwrap();
+        current.recent_files.clear();
+        current.recent_projects.clear();
+        settings::save(&state.settings_path, &current).map_err(text_error)?;
+    }
+    if history {
+        let root = history_root(&state);
+        if root.exists() {
+            std::fs::remove_dir_all(&root).map_err(text_error)?;
+        }
+    }
+    Ok(())
+}
+
 /// The saved versions of a file, newest first.
 #[tauri::command(async)]
 fn file_history(state: State<'_, AppState>, path: String) -> CommandResult<Vec<history::Version>> {
@@ -1066,6 +1086,7 @@ pub fn run() {
             r_reprex,
             r_outdated,
             file_history,
+            reset_app,
             file_version,
             r_style,
             r_set_plot_size,

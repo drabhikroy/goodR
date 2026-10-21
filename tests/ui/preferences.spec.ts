@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { newFileWith, openExample } from "./helpers";
+import { appState, newFileWith, openExample } from "./helpers";
 
 /** Opens Settings at one section. */
 async function openSettings(page: Page, section: string) {
@@ -21,7 +21,7 @@ function copySelection(page: Page): Promise<string> {
 test("the code typeface, size, and spacing change the script at once", async ({ page }) => {
   await openExample(page);
   const dialog = await openSettings(page, "Code text");
-  await dialog.getByRole("radio", { name: "Fira Code" }).check();
+  await dialog.getByRole("radio", { name: "Fira Code", exact: true }).check();
   await dialog.getByRole("slider", { name: "Code size" }).fill("20");
   await dialog.getByRole("radio", { name: "Relaxed" }).check();
   // Fira Code joins symbols, so the option to turn that on is offered.
@@ -161,13 +161,26 @@ test("script italics set comments apart, and Reset puts a pane back after asking
   await dialog.getByRole("checkbox", { name: /Write comments in a script italic/ }).check();
   expect(await page.locator("html").evaluate((element) => element.style.getPropertyValue("--comment-font"))).toContain("Victor Mono");
   await expect.poll(() => dialog.locator(".sample-comment").evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Victor Mono");
-  await dialog.getByRole("radio", { name: "Fira Code" }).check();
+  await dialog.getByRole("radio", { name: "Fira Code", exact: true }).check();
   // Declining the question changes nothing.
   page.once("dialog", (question) => question.dismiss());
   await dialog.getByRole("button", { name: "Reset code text" }).click();
-  await expect(dialog.getByRole("radio", { name: "Fira Code" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "Fira Code", exact: true })).toBeChecked();
   page.once("dialog", (question) => question.accept());
   await dialog.getByRole("button", { name: "Reset code text" }).click();
   await expect(dialog.getByRole("radio", { name: "DM Mono" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: /Write comments in a script italic/ })).not.toBeChecked();
+});
+
+test("Reset the app puts every setting back and, when asked, clears the recent lists", async ({ page }) => {
+  await openExample(page);
+  const dialog = await openSettings(page, "Accessibility");
+  await dialog.getByRole("radio", { name: /Tritanopia/ }).check();
+  await dialog.getByRole("button", { name: "Reset the app" }).click();
+  const reset = page.getByRole("dialog", { name: "Reset the app" });
+  await reset.getByRole("checkbox", { name: /recent scripts and projects/ }).check();
+  await reset.getByRole("button", { name: "Reset the app" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "standard");
+  await expect.poll(() => appState<number>(page, "state.settings.recentFiles.length")).toBe(0);
+  expect(await appState<boolean>(page, "state.settings.tourSeen")).toBe(false);
 });

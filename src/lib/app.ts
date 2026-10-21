@@ -446,6 +446,31 @@ export const SETTINGS_SECTIONS: Record<string, (keyof Settings)[]> = {
   layout: ["showSidebar", "showCanvas", "showPrompt", "showTimeline", "consoleInputHeight", "inspectorWidth", "paneSplit", "timelineHeight"],
 };
 
+/** What Reset the app puts back, beyond every setting and the layout. */
+export type ResetChoices = { recent: boolean; history: boolean; results: boolean; r: boolean };
+
+/** Puts the whole app back as it was new: every setting and the layout,
+ * the tour shown again, and, as chosen, the recent lists, earlier versions
+ * of files, kept results, and the R in use. Files and installed packages
+ * are never touched. Open tabs stay open, so nothing in progress is lost. */
+export async function resetApp(choices: ResetChoices) {
+  const keep = getState().settings;
+  await api.resetApp(choices.recent, choices.history).catch((error) => notify(String(error), "error"));
+  updateSettings({
+    ...defaultSettings,
+    rHome: choices.r ? "" : keep.rHome,
+    sessionFiles: keep.sessionFiles,
+    sessionActive: keep.sessionActive,
+    sessionProject: keep.sessionProject,
+    recentFiles: choices.recent ? [] : keep.recentFiles,
+    recentProjects: choices.recent ? [] : keep.recentProjects,
+  });
+  if (choices.results) forgetResults();
+  setState((state) => ({ ui: { ...state.ui, focus: false, dialog: null } }));
+  setTimeout(editor.requestMeasure, 50);
+  notify(choices.r ? "The app is back as it was new. Choose an R the next time it opens." : "The app is back as it was new.");
+}
+
 /** Puts one section's settings back to their defaults, or every setting
  * when no section is named, after asking. Recent files, the R chosen, and
  * the assistant are kept, since they are the user's work and setup
@@ -1081,12 +1106,13 @@ export async function clearWorkspace() {
 }
 
 /** Runs code as if typed in the console, with the record open to show it. */
-export function runInConsole(code: string, task?: ConsoleEntry["task"]) {
+export function runInConsole(code: string, task?: ConsoleEntry["task"]): string | null {
   const session = activeKey();
-  if (!requireR(session)) return;
+  if (!requireR(session)) return null;
   const batch = crypto.randomUUID();
   echo(session, code, batch, task);
   enqueue([{ code, batch, console: true, session }]);
+  return batch;
 }
 
 /** Whether a run is still waiting or running in a session. */
@@ -2662,20 +2688,19 @@ export function checkPackageUpdates() {
 
 /** Updates every installed package with a newer version, after asking,
  * with the progress at the prompt. */
-export async function updateAllPackages(): Promise<boolean> {
+export async function updateAllPackages(): Promise<string | null> {
   // Names the packages when the Updates page has found them, so it is
   // clear what will change before anything does.
   const known = getState().updates.packages?.packages.map((item) => item.name) ?? [];
   const which = known.length ? `${known.length === 1 ? "this package" : `these ${known.length} packages`}: ${known.slice(0, 12).join(", ")}${known.length > 12 ? ", and more" : ""}` : "every installed package that has a newer version";
   const sure = await api.confirm(`Update ${which}? This can take a few minutes. Restart R afterward to start using the new versions.`, "Update all");
-  if (!sure) return false;
+  if (!sure) return null;
   showPanel("canvas");
   notify("Updating packages. Progress is on the stage.");
-  runInConsole(
+  return runInConsole(
     `${CRAN_SETUP}\nlocal({\n  old <- old.packages()\n  if (is.null(old)) cat("Every installed package is up to date.\\n") else update.packages(oldPkgs = rownames(old), ask = FALSE, checkBuilt = TRUE)\n})`,
     "update",
   );
-  return true;
 }
 
 /** Forgets cached answers for what was just installed and checks again. */
@@ -2727,6 +2752,7 @@ export function runCommand(id: string) {
   const actions: Record<string, () => unknown> = {
     "app.settings": () => openDialog("settings"),
     "app.updates": () => (openUpdates(), checkForUpdates()),
+    "app.reset": () => openDialog("resetApp"),
     "file.new": newFile,
     "project.new": () => openNewProject("analysis"),
     "file.newShinyApp": () => openNewProject("shiny"),

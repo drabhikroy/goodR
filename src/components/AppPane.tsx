@@ -46,47 +46,53 @@ export function AppPane() {
   // A preview of the web version says so, since it runs without R.
   const title = run.preview ? `Web version of ${baseName(run.file)}` : baseName(run.file);
   const showMap = view === "map" && graph;
+  const status = run.status === "running" ? "Running" : run.status === "starting" ? "Starting" : "Stopped";
   return (
     <section className="report-pane app-pane" aria-label="App">
+      {/* Two rows: which app and whether it runs, with Stop or Run again;
+          then what to look at and what to do with it, each with a label. */}
       <div className="pane-toolbar">
         <span className="report-name truncate">
           <AppWindowIcon size={14} /> {title}
         </span>
+        <span className={`app-status tone-${live ? (run.status === "running" ? "ok" : "busy") : "idle"}`}>
+          <span className="r-dot" aria-hidden="true" /> {status}
+        </span>
+        {live ? (
+          <button type="button" className="button small push-end" onClick={stopApp}>
+            <StopIcon size={11} /> Stop
+          </button>
+        ) : (
+          <button type="button" className="button small primary push-end" onClick={() => runApp(run.file)}>
+            Run again
+          </button>
+        )}
+      </div>
+      <div className="pane-toolbar pane-actions">
         {graph && (
           <div className="view-switch" role="radiogroup" aria-label="Show">
             <button type="button" role="radio" aria-checked={view === "app"} className={view === "app" ? "is-on" : ""} onClick={() => setView("app")}>
-              App
+              The app
             </button>
             <button type="button" role="radio" aria-checked={view === "map"} className={view === "map" ? "is-on" : ""} onClick={() => setView("map")}>
               How it connects
             </button>
           </div>
         )}
-        {live ? (
+        {run.status === "running" && (
           <span className="report-actions push-end">
-            {run.status === "running" && (
-              <>
-                <button type="button" className="button small quiet" aria-label="Reload the app" title="Reload the app" onClick={reloadApp}>
-                  <RestartIcon size={13} />
-                </button>
-                <button type="button" className="button small quiet" onClick={openAppInBrowser}>
-                  Open in browser
-                </button>
-                {!run.preview && (
-                  <button type="button" className="button small quiet" onClick={() => openShare(run.file)}>
-                    Share
-                  </button>
-                )}
-              </>
-            )}
-            <button type="button" className="button small" onClick={stopApp}>
-              <StopIcon size={11} /> Stop
+            <button type="button" className="button small quiet" onClick={reloadApp}>
+              <RestartIcon size={13} /> Reload
             </button>
+            <button type="button" className="button small quiet" onClick={openAppInBrowser}>
+              Open in browser
+            </button>
+            {!run.preview && (
+              <button type="button" className="button small quiet" onClick={() => openShare(run.file)}>
+                Share
+              </button>
+            )}
           </span>
-        ) : (
-          <button type="button" className="button small quiet push-end" onClick={() => runApp(run.file)}>
-            Run again
-          </button>
         )}
       </div>
       {showMap && <ShinyMap graph={graph} />}

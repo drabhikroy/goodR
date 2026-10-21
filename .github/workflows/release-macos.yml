@@ -39,18 +39,19 @@ jobs:
       APP: target/universal-apple-darwin/release/bundle/macos/Good For.app
       HAS_UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
+          toolchain: stable
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
         with:
           r-version: release
 
@@ -89,16 +90,11 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          GOODR_UPDATER_PUBKEY: ${{ vars.GOODR_UPDATER_PUBKEY }}
-        run: |
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
-          else
-            unset GOODR_UPDATER_PUBKEY
-            npx tauri build --target universal-apple-darwin --bundles app,dmg
-          fi
+          # Public, built into the app so it can check its updates. Left out
+          # when there is no signing key, so that build sends people to the
+          # release page instead.
+          GOODR_UPDATER_PUBKEY: ${{ env.HAS_UPDATE_KEY == 'true' && vars.GOODR_UPDATER_PUBKEY || '' }}
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
 
       # ark loads libR from the R Foundation build, which is signed by a
       # different team. Without this entitlement on ark itself, R fails to
@@ -129,21 +125,30 @@ jobs:
           spctl --assess --type execute --verbose=4 "$APP"
           shasum -a 256 Good-For.dmg | tee Good-For.dmg.sha256
 
-      # The app as Tauri's updater fetches it, with its signature, and the
-      # small file that tells installed copies a new version is out. Both
-      # Mac chips use the one universal build.
-      - name: Prepare the in-app update
+      # The notarized app, packed as Tauri's updater fetches it. The update
+      # key is given to this step alone, which only packs and signs, so
+      # nothing run during the build can read it.
+      - name: Sign the in-app update
+        if: env.HAS_UPDATE_KEY == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          tar -czf Good-For.app.tar.gz -C "$(dirname "$APP")" "$(basename "$APP")"
+          npx tauri signer sign --app-version "${GITHUB_REF_NAME#v}" Good-For.app.tar.gz
+
+      # The small file that tells installed copies a new version is out.
+      # Both Mac chips use the one universal build.
+      - name: Write latest.json
         if: env.HAS_UPDATE_KEY == 'true'
         run: |
-          bundle="target/universal-apple-darwin/release/bundle/macos"
-          cp "$bundle/Good For.app.tar.gz" Good-For.app.tar.gz
           version="${GITHUB_REF_NAME#v}"
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/Good-For.app.tar.gz"
-          jq -n --arg version "$version" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg url "$url" --rawfile signature "$bundle/Good For.app.tar.gz.sig" \
+          jq -n --arg version "$version" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg url "$url" --rawfile signature Good-For.app.tar.gz.sig \
             '{version: $version, pub_date: $date, platforms: {"darwin-aarch64": {signature: $signature, url: $url}, "darwin-x86_64": {signature: $signature, url: $url}}}' > latest.json
 
       - name: Keep the disk image as a workflow artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: goodr-mac
           path: |

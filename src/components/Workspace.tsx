@@ -137,7 +137,7 @@ function LeaveFocus() {
 function PanelToggle() {
   const open = useStore((state) => state.ui.inspector);
   return (
-    <button type="button" className={`icon-button panel-toggle ${open ? "is-on" : ""}`} aria-label="Canvas" aria-pressed={open} title={`${open ? "Hide" : "Show"} the canvas, ${keyLabel("⌥⌘0")}`} onClick={() => togglePane("inspector")}>
+    <button type="button" className={`icon-button panel-toggle ${open ? "is-on" : ""}`} aria-label="Show the canvas" aria-pressed={open} title={`${open ? "Hide" : "Show"} the canvas, ${keyLabel("⌥⌘0")}`} onClick={() => togglePane("inspector")}>
       <PanelIcon size={17} />
     </button>
   );
@@ -439,10 +439,10 @@ function RunAppButton() {
   }
   return (
     <div className="popover-anchor split-button" ref={box}>
-      <button type="button" className="button" onClick={() => runApp(active)} title="Run the app in the App pane">
+      <button type="button" className="button primary" onClick={() => runApp(active)} title="Run the app in the App pane">
         <AppWindowIcon size={14} /> Run app
       </button>
-      <button type="button" className="button split-arrow" aria-label="More for this app" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="button primary split-arrow" aria-label="More for this app" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronIcon size={12} open />
       </button>
       {open && (
@@ -487,6 +487,8 @@ function RunButton() {
   const active = useStore((state) => state.active);
   const scope = useStore((state) => runScopeFor(state.active));
   const undoable = useStore((state) => Boolean(state.undo[state.activeSession]) && state.r.status !== "busy");
+  // Read so the button's look follows a script that becomes a Shiny app.
+  useStore((state) => state.outline);
   const { open, setOpen, box } = usePopover();
   // A run started some other way closes the menu, so it does not open again
   // by itself, and take focus, when the run ends.
@@ -505,12 +507,15 @@ function RunButton() {
   }
   const file = active && !active.startsWith("data:") ? active : null;
   const keys = SCOPES.find((item) => item.scope === scope)?.keys ?? "⌘↩";
+  // In a Shiny app, Run app is the main action, so Run steps back; it still
+  // runs single lines, such as library(shiny), for trying things out.
+  const tone = file && isShinyApp(file, editor.getText(file)) ? "" : "primary";
   return (
     <div className="popover-anchor split-button run-split" ref={box}>
-      <button type="button" className="button primary run-button" onClick={runDefault} title={`${scopeName(scope, file)}, ${keyLabel(keys)}`}>
+      <button type="button" className={`button ${tone} run-button`} onClick={runDefault} title={`${scopeName(scope, file)}, ${keyLabel(keys)}`}>
         <PlayIcon size={12} /> {scopeName(scope, file)}
       </button>
-      <button type="button" className="button primary split-arrow" aria-label="More ways to run" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={`button ${tone} split-arrow`} aria-label="More ways to run" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronIcon size={12} open />
       </button>
       {open && (

@@ -3,11 +3,11 @@
 // the one button that brings it up to date. A row with nothing to do says
 // so in a word, so the page can be read at a glance.
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { savedWhen } from "../lib/fileHistory";
 import { useStore } from "../lib/store";
-import { checkForUpdates, isNewer, openDownload, restartIntoUpdate, updateApp, updateModels, updatePackages } from "../lib/updates";
-import { updateSettings } from "../lib/app";
+import { checkForUpdates, isNewer, packagesUpdated, openDownload, restartIntoUpdate, updateApp, updateModels, updatePackages } from "../lib/updates";
+import { isBatchPending, updateSettings } from "../lib/app";
 import { CheckIcon } from "./Icons";
 import { Radio } from "./Dialogs";
 
@@ -47,6 +47,11 @@ export function UpdatesPane() {
   const ollamaNewer = latest && assistant?.connected === "system" ? isNewer(latest.ollama, assistant.version) : false;
   const models = assistant?.installed ?? [];
   const progress = updates.download;
+  // The package update runs in R, behind this page, which stays open.
+  const updatingPackages = useStore((state) => Boolean(state.updates.packagesBatch) && isBatchPending(state.activeSession, state.updates.packagesBatch ?? undefined));
+  useEffect(() => {
+    if (updates.packagesBatch && !updatingPackages && r.status === "ready") void packagesUpdated();
+  }, [updates.packagesBatch, updatingPackages, r.status]);
   return (
     <>
       <fieldset>
@@ -102,7 +107,11 @@ export function UpdatesPane() {
           </Row>
           {rNewer && latest!.r.split(".").slice(0, 2).join(".") === r.version.split(".").slice(0, 2).join(".") && <li className="update-note hint">Your packages carry over to R {latest!.r}, since its first two numbers are the same.</li>}
           <Row name="Packages" now={packages ? (packages.packages.length ? `${packages.packages.length} with newer versions` : packages.reached ? "All current" : "CRAN could not be reached") : r.status === "ready" ? "Not checked" : "R needs to be running to check"}>
-            {packages?.packages.length ? (
+            {updatingPackages ? (
+              <span className="update-busy" role="status">
+                Updating. Progress is on the canvas.
+              </span>
+            ) : packages?.packages.length ? (
               <button type="button" className="button" onClick={updatePackages}>
                 Update all
               </button>

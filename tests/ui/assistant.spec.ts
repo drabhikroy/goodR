@@ -74,7 +74,7 @@ test("an error can be handed to the assistant, and its fix replaces the failing 
   await answer.getByRole("button", { name: "Replace line 2" }).click();
   await expect(page.locator(".editor-host .cm-content")).toContainText("fit <- lm(body_mass ~ flipper_len, data = penguins)");
   // Nothing ran: the replacement waits for the user to run it.
-  await page.getByRole("button", { name: "Back to the canvas" }).click();
+  await page.getByRole("navigation", { name: "Canvas views" }).getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(page.locator(".output-card.status-error")).toHaveCount(1);
 });
 

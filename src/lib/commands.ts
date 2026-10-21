@@ -105,6 +105,7 @@ export const COMMANDS: Command[] = [
   { id: "data.import", title: "Import data", section: "File" },
   { id: "app.settings", title: "Settings", section: "App", keys: "⌘,", combo: "Mod+," },
   { id: "app.updates", title: "Check for updates", section: "App" },
+  { id: "app.reset", title: "Reset the app", section: "App" },
   { id: "help.guide", title: "Help for this app", section: "Help", keys: "⇧⌘/", combo: "Shift+Mod+/" },
   { id: "help.examples", title: "Open the example project", section: "Help" },
   { id: "help.tour", title: "Take the tour", section: "Help" },

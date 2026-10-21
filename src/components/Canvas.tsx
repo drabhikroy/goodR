@@ -40,7 +40,7 @@ import type { RObject } from "../lib/types";
 import { useViewportSize } from "../lib/viewport";
 import { firstWarningTitle } from "../lib/warnings";
 import { packageProgress } from "../lib/packages";
-import { AppWindowIcon, ArrowIcon, MoreIcon, BroomIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, StopIcon, TableIcon, UndoIcon, ValueIcon } from "./Icons";
+import { AppWindowIcon, ArrowIcon, BroomIcon, ChartIcon, CloseIcon, FunctionIcon, HelpIcon, HistoryIcon, ImportIcon, ModelIcon, MoreIcon, PackageIcon, PinIcon, PlusIcon, ReportIcon, SaveIcon, SearchIcon, SparkIcon, StopIcon, TableIcon, UndoIcon, ValueIcon } from "./Icons";
 import { AssistantPane } from "./AssistantPane";
 import { AppPane } from "./AppPane";
 import { HistoryList } from "./Composer";
@@ -53,8 +53,8 @@ import { StreamText } from "./StreamText";
 
 type Sheet = { id: Exclude<Panel, "canvas">; name: string; Icon: typeof TableIcon };
 
-// The sheets, in the order people reach for them. Report and App join
-// when there is something to show.
+// The sheets, in the order people reach for them. App and Report join,
+// ahead of these, when there is something to show.
 const SHEETS: Sheet[] = [
   { id: "help", name: "R help", Icon: HelpIcon },
   { id: "packages", name: "Packages", Icon: PackageIcon },
@@ -73,7 +73,8 @@ export function Canvas() {
   // The App sheet appears once an app has run, and also whenever a Shiny
   // app's code is in front, for the map of how it connects.
   const hasApp = useStore((state) => state.shinyApp !== null || (state.shinyCheck !== null && state.shinyCheck.file === state.active));
-  const sheets = [...SHEETS, ...(hasReport ? [REPORT] : []), ...(hasApp ? [APP] : []), ASSISTANT];
+  // The app or report in play comes first, right after the canvas.
+  const sheets = [...(hasApp ? [APP] : []), ...(hasReport ? [REPORT] : []), ...SHEETS, ASSISTANT];
   const sheet = sheets.find((item) => item.id === chosen) ?? null;
   const { width: windowWidth } = useViewportSize();
   // The canvas can take up to about two thirds of the window, and never so
@@ -84,23 +85,23 @@ export function Canvas() {
   return (
     <aside className="canvas" id="canvas" tabIndex={-1} aria-label="Canvas" style={{ width: shown }}>
       <Splitter className="column-edge" label="Canvas width" axis="column" value={shown} min={360} max={maxWidth} onChange={(value) => updateSettings({ inspectorWidth: value })} />
-      <header className="canvas-bar">
-        {sheet ? (
-          <div className="sheet-title">
-            <button type="button" className="button small quiet" aria-label="Back to the canvas" onClick={() => showPanel("canvas")}>
-              <ArrowIcon direction="left" size={14} /> Canvas
-            </button>
-            <h2>{sheet.name}</h2>
-          </div>
-        ) : (
+      {/* Every view the canvas has, named, in one row: the canvas itself,
+          the app or report when there is one, and the sheets. The one on
+          show is marked, and any other is one press away. */}
+      <nav className="canvas-views" aria-label="Canvas views">
+        <button type="button" className={`canvas-view ${sheet ? "" : "is-on"}`} aria-pressed={!sheet} onClick={() => showPanel("canvas")}>
+          <ChartIcon size={15} />
+          <span className="canvas-view-name">Canvas</span>
+        </button>
+        {sheets.map((item) => (
+          <SheetButton key={item.id} sheet={item} open={sheet?.id === item.id} />
+        ))}
+      </nav>
+      {!sheet && (
+        <header className="canvas-bar">
           <ObjectCards />
-        )}
-        <div className="canvas-tools" role="toolbar" aria-label="Sheets">
-          {sheets.map((item) => (
-            <SheetButton key={item.id} sheet={item} open={sheet?.id === item.id} />
-          ))}
-        </div>
-      </header>
+        </header>
+      )}
       {sheet ? (
         <div className="canvas-sheet" id={`sheet-${sheet.id}`}>
           {sheet.id === "help" && <HelpPane />}
@@ -132,14 +133,14 @@ function SheetButton({ sheet, open }: { sheet: Sheet; open: boolean }) {
     <button
       type="button"
       data-sheet={sheet.id}
-      className={`icon-button sheet-button ${open ? "is-on" : ""}`}
-      aria-label={sheet.name}
+      className={`canvas-view sheet-button ${open ? "is-on" : ""}`}
       aria-pressed={open}
       aria-description={sign?.words}
-      title={open ? `Back to the canvas` : sheet.name}
+      title={sign ? `${sheet.name}, ${sign.words}` : sheet.name}
       onClick={() => showPanel(open ? "canvas" : sheet.id)}
     >
-      <Icon size={17} />
+      <Icon size={15} />
+      <span className="canvas-view-name">{sheet.name}</span>
       {sign && <span className={`view-sign tone-${sign.tone}`} aria-hidden="true" />}
     </button>
   );

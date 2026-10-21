@@ -144,7 +144,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Your objects",
-    body: () => "Each object you make gets a small card along the top, with a few words about what it is. Choose a data frame to look through it. Beside the cards are R help, Packages, History, and the assistant.",
+    body: () => "Each object you make gets a small card along the top, with a few words about what it is. Choose a data frame to look through it. Above them, named views switch between the canvas, R help, Packages, History, and the assistant.",
     target: "objects",
     art: (
       <>

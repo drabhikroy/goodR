@@ -54,6 +54,9 @@ export interface Backend {
   restartApp(): Promise<void>;
   /** Installed packages with newer versions on CRAN. */
   outdated(session: string): Promise<OutdatedPackages>;
+  /** Forgets the recent lists, and deletes earlier versions of files, as
+   * asked, when the app is put back as it was new. */
+  resetApp(recent: boolean, history: boolean): Promise<void>;
   /** The saved versions of a file, newest first. */
   fileHistory(path: string): Promise<FileVersion[]>;
   /** The text of one saved version of a file. */
@@ -222,6 +225,7 @@ async function tauriBackend(): Promise<Backend> {
     readText: (path) => invoke("read_text", { path }),
     writeText: (path, contents) => invoke("write_text", { path, contents }),
     fileHistory: (path) => invoke("file_history", { path }),
+    resetApp: (recent, history) => invoke("reset_app", { recent, history }),
     latestVersions: () => invoke("latest_versions"),
     installAppUpdate: () => invoke("install_app_update"),
     onUpdateProgress: (listener) => listen<{ done: number; total: number | null }>("update-progress", (message) => listener(message.payload)),

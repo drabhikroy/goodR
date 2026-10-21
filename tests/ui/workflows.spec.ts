@@ -454,7 +454,7 @@ test("a plot fills the stage and opens full size, with every plot a press away i
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The title bar's toggle hides and brings back the whole canvas.
-  const toggle = page.getByRole("button", { name: "Canvas", exact: true });
+  const toggle = page.getByRole("button", { name: "Show the canvas" });
   await toggle.click();
   await expect(page.getByRole("complementary", { name: "Canvas" })).toBeHidden();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -620,7 +620,7 @@ test("the Packages pane lists installed packages and attaches through the consol
   await pane.getByRole("checkbox", { name: "Attach dplyr" }).check();
   // The sheet stays open, and the command is in the feed behind it.
   await expect(pane).toBeVisible();
-  await page.getByRole("button", { name: "Back to the canvas" }).click();
+  await page.getByRole("navigation", { name: "Canvas views" }).getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(feed(page)).toContainText("library(dplyr)");
 });
 
@@ -943,6 +943,11 @@ test("everything that can be updated is listed on one page, and the app updates 
   await expect(list.getByRole("button", { name: "Get R 4.5.2" })).toBeVisible();
   await list.getByRole("button", { name: "Update to 0.3.0" }).click();
   await expect(list.getByRole("button", { name: "Restart to finish" })).toBeVisible();
+  // Updating packages leaves the page open, and it looks again after.
+  page.once("dialog", (question) => question.accept());
+  await list.getByRole("button", { name: "Update all" }).click();
+  await expect(dialog).toBeVisible();
+  await expect(list).toContainText("2 with newer versions");
   // Choosing to look only when asked is remembered.
   await dialog.getByRole("radio", { name: "Only when I ask" }).check();
   expect(await appState<string>(page, "state.settings.updateChecks")).toBe("manual");

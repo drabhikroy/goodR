@@ -311,8 +311,8 @@ const TOPICS: Topic[] = [
         </p>
         <p>To see only your script and the result, press <kbd>{keyLabel("⌥⌘F")}</kbd> for focus mode. Leave focus, at the top right, brings everything back.</p>
         <p>
-          The small cards along the top are the objects you have made. Press a data frame to look through it. The buttons at the top right open R help, Packages, History, and the Assistant. The arrow at the top left
-          takes you back.
+          A row of named views runs across the top of the canvas: Canvas, then App or Report when there is one, then Help, Packages, History, and Assistant. The view on show is marked, and
+          any other is one press away, so you can always get back to the canvas. Under Canvas, the small cards are the objects you have made; press a data frame to look through it.
         </p>
         <p>
           Prefer results under each line? Choose Under each line in the Results menu above the script. Drag the edge of the canvas to resize it, or hide it with the button at the far right of the title bar.
@@ -661,7 +661,10 @@ const TOPICS: Topic[] = [
           It looks once a day by itself and says when there is something new, or only when you ask. This app updates itself and restarts into the new version when you are ready. R and Ollama open their
           download pages, since they install with their own installers.
         </p>
-        <p>Each pane has a button to put just that pane back to how it started, and Reset all settings puts everything back. Both ask first, and neither touches your files.</p>
+        <p>
+          Each pane has a button to put just that pane back to how it started. Reset the app, at the foot of Settings or in the app menu, puts every setting and the layout back as they were
+          when the app was new, and can also clear the recent lists, earlier versions of files, results kept from last time, and the R in use. Your files, packages, and models are never touched.
+        </p>
       </>
     ),
   },

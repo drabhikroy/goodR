@@ -26,6 +26,9 @@ export type UpdateState = {
   /** The version just installed, waiting for a restart. */
   installed: string | null;
   updatingModels: boolean;
+  /** The package update run under way, by its batch, so the Updates page
+   * can show it and look again when it ends. */
+  packagesBatch: string | null;
 };
 
 export type RStatus = "none" | "starting" | "ready" | "busy" | "stopped" | "failed" | "missing";
@@ -153,7 +156,7 @@ export type Tab = {
 /** `displayId` names the plot inside R, so a later line that adds to it, such
  * as abline, can redraw this entry instead of adding a second one. */
 export type Plot = { png: string; label: string; code: string; displayId?: string };
-export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace" | "askOnline" | "fixProblems" | "fileHistory";
+export type Dialog = null | "settings" | "about" | "chooseR" | "install" | "newProject" | "newDocument" | "shareApp" | "exportPlot" | "importData" | "assistantSetup" | "rename" | "findInFiles" | "cite" | "trace" | "askOnline" | "fixProblems" | "fileHistory" | "resetApp";
 export type OutlineItem = { label: string; line: number; level: number };
 
 /** What the canvas on the right shows: its own feed of results, or one of
@@ -432,7 +435,7 @@ const initial: State = {
   packages: null,
   importFile: null,
   notice: null,
-  updates: { checking: false, latest: null, packages: null, download: null, installed: null, updatingModels: false },
+  updates: { checking: false, latest: null, packages: null, download: null, installed: null, updatingModels: false, packagesBatch: null },
   freshCheck: null,
   exerciseProgress: {},
   announce: "",

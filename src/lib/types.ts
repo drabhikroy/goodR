@@ -29,6 +29,8 @@ export type CodeFont =
   | "iosevka"
   | "atkinson-hyperlegible-mono"
   | "intel-one-mono"
+  | "fira-code-iscript"
+  | "jetbrains-mono-radon"
   | "system";
 export type LineSpacing = "compact" | "normal" | "relaxed";
 /** What the Run button runs: the line or selection, the chunk or section

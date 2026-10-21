@@ -43,6 +43,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState, recent: &[String
         .item(&MenuItemBuilder::with_id("app.updates", "Check for Updates...").build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("app.settings", "Settings").accelerator("CmdOrCtrl+,").build(app)?)
+        .item(&MenuItemBuilder::with_id("app.reset", "Reset the App...").build(app)?)
         .separator()
         .item(&PredefinedMenuItem::services(app, None)?)
         .separator()

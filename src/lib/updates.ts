@@ -135,11 +135,20 @@ export function openDownload(kind: "r" | "ollama") {
     .catch(() => notify(`The browser did not open. The address is ${url}`, "error"));
 }
 
-/** Updates every package with a newer version. The list is cleared, since
- * it no longer holds once the update runs; the next look fills it again. */
+/** Updates every package with a newer version, with Settings left open so
+ * the page shows the update under way. */
 export async function updatePackages() {
-  openDialog(null);
-  if (await updateAllPackages()) patch({ packages: null });
+  const batch = await updateAllPackages();
+  if (batch) patch({ packagesBatch: batch });
+}
+
+/** Called when the package update run ends: looks again, so the page shows
+ * what is still behind, if anything. */
+export async function packagesUpdated() {
+  patch({ packagesBatch: null });
+  const session = getState().activeSession;
+  const packages = await backendNow().outdated(session).catch(() => null);
+  patch({ packages });
 }
 
 /** Fetches every installed model again. Ollama downloads only the parts

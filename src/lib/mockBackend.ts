@@ -655,6 +655,13 @@ export function createMockBackend(): Backend {
     },
     restartApp: async () => {},
     outdated: async () => ({ reached: true, packages: [{ name: "dplyr", installed: "1.1.3", available: "1.1.4" }, { name: "ggplot2", installed: "3.5.0", available: "3.5.2" }] }),
+    resetApp: async (recent, history) => {
+      if (recent) {
+        settings.recentFiles = [];
+        settings.recentProjects = [];
+      }
+      if (history) for (const path of Object.keys(VERSIONS)) delete VERSIONS[path];
+    },
     fileHistory: async (path) => (VERSIONS[path] ?? []).map(({ id, savedAt }) => ({ id, savedAt })),
     fileVersion: async (path, id) => VERSIONS[path]?.find((version) => version.id === id)?.text ?? "",
     savePlot: async (_data, suggested) => `/Users/demo/Pictures/${suggested}`,
