@@ -18,7 +18,7 @@ tauri-build = { version = "2.6", features = [] }
 anyhow = "1"
 assistant = { path = "../crates/assistant" }
 render = { path = "../crates/render" }
-dirs = "6"
+dirs = "7"
 rsession = { path = "../crates/rsession" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
