@@ -1,6 +1,6 @@
 # Accessibility
 
-The app aims to meet WCAG 2.2 at level AA, the common standard for accessible software, and to be comfortable to use with a keyboard, a screen reader, or low vision. This page lists what is in place and how it is checked.
+The app is built to meet WCAG 2.2 at level AA, the common standard for accessible software, and to be comfortable to use with a keyboard, a screen reader, or low vision. This page lists what is in place and how it is checked.
 
 There are five color vision palettes: standard, deuteranopia, protanopia, tritanopia, and monochrome. Each one comes in Light, Dark, and Paper. An automated audit runs more than 2,000 contrast checks against WCAG 2.2 AA, and also checks that states such as warning and error can still be told apart under simulated color vision deficiency. A palette changes the colors of the whole window, including buttons, links, focus rings, selections, status, code, and plots.
 

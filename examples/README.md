@@ -41,7 +41,7 @@ deleted, choose Open Examples in the Help menu again.
   under the Creative Commons Attribution-ShareAlike 4.0 license. The
   details are in data/bright_stars-license.txt.
 - **data/exoplanets.csv**: confirmed planets around other stars, from the
-  Open Exoplanet Catalogue by Hanno Rein and contributors <!-- standards: proper name -->
+  Open Exoplanet Catalogue by Hanno Rein and contributors <!-- standards: allow, proper name -->
   (github.com/OpenExoplanetCatalogue), under the MIT license. Copyright
   (C) 2020 Hanno Rein.
 - **data/launches.csv** and **shiny-launches/launches_by_year.csv**: launch

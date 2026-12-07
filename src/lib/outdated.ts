@@ -33,14 +33,14 @@ const RETIRED: Record<string, string> = {
   gather: "pivot_longer() replaced gather(). It names the new columns with names_to and values_to.",
   spread: "pivot_wider() replaced spread(). It takes names_from and values_from.",
   mutate_each: "mutate(across()) replaced mutate_each().",
-  summarise_each: "summarise(across()) replaced summarise_each().", // standards: dplyr's own name
+  summarise_each: "summarise(across()) replaced summarise_each().", // standards: allow, dplyr's own name
   summarize_each: "summarize(across()) replaced summarize_each().",
   mutate_at: "mutate(across()) replaced mutate_at().",
   mutate_if: "mutate(across(where())) replaced mutate_if().",
   mutate_all: "mutate(across(everything())) replaced mutate_all().",
-  summarise_at: "summarise(across()) replaced summarise_at().", // standards: dplyr's own name
-  summarise_if: "summarise(across(where())) replaced summarise_if().", // standards: dplyr's own name
-  summarise_all: "summarise(across(everything())) replaced summarise_all().", // standards: dplyr's own name
+  summarise_at: "summarise(across()) replaced summarise_at().", // standards: allow, dplyr's own name
+  summarise_if: "summarise(across(where())) replaced summarise_if().", // standards: allow, dplyr's own name
+  summarise_all: "summarise(across(everything())) replaced summarise_all().", // standards: allow, dplyr's own name
   funs: "funs() is retired. Pass a function, or a list of functions, to across() instead.",
   top_n: "slice_max() or slice_min() replaced top_n(). They take the column to sort by first, then n.",
   sample_n: "slice_sample(n = ) replaced sample_n().",
@@ -52,7 +52,7 @@ const RETIRED: Record<string, string> = {
   mutate_: "The verbs ending in an underscore are retired. Use mutate().",
   arrange_: "The verbs ending in an underscore are retired. Use arrange().",
   group_by_: "The verbs ending in an underscore are retired. Use group_by().",
-  summarise_: "The verbs ending in an underscore are retired. Use summarise().", // standards: dplyr's own name
+  summarise_: "The verbs ending in an underscore are retired. Use summarise().", // standards: allow, dplyr's own name
   melt: "pivot_longer(), from tidyr, replaced reshape2's melt().",
   dcast: "pivot_wider(), from tidyr, replaced reshape2's dcast().",
 };

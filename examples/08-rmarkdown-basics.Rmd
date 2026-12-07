@@ -4,7 +4,7 @@ output: html_document
 ---
 
 R Markdown mixes writing and R. The writing is plain text, with a few
-marks for style: **bold**, *italic*, and `code`. Each grey block below is
+marks for style: **bold**, *italic*, and `code`. Each gray block below is
 a chunk. Press Run chunk on its header to run it, or Render above the
 script to make the finished page.
 

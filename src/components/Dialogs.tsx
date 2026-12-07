@@ -23,7 +23,7 @@ import { HistoryView } from "./HistoryView";
 import { AskOnlineDialog, FixProblemsDialog, CiteDialog, FindInFilesDialog, RenameDialog, TraceDialog } from "./EditingDialogs";
 import { AppWindowIcon, ChartIcon, CheckIcon, CloseIcon, FolderIcon, ReportIcon, SearchIcon, TriangleIcon, WarnIcon } from "./Icons";
 
-export function Modal({ title, onClose, children, wide = false, labelledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labelledBy?: string; className?: string }) {
+export function Modal({ title, onClose, children, wide = false, labeledBy, className = "" }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; labeledBy?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   // The latest close action, read when a key is pressed. Callers often pass
   // a new function on every render, and setting up focus again each time
@@ -55,9 +55,9 @@ export function Modal({ title, onClose, children, wide = false, labelledBy, clas
   }, []);
   return (
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={labelledBy ?? "dialog-title"} className={`dialog ${wide ? "wide" : ""} ${className}`}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={labeledBy ?? "dialog-title"} className={`dialog ${wide ? "wide" : ""} ${className}`}>
         <div className="dialog-head">
-          <h2 id={labelledBy ?? "dialog-title"}>{title}</h2>
+          <h2 id={labeledBy ?? "dialog-title"}>{title}</h2>
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
             <CloseIcon size={14} />
           </button>
@@ -1806,7 +1806,7 @@ function CommandPalette() {
   }
 
   return (
-    <Modal title="Search" onClose={() => togglePalette()} labelledBy="palette-title">
+    <Modal title="Search" onClose={() => togglePalette()} labeledBy="palette-title">
       <div className="palette">
         <label className="palette-search">
           <SearchIcon size={16} />

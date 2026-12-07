@@ -25,8 +25,8 @@ describe("findOutdated", () => {
 
 describe("fixesFromWarnings", () => {
   it("reads lifecycle warnings for functions and arguments", () => {
-    const warning = "Warning message:\n`summarise_at()` was deprecated in dplyr 1.1.0.\nℹ Please use `summarise()` instead.\nThe `fn` argument of `foo()` is deprecated as of mypkg 2.0.\nℹ Please use the `f` argument instead."; // standards: dplyr's own name
-    const hints = fixesFromWarnings("x <- summarise_at(df, 1)\nfoo(fn = 2)", warning); // standards: dplyr's own name
-    expect(hints.map((hint) => `${hint.line}:${hint.from}:${hint.fix}`)).toEqual(["0:5:summarise", "1:4:f"]); // standards: dplyr's own name
+    const warning = "Warning message:\n`summarise_at()` was deprecated in dplyr 1.1.0.\nℹ Please use `summarise()` instead.\nThe `fn` argument of `foo()` is deprecated as of mypkg 2.0.\nℹ Please use the `f` argument instead."; // standards: allow, dplyr's own name
+    const hints = fixesFromWarnings("x <- summarise_at(df, 1)\nfoo(fn = 2)", warning); // standards: allow, dplyr's own name
+    expect(hints.map((hint) => `${hint.line}:${hint.from}:${hint.fix}`)).toEqual(["0:5:summarise", "1:4:f"]); // standards: allow, dplyr's own name
   });
 });

@@ -229,7 +229,7 @@ const MOCK_HELP: Record<string, { package: string; title: string; usage: string;
 const MOCK_PACKAGE_TITLES: Record<string, string> = {
   base: "The R Base Package",
   dplyr: "A Grammar of Data Manipulation",
-  ggplot2: "Create Elegant Data Visualisations Using the Grammar of Graphics", // standards: a package's own title
+  ggplot2: "Create Elegant Data Visualisations Using the Grammar of Graphics", // standards: allow, a package's own title
   graphics: "The R Graphics Package",
   shiny: "Web Application Framework for R",
   stats: "The R Stats Package",

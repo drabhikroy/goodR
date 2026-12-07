@@ -1,0 +1,59 @@
+{
+  "extensions": [
+    ".md",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx",
+    ".css",
+    ".html",
+    ".sh",
+    ".command",
+    ".py",
+    ".R",
+    ".r",
+    ".Rmd",
+    ".qmd",
+    ".swift",
+    ".yml",
+    ".yaml",
+    ".plist",
+    ".entitlements",
+    ".txt",
+    ".svg",
+    ".toml",
+    ".rs",
+    ".xml",
+    ".cff"
+  ],
+  "exclude": [
+    "LICENSE*",
+    "*/LICENSE*",
+    "*package-lock.json",
+    "*.min.js",
+    "Cargo.lock",
+    "src-tauri/resources/*",
+    "*/schemas/*",
+    "schemas/*",
+    "*/gen/*",
+    "*/binaries/*",
+    "test-results/*",
+    "playwright-report/*",
+    "examples/data/exoplanets-license.txt"
+  ],
+  "allowed_terms": [
+    "Open Exoplanet Catalogue",
+    "OpenExoplanetCatalogue",
+    "PredefinedMenuItem::maximize("
+  ],
+  "technical": [
+    {
+      "token": "perspective",
+      "extensions": [
+        ".css"
+      ]
+    }
+  ]
+}

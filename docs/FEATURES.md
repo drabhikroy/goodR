@@ -532,7 +532,7 @@ story in it:
 - the 894 stars bright enough to see from a town, with their true colors (HYG
   Database)
 - planets around other stars, from which a model finds Kepler's third law
-  again (Open Exoplanet Catalogue) <!-- standards: proper name -->
+  again (Open Exoplanet Catalogue) <!-- standards: allow, proper name -->
 - sixty years of space launches (Jonathan McDowell)
 
 There are first steps, data frames, plots, a model, errors made on purpose, a

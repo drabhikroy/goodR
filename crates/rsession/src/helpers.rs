@@ -107,7 +107,7 @@ local({
   # and setting them is harmless when it is not.
   gf$.gf_palette <- function(colors) {
     grDevices::palette(colors)
-    options(ggplot2.discrete.colour = colors, ggplot2.discrete.fill = colors) # standards: ggplot2 option name
+    options(ggplot2.discrete.colour = colors, ggplot2.discrete.fill = colors) # standards: allow, ggplot2 option name
     cat("true\n")
   }
 
@@ -804,9 +804,9 @@ local({
     cook <- stats::cooks.distance(fit)
     cut <- 4 / length(cook)
     big <- sum(cook > cut, na.rm = TRUE)
-    if (big == 0) return(.gf_check("Influential points", TRUE, "No single case pulls the fit much on its own."))
+    if (big == 0) return(.gf_check("Cases with outsized pull", TRUE, "No single case pulls the fit much on its own."))
     worst <- names(which.max(cook))
-    .gf_check("Influential points", big <= max(1, length(cook) * 0.05), paste0(.gf_plural(big, "case"), " pull the fit more than usual (Cook's distance above ", .gf_apa(cut), "). The strongest is row ", worst, "."),
+    .gf_check("Cases with outsized pull", big <= max(1, length(cook) * 0.05), paste0(.gf_plural(big, "case"), " pull the fit more than usual (Cook's distance above ", .gf_apa(cut), "). The strongest is row ", worst, "."),
       "Look at those rows. Refit without them to see whether the result changes.")
   }
 

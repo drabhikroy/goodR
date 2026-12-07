@@ -1285,12 +1285,12 @@ distraction and task. *International Journal of Human-Computer Studies,
 Becker, B. A., Denny, P., Pettit, R., Bouchard, D., Bouvier, D. J.,
 Harrington, B., Kamil, A., Karkare, A., McDonald, C., Osera, P.-M.,
 Pearce, J. L., and Prather, J. (2019). Compiler error messages considered
-unhelpful: The landscape of text-based programming error message research.
+unhelpful: The landscape of text-based programming error message research. <!-- standards: allow, title of a cited work -->
 In *Proceedings of the Working Group Reports on Innovation and Technology
 in Computer Science Education* (pp. 177-210). ACM.
 
 Becker, B. A., Glanville, G., Iwashima, R., McDonnell, C., Goslin, K., and
-Mooney, C. (2016). Effective compiler error message enhancement for novice <!-- standards: title of a cited work -->
+Mooney, C. (2016). Effective compiler error message enhancement for novice <!-- standards: allow, title of a cited work -->
 programming students. *Computer Science Education, 26*(2-3), 148-175.
 
 Brandt, J., Guo, P. J., Lewenstein, J., Dontcheva, M., and Klemmer, S. R.
@@ -1312,7 +1312,7 @@ J. M. Carroll (Ed.), *Interfacing Thought: Cognitive Aspects of
 Human-Computer Interaction* (pp. 80-111). MIT Press.
 
 Chattopadhyay, S., Prasad, I., Henley, A. Z., Sarma, A., and Barik, T.
-(2020). What's wrong with computational notebooks? Pain points, needs, and
+(2020). What's wrong with computational notebooks? Pain points, needs, and <!-- standards: allow, title of a cited work -->
 design opportunities. In *Proceedings of the 2020 CHI Conference on Human
 Factors in Computing Systems*. ACM.
 
@@ -1347,7 +1347,7 @@ Iyengar, S. S., and Lepper, M. R. (2000). When choice is demotivating: Can
 one desire too much of a good thing? *Journal of Personality and Social
 Psychology, 79*(6), 995-1006.
 
-Johnson, B., Song, Y., Murphy-Hill, E., and Bowdidge, R. (2013). Why don’t
+Johnson, B., Song, Y., Murphy-Hill, E., and Bowdidge, R. (2013). Why don’t <!-- standards: allow, title of a cited work -->
 software developers use static analysis tools to find bugs? In *Proceedings
 of the 35th International Conference on Software Engineering*, 672-681.
 IEEE.
@@ -1391,13 +1391,13 @@ reading? A review of findings from vision science and typography.
 *Journal of Vision*, 11(5), 8.
 
 Leinonen, J., Hellas, A., Sarsa, S., Reeves, B., Denny, P., Prather, J., and
-Becker, B. A. (2023). Using large language models to enhance programming <!-- standards: title of a cited work -->
+Becker, B. A. (2023). Using large language models to enhance programming <!-- standards: allow, title of a cited work -->
 error messages. In *Proceedings of the 54th ACM Technical Symposium on
 Computer Science Education*. ACM.
 
 Lindgaard, G., Fernandes, G., Dudek, C., and Brown, J. (2006). Attention web
 designers: You have 50 milliseconds to make a good first impression!
-*Behaviour and Information Technology, 25*(2), 115-126. <!-- standards: journal title -->
+*Behaviour and Information Technology, 25*(2), 115-126. <!-- standards: allow, journal title -->
 
 Machado, G. M., Oliveira, M. M., and Fernandes, L. A. F. (2009). A
 physiologically-based model for simulation of color vision deficiency.
@@ -1420,7 +1420,7 @@ multiple interface design solution for bloated software. In *Proceedings of
 the SIGCHI Conference on Human Factors in Computing Systems* (pp. 164-170).
 ACM.
 
-Nielsen, J. (1994). Enhancing the explanatory power of usability <!-- standards: title of a cited work -->
+Nielsen, J. (1994). Enhancing the explanatory power of usability <!-- standards: allow, title of a cited work -->
 heuristics. In *Proceedings of the SIGCHI Conference on Human Factors in
 Computing Systems* (pp. 152-158). ACM.
 
@@ -1449,7 +1449,7 @@ aesthetics with a quantification of perceived visual complexity and
 colorfulness. In *Proceedings of the SIGCHI Conference on Human Factors in
 Computing Systems* (pp. 2049-2058). ACM.
 
-Rello, L., Pielot, M., and Marcos, M.-C. (2016). Make it big! The effect <!-- standards: title of a cited work -->
+Rello, L., Pielot, M., and Marcos, M.-C. (2016). Make it big! The effect <!-- standards: allow, title of a cited work -->
 of font size and line spacing on online readability. In *Proceedings of
 the 2016 CHI Conference on Human Factors in Computing Systems*, 3637 to
 3648. ACM.
@@ -1486,7 +1486,7 @@ Skill*. Harvard University Press.
 Sweller, J. (1988). Cognitive load during problem solving: Effects on
 learning. *Cognitive Science, 12*(2), 257-285.
 
-Tanimoto, S. L. (2013). A perspective on the evolution of live programming.
+Tanimoto, S. L. (2013). A perspective on the evolution of live programming. <!-- standards: allow, title of a cited work -->
 In *Proceedings of the 1st International Workshop on Live Programming
 (LIVE)* (pp. 31-34). IEEE.
 
@@ -1505,7 +1505,7 @@ performance, and memory. *International Journal of Human-Computer Studies,
 
 Tuch, A. N., Presslaber, E. E., Stöcklin, M., Opwis, K., and Bargas-Avila,
 J. A. (2012). The role of visual complexity and prototypicality regarding
-first impression of websites: Working towards understanding aesthetic <!-- standards: title of a cited work -->
+first impression of websites: Working towards understanding aesthetic <!-- standards: allow, title of a cited work -->
 judgments. *International Journal of Human-Computer Studies, 70*(11),
 794-811.
 
@@ -1513,4 +1513,4 @@ Tufte, E. R. (2006). *Beautiful Evidence*. Graphics Press.
 
 Wiedenbeck, S. (1999). The use of icons and labels in an end user
 application program: An empirical study of learning and retention.
-*Behaviour and Information Technology, 18*(2), 68-82. <!-- standards: journal title -->
+*Behaviour and Information Technology, 18*(2), 68-82. <!-- standards: allow, journal title -->

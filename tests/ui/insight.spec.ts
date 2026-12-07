@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { newFileWith, openExample, runLine } from "./helpers";
 
-// The statistics write-up, and the fixes that came with it: palettes in
-// Paper, the R prompt's height, and a tour that keeps its size.
+// The statistics write-up, palettes in Paper, the R prompt's height, and a
+// tour that keeps its size.
 
 test("a model's result carries an APA sentence and its assumptions, ready to copy", async ({ page }) => {
   await openExample(page);

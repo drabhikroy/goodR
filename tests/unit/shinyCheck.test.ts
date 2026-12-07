@@ -80,8 +80,8 @@ describe("checkShinyApp", () => {
     expect(findings.map((finding) => [finding.file, finding.title])).toEqual([["server.R", "The UI has no input called m"]]);
   });
 
-  // Each of these comes from a real app that runs without a fault, where
-  // an earlier version of the check reported a mistake.
+  // Each of these comes from a real app that runs without a fault, so the
+  // check must report no mistake.
   it("counts ids made in the app's other files, by helpers, and from the page", () => {
     const server = GOOD.replace("  data <- reactive(faithful$waiting)", "  observeEvent(input$go_games, NULL)\n  observeEvent(input$team_pick, NULL)\n  output$record_plot <- renderPlot(NULL)\n  data <- reactive(faithful$waiting)");
     const context = [

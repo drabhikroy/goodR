@@ -126,7 +126,7 @@ const SOMETIMES = new Set(["switch", "ifelse", "if_else", "renderUI", "modalDial
 // mistake. A reactive handed to any other function may be meant, since
 // passing it along to be called later is how apps share one.
 const VALUE_CALLS = new Set(
-  "if nrow ncol NROW NCOL dim length is.null names colnames rownames head tail summary print str unique sort sum mean median min max range table nchar paste paste0 sprintf format round as.numeric as.character as.integer as.data.frame as.list unlist subset ggplot plot hist barplot filter select mutate arrange group_by summarise summarize count distinct pull left_join inner_join merge rbind cbind is.na any all which seq_along rev levels factor isTRUE isFALSE datatable kable".split(" "), // standards: dplyr spells its verb summarise, so both are listed
+  "if nrow ncol NROW NCOL dim length is.null names colnames rownames head tail summary print str unique sort sum mean median min max range table nchar paste paste0 sprintf format round as.numeric as.character as.integer as.data.frame as.list unlist subset ggplot plot hist barplot filter select mutate arrange group_by summarise summarize count distinct pull left_join inner_join merge rbind cbind is.na any all which seq_along rev levels factor isTRUE isFALSE datatable kable".split(" "), // standards: allow, dplyr spells its verb summarise, so both are listed
 );
 // Operators next to a name that use its value.
 const VALUE_OPS = new Set(["$", "[", "@", "+", "-", "*", "/", "^", "==", "!=", "<", ">", "<=", ">=", "&", "&&", "|", "||", "!", "%", "|>"]);

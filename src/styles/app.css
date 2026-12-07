@@ -3756,7 +3756,7 @@ body.is-resizing-columns * {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  background: #ffffff; /* standards: the plot's own white page */
+  background: #ffffff; /* standards: allow, the plot's own white page */
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 6px 18px rgb(0 0 0 / 0.1);
   overflow: hidden;
   transition: aspect-ratio 160ms ease;
@@ -4282,7 +4282,7 @@ legend {
 }
 
 /* About: the app's mark and name, then its facts as label and value
-   pairs in two aligned columns. */
+   pairs in two columns that line up. */
 .about p {
   margin: 0;
 }
@@ -5744,7 +5744,7 @@ legend {
   padding: 1.4rem 1.5rem 1.2rem;
 }
 
-/* The words sit left aligned, set in from the card's edge, which reads more
+/* The words sit flush left, set in from the card's edge, which reads more
    easily than centered lines of uneven length. */
 .tour-text {
   padding: 0 0.75rem;

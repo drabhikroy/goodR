@@ -104,10 +104,12 @@ vision deficiency.
 ## Style
 
 `scripts/standards/check.mjs` rejects em and en dashes, contractions,
-British spellings, and a short list of banned words. It also requires
-comments on at least 10 percent of the lines in any logic file of 40 lines
-or more.
+British spellings, and the blocked words. Those rules live in
+`house-standards/`, the copy every app carries, so change them in the
+house-standards repository rather than here; goodR's own settings are in
+`standards.config.json`. The script also requires comments on at least 10
+percent of the lines in any logic file of 40 lines or more.
 
-Sometimes a line has to break a rule, for example because an R option uses
-the British spelling. End that line with a comment that starts with
-`standards:` and gives the reason.
+Sometimes a line has to quote words that break a rule, for example an R
+option with a British spelling or the title of a cited paper. End that line
+with a comment that starts with `standards: allow,` and gives the reason.
